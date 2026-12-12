@@ -15,17 +15,30 @@
     font-family: 'Pretendard', 'Noto Sans KR', system-ui, -apple-system, sans-serif;
   }
   body { display: flex; align-items: center; justify-content: center; }
-  canvas#game { display: block; touch-action: none; }
+  #game-stage {
+    position: relative;
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    touch-action: none;
+  }
+  canvas#game { display: block; touch-action: none; transform-origin: center center; will-change: transform; }
 
-  /* Dedicated Portrait Mobile Layout: crisp 16:9 canvas on top, full matte handheld controller deck below */
+  /* Dedicated Portrait Mobile Layout: crisp 16:9 stage on top (expands when zoomed!), matte handheld controller deck below */
   body.mobile-mode.mobile-portrait {
     flex-direction: column;
     align-items: center;
     justify-content: flex-start;
     padding-top: env(safe-area-inset-top, 0px);
   }
-  body.mobile-mode.mobile-portrait canvas#game {
+  body.mobile-mode.mobile-portrait #game-stage {
     flex: 0 0 auto;
+    width: 100%;
+    height: var(--stage-h, auto);
+    background: #0b0e17;
     border-bottom: 1px solid rgba(255, 255, 255, 0.10);
   }
 
@@ -53,7 +66,7 @@
     display: flex;
     flex-direction: column;
     justify-content: space-between;
-    padding: 14px 24px calc(22px + env(safe-area-inset-bottom, 0px));
+    padding: 10px 20px calc(16px + env(safe-area-inset-bottom, 0px));
   }
 
   /* Shared matte button grammar (matches game HUD: dark slate, restrained steel-blue & warm-gold accents) */
@@ -103,6 +116,8 @@
     transform: translateX(-50%) scale(var(--t-scale));
     transform-origin: center top;
     display: flex;
+    flex-wrap: wrap;
+    align-items: center;
     gap: 8px;
     pointer-events: none;
   }
@@ -128,6 +143,50 @@
     border-color: rgba(232, 118, 108, 0.55);
     color: #f4b8b2;
   }
+  /* Compact Zoom Group (- / 1.0x / +) inside top bar */
+  .t-zoom {
+    display: inline-flex;
+    align-items: center;
+    gap: 2px;
+    padding: 2px;
+    border-radius: 18px;
+    background: rgba(16, 20, 30, 0.86);
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    pointer-events: auto;
+  }
+  .t-zoom.on {
+    border-color: rgba(134, 197, 255, 0.65);
+    background: rgba(22, 30, 46, 0.92);
+  }
+  .t-zbtn {
+    height: 30px;
+    min-width: 30px;
+    padding: 0 8px;
+    border-radius: 14px;
+    border: none;
+    background: transparent;
+    font-size: 13px;
+    font-weight: 800;
+  }
+  .t-zbtn:active, .t-zbtn.down {
+    background: rgba(134, 197, 255, 0.24);
+  }
+  .t-zval {
+    min-width: 46px;
+    font-size: 11.5px;
+    font-weight: 700;
+    color: #b8c6dc;
+  }
+  .t-zoom.on .t-zval { color: #86c5ff; }
+  .t-zhint {
+    display: none;
+    text-align: center;
+    font-size: 11.5px;
+    color: #8896ad;
+    margin-top: 6px;
+    pointer-events: none;
+  }
+  body.mobile-mode.mobile-portrait .t-zhint.show { display: block; }
 
   /* Main Gameplay Deck (Left Joystick + Right Action Cluster) */
   .t-play {
@@ -329,7 +388,7 @@
 </style>
 </head>
 <body>
-<canvas id="game"></canvas>
+<div id="game-stage"><canvas id="game"></canvas></div>
 <script src="js/core.js"></script>
 <script src="js/input.js"></script>
 <script src="js/world.js"></script>

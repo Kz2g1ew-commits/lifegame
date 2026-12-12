@@ -28,31 +28,69 @@ const Input = (() => {
   addEventListener('mouseleave', () => { mouse.on = false; mouse.down = false; });
   addEventListener('wheel', e => { if (typing(e)) return; wheelQ += e.deltaY; }, { passive: true });
 
-  // Direct single-finger tap & vertical swipe-scroll on the game canvas (ignores touches on DOM touch-UI / inputs)
-  let cTouch = null;
-  const onCanvasTarget = e => e.target && e.target.id === 'game';
+  // Direct canvas touch: 2-finger pinch-to-zoom & pan, 1-finger tap, pan (when zoomed), & vertical swipe-scroll
+  let cTouch = null, pinching = false;
+  const onStageTarget = e => e.target && (e.target.id === 'game' || e.target.id === 'game-stage');
+  const isScrollableUI = () => {
+    if (typeof G === 'undefined' || !G.ui) return false;
+    const k = G.ui.kind;
+    if (k === 'cyoa' || k === 'phone' || k === 'shop' || k === 'buy') return true;
+    if (k === 'menu' && (G.ui.tab === 2 || G.ui.tab === 3 || G.ui.tab === 4)) return true;
+    return false;
+  };
+  const stageTouches = e => Array.from(e.touches).filter(t => t.target && (t.target.id === 'game' || t.target.id === 'game-stage'));
   addEventListener('touchstart', e => {
     lastTouchTime = performance.now();
-    if (!onCanvasTarget(e) || e.changedTouches.length === 0) return;
+    const st = stageTouches(e);
+    if (st.length >= 2 && typeof TouchUI !== 'undefined' && TouchUI.isActive && TouchUI.isActive()) {
+      cTouch = null; mouse.down = false; pinching = true;
+      const a = st[0], b = st[1];
+      TouchUI.beginPinch(Math.hypot(b.clientX - a.clientX, b.clientY - a.clientY), (a.clientX + b.clientX) / 2, (a.clientY + b.clientY) / 2);
+      return;
+    }
+    if (!onStageTarget(e) || e.changedTouches.length === 0 || pinching) return;
     const t = e.changedTouches[0];
     toCanvasXY(t.clientX, t.clientY);
     mouse.down = true;
-    cTouch = { id: t.identifier, sx: t.clientX, sy: t.clientY, ly: t.clientY, moved: false, t0: lastTouchTime };
+    cTouch = { id: t.identifier, sx: t.clientX, sy: t.clientY, lx: t.clientX, ly: t.clientY, moved: false, t0: lastTouchTime };
   }, { passive: true });
   addEventListener('touchmove', e => {
+    if (pinching) {
+      const st = stageTouches(e);
+      if (st.length >= 2 && typeof TouchUI !== 'undefined') {
+        const a = st[0], b = st[1];
+        TouchUI.movePinch(Math.hypot(b.clientX - a.clientX, b.clientY - a.clientY), (a.clientX + b.clientX) / 2, (a.clientY + b.clientY) / 2);
+      }
+      return;
+    }
     if (!cTouch) return;
     for (const t of e.changedTouches) {
       if (t.identifier !== cTouch.id) continue;
       const dx = t.clientX - cTouch.sx, dy = t.clientY - cTouch.sy;
       if (Math.hypot(dx, dy) > 10) cTouch.moved = true;
-      const stepY = cTouch.ly - t.clientY;
-      cTouch.ly = t.clientY;
-      if (cTouch.moved) wheelQ += stepY * 1.45;
+      const stepX = t.clientX - cTouch.lx, stepY = t.clientY - cTouch.ly;
+      cTouch.lx = t.clientX; cTouch.ly = t.clientY;
+      if (cTouch.moved) {
+        const zoomed = typeof TouchUI !== 'undefined' && TouchUI.getZoom && TouchUI.getZoom() > 1.02;
+        if (zoomed) {
+          const remY = TouchUI.panBy(stepX, stepY);
+          if (isScrollableUI() && Math.abs(remY) > 0.1) wheelQ += (-remY) * 1.45;
+        } else {
+          wheelQ += (-stepY) * 1.45;
+        }
+      }
       toCanvasXY(t.clientX, t.clientY);
     }
   }, { passive: true });
   addEventListener('touchend', e => {
     lastTouchTime = performance.now();
+    if (pinching) {
+      if (stageTouches(e).length < 2) {
+        pinching = false;
+        if (typeof TouchUI !== 'undefined') TouchUI.endPinch();
+      }
+      return;
+    }
     if (!cTouch) return;
     for (const t of e.changedTouches) {
       if (t.identifier !== cTouch.id) continue;
@@ -62,7 +100,10 @@ const Input = (() => {
       cTouch = null;
     }
   }, { passive: true });
-  addEventListener('touchcancel', () => { mouse.down = false; cTouch = null; });
+  addEventListener('touchcancel', () => {
+    mouse.down = false; cTouch = null;
+    if (pinching) { pinching = false; if (typeof TouchUI !== 'undefined') TouchUI.endPinch(); }
+  });
 
   // Virtual touchpad state injected by touch.js
   const virt = { x: 0, y: 0, run: false };

@@ -15,6 +15,15 @@ const TouchUI = (() => {
   let stickPid = null;
   let stickOrigin = { x: 0, y: 0, r: 44 };
 
+  // Mobile Viewport Zoom & Pan state (scales canvas#game inside #game-stage while keeping touch-ui crisp & locked)
+  const ZOOM_MIN = 1.0, ZOOM_MAX = 2.6, ZOOM_STEPS = [1.0, 1.35, 1.75, 2.2];
+  let viewZoom = clamp(Number((typeof GFX !== 'undefined' && GFX.mobileZoom) || 1.0), ZOOM_MIN, ZOOM_MAX);
+  let panX = 0, panY = 0, manualPan = false;
+  let baseW = 0, baseH = 0, stageW = 0, stageH = 0;
+  let pinchState = null, zoomResizeTimer = null, lastResBucket = 0;
+  const stageEl = document.getElementById('game-stage');
+  const cvEl = document.getElementById('game');
+
   const root = document.createElement('div');
   root.id = 'touch-ui';
   root.innerHTML = `
@@ -23,7 +32,13 @@ const TouchUI = (() => {
       <button type="button" class="t-btn t-pill" id="t-phone">폰</button>
       <button type="button" class="t-btn t-pill t-hide" id="t-car">탈것</button>
       <button type="button" class="t-btn t-pill close-btn t-hide" id="t-close">✕ 닫기</button>
+      <div class="t-zoom" id="t-zoom" aria-label="화면 확대/축소">
+        <button type="button" class="t-btn t-zbtn" id="t-zout">−</button>
+        <button type="button" class="t-btn t-zbtn t-zval" id="t-zval">1.0×</button>
+        <button type="button" class="t-btn t-zbtn" id="t-zin">+</button>
+      </div>
     </div>
+    <div class="t-zhint" id="t-zhint">두 손가락으로 화면 확대·축소 · 드래그로 이동</div>
     <div class="t-quick" id="t-quick">
       <button type="button" class="t-btn t-qbtn" data-q="0"><span class="k">1</span><span class="lbl">-</span></button>
       <button type="button" class="t-btn t-qbtn" data-q="1"><span class="k">2</span><span class="lbl">-</span></button>
@@ -67,6 +82,7 @@ const TouchUI = (() => {
   const elAct = $('t-act'), elActLbl = $('t-act-lbl'), elAtk = $('t-atk'), elDdg = $('t-ddg');
   const elMenu = $('t-menu'), elPhone = $('t-phone'), elCar = $('t-car'), elClose = $('t-close');
   const elSpAct = $('t-sp-act'), elSpCancel = $('t-sp-cancel');
+  const elZoom = $('t-zoom'), elZOut = $('t-zout'), elZVal = $('t-zval'), elZIn = $('t-zin'), elZHint = $('t-zhint');
 
   function bindTap(el, fn) {
     const down = e => {
@@ -91,6 +107,12 @@ const TouchUI = (() => {
   bindTap(elClose, () => Input.tapVirt('cancel'));
   bindTap(elSpAct, () => Input.tapVirt('act'));
   bindTap(elSpCancel, () => Input.tapVirt('cancel'));
+  bindTap(elZOut, () => stepZoom(-1));
+  bindTap(elZIn, () => stepZoom(1));
+  bindTap(elZVal, () => {
+    if (viewZoom > 1.02) setZoom(1.0, false);
+    else setZoom(1.4, true);
+  });
   bindTap(elRun, () => {
     runOn = !runOn;
     elRun.classList.toggle('on', runOn);
@@ -120,6 +142,7 @@ const TouchUI = (() => {
     if (norm < 0.16) {
       Input.setVirt(0, 0);
     } else {
+      manualPan = false; // resume smooth player tracking when walking
       const scaled = (norm - 0.16) / 0.84;
       Input.setVirt(Math.cos(ang) * scaled, Math.sin(ang) * scaled);
     }
@@ -150,6 +173,138 @@ const TouchUI = (() => {
   elStick.addEventListener('pointercancel', e => { if (e.pointerId === stickPid) resetStick(); });
   addEventListener('blur', resetStick);
 
+  function scheduleCrispResize() {
+    const b = viewZoom < 1.08 ? 0 : viewZoom < 1.55 ? 1 : 2;
+    if (b === lastResBucket) return;
+    lastResBucket = b;
+    clearTimeout(zoomResizeTimer);
+    zoomResizeTimer = setTimeout(() => { if (typeof resize === 'function') resize(); }, 160);
+  }
+
+  function applyZoomLayout(bw, bh) {
+    if (bw) baseW = bw;
+    if (bh) baseH = bh;
+    if (!baseW || !baseH) {
+      baseW = parseFloat(cvEl.style.width) || innerWidth;
+      baseH = parseFloat(cvEl.style.height) || innerHeight;
+    }
+    if (!active) {
+      if (stageEl) stageEl.style.removeProperty('--stage-h');
+      cvEl.style.transform = '';
+      return;
+    }
+    const z = clamp(viewZoom, ZOOM_MIN, ZOOM_MAX);
+    viewZoom = z;
+    if (portrait) {
+      // Expand portrait viewport smoothly when zoomed in so dead space becomes usable play/reading screen!
+      const maxStageH = Math.max(baseH, Math.min(Math.round(innerHeight * 0.55), innerHeight - 332));
+      stageH = Math.round(clamp(baseH * z, baseH, maxStageH));
+      stageW = innerWidth;
+      if (stageEl) stageEl.style.setProperty('--stage-h', stageH + 'px');
+    } else {
+      stageW = innerWidth;
+      stageH = innerHeight;
+      if (stageEl) stageEl.style.removeProperty('--stage-h');
+    }
+    const maxPanX = Math.max(0, (baseW * z - stageW) / 2);
+    const maxPanY = Math.max(0, (baseH * z - stageH) / 2);
+    panX = clamp(panX, -maxPanX, maxPanX);
+    panY = clamp(panY, -maxPanY, maxPanY);
+    if (z <= 1.005) { panX = 0; panY = 0; cvEl.style.transform = ''; }
+    else cvEl.style.transform = `translate3d(${panX.toFixed(1)}px, ${panY.toFixed(1)}px, 0) scale(${z.toFixed(3)})`;
+    if (elZVal) elZVal.textContent = z.toFixed(1) + '×';
+    if (elZoom) elZoom.classList.toggle('on', z > 1.02);
+    if (elZOut) elZOut.classList.toggle('dim', z <= ZOOM_MIN + 0.01);
+    if (elZIn) elZIn.classList.toggle('dim', z >= ZOOM_MAX - 0.01);
+  }
+
+  function focusCanvasPoint(cx, cy) {
+    if (!baseW || !baseH) return;
+    panX = (W / 2 - cx) * (baseW / W) * viewZoom;
+    panY = (H / 2 - cy) * (baseH / H) * viewZoom;
+    applyZoomLayout();
+  }
+
+  function smartFocus() {
+    if (typeof G === 'undefined') return focusCanvasPoint(W / 2, H / 2);
+    const k = G.ui ? G.ui.kind : '';
+    if (k === 'phone') return focusCanvasPoint(1060, 395);
+    if (k === 'dlg') return focusCanvasPoint(W / 2, 540);
+    if (!k && typeof player !== 'undefined') {
+      const px = clamp(player.x - G.cam, 40, W - 40);
+      const py = clamp(player.y - (G.inside ? 95 : 85), 80, H - 80);
+      return focusCanvasPoint(px, py);
+    }
+    focusCanvasPoint(W / 2, H / 2);
+  }
+
+  function setZoom(z, refocus = false) {
+    const next = clamp(Number(z) || 1.0, ZOOM_MIN, ZOOM_MAX);
+    viewZoom = next;
+    if (next <= 1.02) { panX = 0; panY = 0; manualPan = false; }
+    else if (refocus) { manualPan = false; smartFocus(); }
+    applyZoomLayout();
+    scheduleCrispResize();
+  }
+
+  function stepZoom(dir) {
+    if (dir > 0) {
+      const next = ZOOM_STEPS.find(v => v > viewZoom + 0.06) ?? ZOOM_MAX;
+      setZoom(next, viewZoom <= 1.05);
+    } else {
+      let next = ZOOM_MIN;
+      for (const v of ZOOM_STEPS) if (v < viewZoom - 0.06) next = v;
+      setZoom(next, false);
+    }
+  }
+
+  // Pan by CSS pixels; returns remaining unconsumed dy so scrollable UIs can seamlessly overflow into vertical scroll
+  function panBy(dx, dy) {
+    if (!active || viewZoom <= 1.02) return dy;
+    manualPan = true;
+    const prevY = panY;
+    const maxPanX = Math.max(0, (baseW * viewZoom - stageW) / 2);
+    const maxPanY = Math.max(0, (baseH * viewZoom - stageH) / 2);
+    panX = clamp(panX + dx, -maxPanX, maxPanX);
+    panY = clamp(panY + dy, -maxPanY, maxPanY);
+    applyZoomLayout();
+    return dy - (panY - prevY);
+  }
+
+  function beginPinch(dist, midX, midY) {
+    if (!active || !stageEl) return;
+    const sr = stageEl.getBoundingClientRect();
+    pinchState = {
+      dist: Math.max(12, dist),
+      ox0: midX - (sr.left + sr.width / 2),
+      oy0: midY - (sr.top + sr.height / 2),
+      z0: viewZoom,
+      px0: panX,
+      py0: panY,
+    };
+  }
+
+  function movePinch(dist, midX, midY) {
+    if (!pinchState || !stageEl) return;
+    const sr = stageEl.getBoundingClientRect();
+    const ox1 = midX - (sr.left + sr.width / 2);
+    const oy1 = midY - (sr.top + sr.height / 2);
+    const nextZ = clamp(pinchState.z0 * (Math.max(12, dist) / pinchState.dist), ZOOM_MIN, ZOOM_MAX);
+    const ratio = nextZ / pinchState.z0;
+    viewZoom = nextZ;
+    panX = ox1 - (pinchState.ox0 - pinchState.px0) * ratio;
+    panY = oy1 - (pinchState.oy0 - pinchState.py0) * ratio;
+    manualPan = nextZ > 1.02;
+    applyZoomLayout();
+  }
+
+  function endPinch() {
+    if (!pinchState) return;
+    pinchState = null;
+    if (viewZoom < 1.06) { viewZoom = 1.0; panX = 0; panY = 0; manualPan = false; applyZoomLayout(); }
+    scheduleCrispResize();
+  }
+
   function computeMode() {
     const forceQ = typeof Q !== 'undefined' && Q.get('mobile');
     if (forceQ === '1' || forceQ === 'true') return true;
@@ -166,12 +321,18 @@ const TouchUI = (() => {
     const sc = clamp(Number((typeof GFX !== 'undefined' && GFX.touchScale) || 1.0), 0.75, 1.35);
     root.style.setProperty('--t-scale', String(sc));
     const changed = nextActive !== active || nextPortrait !== portrait;
+    const turningOn = nextActive && !active;
     active = nextActive;
     portrait = nextPortrait;
     document.body.classList.toggle('mobile-mode', active);
     document.body.classList.toggle('mobile-portrait', active && portrait);
-    if (!active) resetStick();
+    if (turningOn) {
+      viewZoom = clamp(Number((typeof GFX !== 'undefined' && GFX.mobileZoom) || 1.0), ZOOM_MIN, ZOOM_MAX);
+      panX = 0; panY = 0; manualPan = false;
+    }
+    if (!active) { resetStick(); viewZoom = 1.0; panX = 0; panY = 0; applyZoomLayout(); }
     if (changed && typeof resize === 'function') resize();
+    else applyZoomLayout();
   }
 
   addEventListener('touchstart', () => {
@@ -201,12 +362,13 @@ const TouchUI = (() => {
     const stateKey = `${uiKind}|${inTransit}|${showCar}|${combatReady}|${!!G.inside}|${!!G.driving}|${!!canCancelMini}|${!!canSkipTransit}|${portrait}`;
     if (stateKey !== lastStateKey) {
       lastStateKey = stateKey;
-      // Top utility bar
+      // Top utility bar (zoom controls stay accessible even on Title / CYOA so small cards can always be zoomed!)
       elMenu.classList.toggle('t-hide', !!uiKind || inTransit);
-      elPhone.classList.toggle('t-hide', !!uiKind && uiKind !== 'phone');
+      elPhone.classList.toggle('t-hide', (!!uiKind && uiKind !== 'phone') || inTransit);
       elCar.classList.toggle('t-hide', !showCar);
       elCar.textContent = G.driving ? '내리기' : '탈것';
       elClose.classList.toggle('t-hide', !inModal);
+      if (elZHint) elZHint.classList.toggle('show', portrait && inTitleOrCyoa);
 
       // Gameplay joystick + action cluster
       const showPlay = !uiKind && !inTransit;
@@ -233,7 +395,21 @@ const TouchUI = (() => {
 
       // Portrait-only D-pad nav helper when modal UI is open
       elNav.classList.toggle('show', portrait && inModal);
-      elTop.classList.toggle('t-hide', inTitleOrCyoa);
+      elTop.classList.remove('t-hide');
+      if (viewZoom > 1.02 && (uiKind === 'phone' || uiKind === 'dlg')) smartFocus();
+    }
+
+    // Smoothly auto-track player while zoomed in during active gameplay (unless user manually panned away)
+    if (!uiKind && !inTransit && viewZoom > 1.02 && !manualPan && !pinchState && typeof player !== 'undefined' && baseW > 0) {
+      const px = clamp(player.x - G.cam, 40, W - 40);
+      const py = clamp(player.y - (G.inside ? 95 : 85), 80, H - 80);
+      const tPanX = (W / 2 - px) * (baseW / W) * viewZoom;
+      const tPanY = (H / 2 - py) * (baseH / H) * viewZoom;
+      if (Math.abs(tPanX - panX) > 1.5 || Math.abs(tPanY - panY) > 1.5) {
+        panX += (tPanX - panX) * 0.35;
+        panY += (tPanY - panY) * 0.35;
+        applyZoomLayout();
+      }
     }
 
     // Dynamic E interact button label
@@ -266,6 +442,14 @@ const TouchUI = (() => {
   return {
     isActive: () => active,
     isPortrait: () => active && portrait,
+    getZoom: () => active ? viewZoom : 1.0,
+    setZoom,
+    stepZoom,
+    panBy,
+    beginPinch,
+    movePinch,
+    endPinch,
+    applyZoomLayout,
     refreshMode,
     sync,
   };

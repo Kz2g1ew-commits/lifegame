@@ -709,12 +709,13 @@ function domField(kind, x, y, w, h) {
   let el = DOMF[kind];
   if (!el) {
     el = document.createElement(kind === 'name' ? 'input' : 'textarea'); DOMF[kind] = el;
-    Object.assign(el.style, { position: 'fixed', zIndex: 5, background: '#181e2c', color: '#f3f6fc', border: '1px solid rgba(255,255,255,0.22)', borderRadius: '10px', padding: '5px 10px', outline: 'none', resize: 'none', boxSizing: 'border-box', fontWeight: '500', fontFamily: kind === 'name' ? 'inherit' : 'monospace' });
+    Object.assign(el.style, { position: 'absolute', zIndex: 5, background: '#181e2c', color: '#f3f6fc', border: '1px solid rgba(255,255,255,0.22)', borderRadius: '10px', padding: '5px 10px', outline: 'none', resize: 'none', boxSizing: 'border-box', fontWeight: '500', fontFamily: kind === 'name' ? 'inherit' : 'monospace' });
     if (kind === 'name') { el.maxLength = 8; el.placeholder = '이름 (비우면 "나")'; } else el.spellcheck = false;
-    document.body.appendChild(el);
+    (document.getElementById('game-stage') || document.body).appendChild(el);
   }
-  const r = document.getElementById('game').getBoundingClientRect(), k = r.width / W;
-  Object.assign(el.style, { display: 'block', left: r.left + x * k + 'px', top: r.top + y * k + 'px', width: w * k + 'px', height: h * k + 'px', fontSize: (kind === 'name' ? 14 : 11) * k + 'px' });
+  const cvEl = document.getElementById('game'), stEl = document.getElementById('game-stage');
+  const r = cvEl.getBoundingClientRect(), sr = stEl ? stEl.getBoundingClientRect() : { left: 0, top: 0 }, k = r.width / W;
+  Object.assign(el.style, { display: 'block', left: (r.left - sr.left) + x * k + 'px', top: (r.top - sr.top) + y * k + 'px', width: w * k + 'px', height: h * k + 'px', fontSize: (kind === 'name' ? 14 : 11) * k + 'px' });
   el._used = domFrame; return el;
 }
 function domTick() { domFrame++; for (const el of Object.values(DOMF)) if (el._used < domFrame - 1 && el.style.display !== 'none') { el.style.display = 'none'; el.blur(); } }

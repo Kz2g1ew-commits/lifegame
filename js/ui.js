@@ -867,22 +867,29 @@ function drawSettingsTab(c, G, U, X, Y, MW) {
       val: Number(GFX.touchScale || 1.0),
       set: v => { GFX.touchScale = v; saveGfx(); if (typeof TouchUI !== 'undefined') TouchUI.refreshMode(); },
     },
+    {
+      label: '모바일 기본 화면 줌',
+      desc: '모바일 화면 확대 배율 (화면 두 손가락 핀치·상단 ± 버튼으로 언제든 조절)',
+      opts: [[1.0, '1.0× 전체'], [1.4, '1.4× 확대'], [1.8, '1.8× 근접']],
+      val: Number(GFX.mobileZoom || 1.0),
+      set: v => { GFX.mobileZoom = v; saveGfx(); if (typeof TouchUI !== 'undefined' && TouchUI.setZoom) TouchUI.setZoom(v, true); },
+    },
   ];
   rows.forEach((row, idx) => {
-    const ry = Y + 92 + idx * 37;
-    RR(c, X, ry, MW, 33, 7, 'rgba(255,255,255,0.045)');
-    T(c, row.label, X + 12, ry + 11, 11.8, '#e8edf5', 700, 'left');
-    T(c, row.desc, X + 12, ry + 24, 9.6, UIC.dim, 500, 'left');
+    const ry = Y + 88 + idx * 34;
+    RR(c, X, ry, MW, 30, 7, 'rgba(255,255,255,0.045)');
+    T(c, row.label, X + 12, ry + 10, 11.4, '#e8edf5', 700, 'left');
+    T(c, row.desc, X + 12, ry + 22, 9.4, UIC.dim, 500, 'left');
     let bx = X + MW - 8;
     for (let j = row.opts.length - 1; j >= 0; j--) {
       const [v, txt] = row.opts[j];
-      const bw = Math.max(66, textW(c, txt, 10.8, 700) + 16);
+      const bw = Math.max(66, textW(c, txt, 10.6, 700) + 16);
       bx -= bw;
       const on = row.val === v;
-      RR(c, bx, ry + 5, bw, 23, 6, on ? 'rgba(122,176,224,0.32)' : 'rgba(255,255,255,0.07)');
-      if (on) { c.strokeStyle = '#7ab0e0'; c.lineWidth = 1.2; c.beginPath(); c.roundRect(bx + 0.5, ry + 5.5, bw - 1, 22, 6); c.stroke(); }
-      T(c, txt, bx + bw / 2, ry + 17, 10.8, on ? '#ffffff' : UIC.dim, 700);
-      uiHit(bx, ry + 5, bw, 23, () => { row.set(v); flash(`${row.label}: ${txt}`); });
+      RR(c, bx, ry + 4, bw, 22, 6, on ? 'rgba(122,176,224,0.32)' : 'rgba(255,255,255,0.07)');
+      if (on) { c.strokeStyle = '#7ab0e0'; c.lineWidth = 1.2; c.beginPath(); c.roundRect(bx + 0.5, ry + 4.5, bw - 1, 21, 6); c.stroke(); }
+      T(c, txt, bx + bw / 2, ry + 15.5, 10.6, on ? '#ffffff' : UIC.dim, 700);
+      uiHit(bx, ry + 4, bw, 22, () => { row.set(v); flash(`${row.label}: ${txt}`); });
       bx -= 6;
     }
   });

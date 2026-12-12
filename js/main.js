@@ -18,7 +18,7 @@ const GFX_PRESETS = {
   low:  { res: 0.75, offscreenFx: false, charLight: false, citizens: 0, fpsCap: 30 },
 };
 const GFX = (() => {
-  const def = { ...((IS_FIREFOX || IS_MOBILE) ? GFX_PRESETS.fast : GFX_PRESETS.high), touch: 'auto', touchScale: 1.0 };
+  const def = { ...((IS_FIREFOX || IS_MOBILE) ? GFX_PRESETS.fast : GFX_PRESETS.high), touch: 'auto', touchScale: 1.0, mobileZoom: 1.0 };
   try {
     const s = JSON.parse(localStorage.getItem(GFX_KEY) || 'null');
     if (s && typeof s === 'object') Object.assign(def, s);
@@ -41,9 +41,12 @@ function resize() {
   const isPort = typeof TouchUI !== 'undefined' && TouchUI.isPortrait && TouchUI.isPortrait();
   const availH = isPort ? Math.max(200, innerHeight - 250) : innerHeight;
   const s = Math.min(innerWidth / W, availH / H), dpr = Math.min(2, devicePixelRatio || 1);
-  cv.style.width = Math.floor(W * s) + 'px'; cv.style.height = Math.floor(H * s) + 'px';
-  const maxRes = GFX.res || 1.5;
-  const sc = clamp(s * dpr, 0.75, maxRes);
+  const baseW = Math.floor(W * s), baseH = Math.floor(H * s);
+  cv.style.width = baseW + 'px'; cv.style.height = baseH + 'px';
+  const vZoom = (typeof TouchUI !== 'undefined' && TouchUI.getZoom) ? TouchUI.getZoom() : 1;
+  const zoomBoost = vZoom > 1.05 ? Math.min(vZoom, 1.8) : 1;
+  const maxRes = Math.max(GFX.res || 1.5, vZoom > 1.05 ? 1.5 : 0);
+  const sc = clamp(s * dpr * zoomBoost, 0.75, maxRes);
   cv.width = Math.round(W * sc); cv.height = Math.round(H * sc);
   nearC.width = propC.width = cv.width; nearC.height = propC.height = cv.height;
   lightC.width = Math.max(1, Math.round(cv.width * 0.5)); lightC.height = Math.max(1, Math.round(cv.height * 0.5));
@@ -51,6 +54,7 @@ function resize() {
   lightScale = lightC.width / W;
   const fs = clamp(pxScale, 1, 1.5);
   if (Math.abs(fs - FAR.scale) > 0.2) buildFar(fs);
+  if (typeof TouchUI !== 'undefined' && TouchUI.applyZoomLayout) TouchUI.applyZoomLayout(baseW, baseH);
 }
 addEventListener('resize', resize);
 resize();
