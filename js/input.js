@@ -68,7 +68,7 @@ const Input = (() => {
   const virt = { x: 0, y: 0, run: false };
   const virtEdges = {};
   let padPrev = {}, axPrev = { x: 0, y: 0 };
-  const s = { x: 0, y: 0, run: false, act: false, punch: false, dodge: false, cancel: false, menu: false, up: false, down: false, left: false, right: false, pad: false };
+  const s = { x: 0, y: 0, run: false, act: false, punch: false, dodge: false, cancel: false, menu: false, up: false, down: false, left: false, right: false, pad: false, drop: false };
   let demo = null, queued = [];
   const anyKey = (...c) => c.some(k => keys.has(k)), anyHit = (...c) => c.some(k => hit.has(k));
 
@@ -79,7 +79,7 @@ const Input = (() => {
     let run = anyKey('ShiftLeft', 'ShiftRight');
     let act = anyHit('KeyE', 'Space', 'Enter'), punch = anyHit('KeyF', 'KeyJ'), dodge = anyHit('KeyV', 'KeyK', 'KeyZ');
     let cancel = anyHit('Escape', 'Backspace', 'KeyQ'), menu = anyHit('Tab', 'KeyI', 'Escape');
-    let tab = anyHit('BracketLeft', 'PageUp') ? -1 : anyHit('BracketRight', 'PageDown') ? 1 : 0, tabTo = ['Digit1', 'Digit2', 'Digit3', 'Digit4', 'Digit5'].findIndex(k => hit.has(k)), sort = anyHit('KeyR'), car = anyHit('KeyC'), phone = anyHit('KeyP');
+    let tab = anyHit('BracketLeft', 'PageUp') ? -1 : anyHit('BracketRight', 'PageDown') ? 1 : 0, tabTo = ['Digit1', 'Digit2', 'Digit3', 'Digit4', 'Digit5'].findIndex(k => hit.has(k)), sort = anyHit('KeyR'), car = anyHit('KeyC'), phone = anyHit('KeyP'), drop = anyHit('KeyX', 'Delete');
     let up = anyHit('ArrowUp', 'KeyW'), down = anyHit('ArrowDown', 'KeyS'), left = anyHit('ArrowLeft', 'KeyA'), right = anyHit('ArrowRight', 'KeyD');
     if (x || y || run || act || punch || cancel || menu) s.pad = false;
 
@@ -122,7 +122,7 @@ const Input = (() => {
       for (let i = 0; i < p.buttons.length; i++) padPrev[p.index + ':' + i] = b(i);
     }
     if (demo) { x = demo.x || 0; y = demo.y || 0; run = !!demo.run; }
-    const out = { x: clamp(x, -1, 1), y: clamp(y, -1, 1), run, act, punch, dodge, cancel, menu, up, down, left, right, tab, tabTo, sort, car, phone, click: clickQ, wheel: wheelQ }; clickQ = false; wheelQ = 0;
+    const out = { x: clamp(x, -1, 1), y: clamp(y, -1, 1), run, act, punch, dodge, cancel, menu, up, down, left, right, tab, tabTo, sort, car, phone, drop, click: clickQ, wheel: wheelQ }; clickQ = false; wheelQ = 0;
     if (queued.length) { const q = queued.shift() || {}; for (const k in q) out[k] = q[k]; }
     Object.assign(s, out);
     hit.clear();

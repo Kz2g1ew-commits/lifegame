@@ -436,9 +436,15 @@ function itemRow(c, G, id, x, ry, w, sel, right) {
 }
 
 function drawShop(c, G, U, now) {
-  const MAX_VIS = 8, n = U.items.length, vis = Math.min(MAX_VIS, n);
-  const w = 446, h = 74 + vis * 50 + 58, x = W - 24 - w, y = 140;
+  const canSell = !U.eat;
+  const sellMode = U.mode === 'sell';
+  const allowMil = !!(U.allowMil || (typeof SHOPS !== 'undefined' && U.title === SHOPS.guns.title));
+  const sellList = sellMode && typeof sellableBagSlots === 'function' ? sellableBagSlots(allowMil) : [];
+  const MAX_VIS = 8, n = sellMode ? sellList.length : U.items.length, vis = Math.max(1, Math.min(MAX_VIS, n));
+  const tabH = canSell && !U.sellOnly ? 34 : 0;
+  const w = 446, h = 74 + tabH + vis * 50 + 58, x = W - 24 - w, y = 132;
   if (U.scroll == null) U.scroll = 0;
+  U.sel = n > 0 ? clamp(U.sel, 0, n - 1) : 0;
   if (U.sel < U.scroll) U.scroll = U.sel;
   if (U.sel >= U.scroll + vis) U.scroll = U.sel - vis + 1;
   U.scroll = clamp(U.scroll, 0, Math.max(0, n - vis));
@@ -446,22 +452,51 @@ function drawShop(c, G, U, now) {
   RR(c, x + 10, y + 10, w - 20, 40, 12, 'rgba(255,255,255,0.08)');
   T(c, U.title, x + 24, y + 30, 16, '#ffffff', 700, 'left');
   if (n > MAX_VIS) T(c, `${U.sel + 1} / ${n}`, x + w - 24, y + 30, 11.5, UIC.dim, 600, 'right');
-  for (let k = 0; k < vis; k++) {
-    const i = U.scroll + k, id = U.items[i], p = typeof shopPriceOf === 'function' ? shopPriceOf(U, ITEMS[id]) : ITEMS[id].price, ry = y + 60 + k * 50;
-    itemRow(c, G, id, x + 14, ry, w - (n > MAX_VIS ? 36 : 28), i === U.sel, [fmtMoney(p), G.money >= p ? UIC.text : UIC.bad]);
-    uiHit(x + 14, ry, w - 36, 44, I => { if (U.sel === i) I.act = true; else U.sel = i; });
+  if (tabH > 0) {
+    const ty = y + 56, tw = (w - 36) / 2;
+    [['구매', 'buy'], ['되팔기 (50%)', 'sell']].forEach(([lbl, md], idx) => {
+      const bx = x + 14 + idx * (tw + 8), on = (U.mode || 'buy') === md;
+      RR(c, bx, ty, tw, 26, 8, on ? 'rgba(134,197,255,0.26)' : 'rgba(255,255,255,0.06)');
+      if (on) { c.strokeStyle = 'rgba(134,197,255,0.65)'; c.lineWidth = 1.1; c.beginPath(); c.roundRect(bx + 0.5, ty + 0.5, tw - 1, 25, 8); c.stroke(); }
+      T(c, lbl, bx + tw / 2, ty + 13.5, 12, on ? '#ffffff' : UIC.dim, 700);
+      uiHit(bx, ty, tw, 26, () => { U.mode = md; U.sel = 0; U.scroll = 0; });
+    });
+  }
+  const listY = y + 60 + tabH;
+  if (sellMode) {
+    if (!n) {
+      T(c, '되팔 수 있는 아이템이 가방에 없다.', x + w / 2, listY + 22, 13, UIC.dim, 500);
+    } else {
+      for (let k = 0; k < vis; k++) {
+        const i = U.scroll + k, entry = sellList[i], ry = listY + k * 50;
+        itemRow(c, G, entry.id, x + 14, ry, w - (n > MAX_VIS ? 36 : 28), i === U.sel, [`+${fmtMoney(entry.price)}`, UIC.good]);
+        uiHit(x + 14, ry, w - 36, 44, I => { if (U.sel === i) I.act = true; else U.sel = i; });
+      }
+    }
+  } else {
+    for (let k = 0; k < vis; k++) {
+      const i = U.scroll + k, id = U.items[i], p = typeof shopPriceOf === 'function' ? shopPriceOf(U, ITEMS[id]) : ITEMS[id].price, ry = listY + k * 50;
+      itemRow(c, G, id, x + 14, ry, w - (n > MAX_VIS ? 36 : 28), i === U.sel, [fmtMoney(p), G.money >= p ? UIC.text : UIC.bad]);
+      uiHit(x + 14, ry, w - 36, 44, I => { if (U.sel === i) I.act = true; else U.sel = i; });
+    }
   }
   if (n > MAX_VIS) {
-    const trackH = vis * 50 - 6, barH = Math.max(28, trackH * (vis / n)), barY = y + 60 + (trackH - barH) * (U.scroll / (n - vis));
-    RR(c, x + w - 14, y + 60, 4, trackH, 2, 'rgba(255,255,255,0.08)');
+    const trackH = vis * 50 - 6, barH = Math.max(28, trackH * (vis / n)), barY = listY + (trackH - barH) * (U.scroll / (n - vis));
+    RR(c, x + w - 14, listY, 4, trackH, 2, 'rgba(255,255,255,0.08)');
     RR(c, x + w - 14, barY, 4, barH, 2, UIC.accent);
   }
   const fy = y + h - 27;
   R(c, x + 18, fy - 20, w - 36, 1, UIC.border);
   const fl = now - U.flashT < 1.6;
   T(c, fl ? U.flash : fmtMoney(G.money), x + 22, fy + 0.5, 13, fl ? UIC.accent : UIC.text, 700, 'left');
-  const buyLbl = U.eat ? '먹기' : '사기';
-  hintRowHit(c, x + w - 18, fy, [[key('act'), buyLbl], [key('cancel'), '닫기']], { [buyLbl]: I => { I.act = true; }, '닫기': I => { I.cancel = true; } });
+  const buyLbl = sellMode ? '1개 팔기' : U.eat ? '먹기' : '사기';
+  const hints = [[key('act'), buyLbl], ...(canSell && !U.sellOnly ? [['←→', sellMode ? '구매' : '되팔기']] : []), [key('cancel'), '닫기']];
+  hintRowHit(c, x + w - 18, fy, hints, {
+    [buyLbl]: I => { I.act = true; },
+    '되팔기': () => { U.mode = 'sell'; U.sel = 0; U.scroll = 0; },
+    '구매': () => { U.mode = 'buy'; U.sel = 0; U.scroll = 0; },
+    '닫기': I => { I.cancel = true; },
+  });
 }
 
 // pick one of a few paid options (tickets, taxi)
@@ -563,10 +598,10 @@ function drawMenu(c, G, U, player, now) {
       R(c, dx + 18, dy + 90, dw - 36, 1, rgba(UIC.frame, 0.8));
       wrapText(c, it.desc, dx + 18, dy + 112, dw - 36, 13, 21, UIC.dim);
       if (typeof canQuickBind === 'function' && canQuickBind(id)) {
-        T(c, '퀵슬롯 등록 (키 1~5 또는 클릭)', dx + 18, dy + 196, 11, UIC.dim, 700, 'left');
+        T(c, '퀵슬롯 등록 (키 1~5 또는 클릭)', dx + 18, dy + 178, 11, UIC.dim, 700, 'left');
         const qArr = ensureQuick();
         for (let qi = 0; qi < 5; qi++) {
-          const bx = dx + 18 + qi * 38, by = dy + 208, on = qArr[qi] === id;
+          const bx = dx + 18 + qi * 38, by = dy + 190, on = qArr[qi] === id;
           RR(c, bx, by, 32, 26, 7, on ? 'rgba(134,197,255,0.32)' : 'rgba(255,255,255,0.09)');
           if (on) { c.strokeStyle = UIC.accent; c.lineWidth = 1.3; c.beginPath(); c.roundRect(bx + 0.5, by + 0.5, 31, 25, 7); c.stroke(); }
           T(c, String(qi + 1), bx + 16, by + 13.5, 12, on ? '#ffffff' : UIC.dim, 800);
@@ -575,10 +610,23 @@ function drawMenu(c, G, U, player, now) {
             flash(res === 'on' ? `[${qi + 1}] 퀵슬롯에 ${it.name} 등록!` : `[${qi + 1}] 퀵슬롯 해제.`);
           });
         }
-      } else if (it.slot && U.col >= 0) { const cur = G.equip[it.slot]; T(c, cur ? `지금: ${ITEMS[cur].name}` : '지금: 비어 있음', dx + 18, dy + 236, 12, UIC.faint, 600, 'left'); }
+      } else if (it.slot && U.col >= 0) { const cur = G.equip[it.slot]; T(c, cur ? `지금: ${ITEMS[cur].name}` : '지금: 비어 있음', dx + 18, dy + 206, 12, UIC.faint, 600, 'left'); }
+      if (U.col >= 0) {
+        const slotIdx = U.row * 6 + U.col;
+        const canDrop = typeof QUEST_ITEMS === 'undefined' || !QUEST_ITEMS.has(id);
+        const resell = typeof sellBackPrice === 'function' ? sellBackPrice(id, false) : 0;
+        const confirming = U.dropConfirm === slotIdx;
+        const by = dy + 232, bw = dw - 36;
+        RR(c, dx + 18, by, bw, 30, 7, confirming ? 'rgba(220,76,72,0.34)' : 'rgba(255,255,255,0.07)');
+        c.strokeStyle = confirming ? '#e86862' : 'rgba(255,255,255,0.16)'; c.lineWidth = 1.1;
+        c.beginPath(); c.roundRect(dx + 18.5, by + 0.5, bw - 1, 29, 7); c.stroke();
+        const dropTxt = !canDrop ? '의뢰 물품 (버리기 불가)' : confirming ? '정말 1개 버리기 (클릭/X)' : `1개 버리기 (X)${resell > 0 ? ` · 상점 판매 ${fmtMoney(resell)}` : ''}`;
+        T(c, dropTxt, dx + 18 + bw / 2, by + 15.5, 11.5, !canDrop ? UIC.faint : confirming ? '#ffb0a8' : UIC.text, 700);
+        if (canDrop) uiHit(dx + 18, by, bw, 30, () => discardBagSlot(slotIdx, U));
+      }
     } else T(c, '빈 칸', dx + 18, dy + 26, 15, UIC.faint, 600, 'left');
     const verb = !id ? '선택' : U.col < 0 ? '벗기' : ITEMS[id].cat === 'use' ? '사용' : ITEMS[id].cat === 'misc' ? '살펴보기' : '장착';
-    foot = [[key('move'), '이동'], [key('act'), verb], ['1~5', '퀵슬롯'], [key('sort'), '정리'], [key('cancel'), '닫기']];
+    foot = [[key('move'), '이동'], [key('act'), verb], ...(U.col >= 0 && id ? [['X', '버리기']] : []), [key('sort'), '정리'], [key('cancel'), '닫기']];
   } else if (U.tab === 1) {
     drawInfoTab(c, G, U, player, cx, cy);
     foot = [[key('move'), '고르기'], [key('tabs'), '탭'], [key('cancel'), '닫기']];
@@ -601,7 +649,11 @@ function drawMenu(c, G, U, player, now) {
   const fy = y + h - 30;
   R(c, x + 24, fy - 22, w - 48, 1, UIC.frame);
   if (now - U.flashT < 1.6) T(c, U.flash, x + 40, fy + 0.5, 13, UIC.text, 600, 'left');
-  hintRowHit(c, x + w - 28, fy, foot, { '닫기': () => { G.ui = U.returnTitle ? { kind: 'title', sel: 0 } : null; }, '정리': () => { sortBag(); flash('가방을 정리했다.'); } });
+  hintRowHit(c, x + w - 28, fy, foot, {
+    '닫기': () => { G.ui = U.returnTitle ? { kind: 'title', sel: 0 } : null; },
+    '정리': () => { U.dropConfirm = null; sortBag(); flash('가방을 정리했다.'); },
+    '버리기': () => { if (U.col >= 0) discardBagSlot(U.row * 6 + U.col, U); },
+  });
 }
 
 function collectBuildEntries(G) {

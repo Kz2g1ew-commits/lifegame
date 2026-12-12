@@ -186,6 +186,47 @@ const bagRoom = id => {
   const st = stackMaxOf(id);
   return G.bag.slots.some(s => !s || (s.id === id && stacks(id) && s.n < st));
 };
+const QUEST_ITEMS = new Set(['secret_doc', 'smuggle_crate', 'vip_parcel', 'wet_contrab']);
+const MIL_PAWN = { rifle: 450000, bayonet: 60000, helmet: 90000, grenade: 40000 };
+function sellBackPrice(id, allowMil = false) {
+  const it = ITEMS[id];
+  if (!it || QUEST_ITEMS.has(id) || it.site) return 0;
+  if (it.mil) return allowMil ? (MIL_PAWN[id] || 0) : 0;
+  if (!(it.price > 0)) return 0;
+  return Math.max(500, Math.round(it.price * 0.50 / 100) * 100);
+}
+function sellableBagSlots(allowMil = false) {
+  const out = [];
+  for (let i = 0; i < G.bag.slots.length; i++) {
+    const sl = G.bag.slots[i];
+    if (!sl) continue;
+    const price = sellBackPrice(sl.id, allowMil);
+    if (price > 0) out.push({ idx: i, id: sl.id, n: sl.n, price });
+  }
+  return out;
+}
+function cleanupQuickIfGone(id) {
+  if (!Array.isArray(G.quick)) return;
+  if (countItem(id) <= 0 && !equipped().includes(id)) {
+    G.quick = G.quick.map(q => (q === id ? null : q));
+  }
+}
+function discardBagSlot(idx, U) {
+  const sl = G.bag.slots[idx];
+  if (!sl) return flash('비어 있는 칸이다.');
+  const it = ITEMS[sl.id];
+  if (QUEST_ITEMS.has(sl.id) || it.site) return flash('진행 중인 의뢰·현장 물품은 버릴 수 없다.');
+  const valuable = (it.price || 0) >= 50000 || it.cat === 'weapon' || it.cat === 'gear' || it.mil;
+  if (valuable && U && U.dropConfirm !== idx) {
+    U.dropConfirm = idx;
+    return flash(`정말 [${it.name}]을(를) 버릴까? 한 번 더 누르면 버린다.`);
+  }
+  if (U) U.dropConfirm = null;
+  const id = sl.id;
+  if (--sl.n <= 0) G.bag.slots[idx] = null;
+  cleanupQuickIfGone(id);
+  flash(`[${it.name}] 1개를 버렸다.`);
+}
 function sortBag() { // merge stacks, then weapons, gear, consumables; empty slots at the end
   const tot = {}; for (const s of G.bag.slots) if (s) tot[s.id] = (tot[s.id] || 0) + s.n;
   G.bag.slots = Array(BAG_SIZE).fill(null);
@@ -835,6 +876,7 @@ const ROOM_ACT = {
   stairs: () => say('위층 철문은 밖에서 단단히 잠겨 있다. 폐건물 쪽으로 이어지나 보다.', 3),
   fence: () => choose('장물아비', [
     { label: '사냥감·전리품 팔기', sub: '웅담 · 사향 · 고기 · 하수구 가죽', price: 0, run: () => sellLoot('장물아비에게 넘기기', 1, '"산짐승 부산물이나 하수구 가죽 구해 왔으면 보여 줘 봐. 두말 안 하고 현금 쳐 줄게."') },
+    { label: '중고 장비·물품 처분 (50% · 군용품 포함)', sub: '가방 속 불필요한 무기·옷·군용품·잡화 즉시 현금화', price: 0, run: () => openUI('shop', { title: '장물아비 · 중고 매입', items: [], mode: 'sell', sellOnly: true, allowMil: true }) },
     { label: '이야기', sub: '장물아비', price: 0, run: () => dialog('장물아비', ['뭐 팔 거 있어? 어디서 났는진 안 물어봐.', '대신 눈탱이 칠 생각은 마. 시세 반값이면 양심적인 편이거든.']) },
   ]),
   broker: () => {
@@ -1295,6 +1337,35 @@ const UI_INPUT = { ...WORK_UI, ...INTRO_UI, // work.js: minigames, intro.js: tit
     else if (I.cancel) G.ui = null;
   },
   shop(U, I) {
+    const canSell = !U.eat;
+    const allowMil = !!(U.allowMil || U.title === SHOPS.guns.title);
+    if (canSell && !U.sellOnly && (I.left || I.right)) {
+      U.mode = U.mode === 'sell' ? 'buy' : 'sell';
+      U.sel = 0; U.scroll = 0;
+    }
+    if (U.mode === 'sell') {
+      const list = sellableBagSlots(allowMil);
+      if (list.length) U.sel = cycle(clamp(U.sel, 0, list.length - 1), list.length, I);
+      else U.sel = 0;
+      if (I.act) {
+        if (!list.length) flash('되팔 수 있는 아이템이 가방에 없다.');
+        else {
+          const entry = list[clamp(U.sel, 0, list.length - 1)];
+          const sl = G.bag.slots[entry.idx];
+          if (sl && sl.id === entry.id) {
+            const it = ITEMS[entry.id];
+            if (--sl.n <= 0) G.bag.slots[entry.idx] = null;
+            cleanupQuickIfGone(entry.id);
+            G.money += entry.price;
+            flash(`${it.name} 1개 판매 (+${fmtMoney(entry.price)})`);
+            const nextLen = sellableBagSlots(allowMil).length;
+            if (U.sel >= nextLen) U.sel = Math.max(0, nextLen - 1);
+          }
+        }
+      }
+      if (I.cancel || I.menu) G.ui = U.returnTitle ? { kind: 'title', sel: 0 } : null;
+      return;
+    }
     U.sel = cycle(U.sel, U.items.length, I);
     if (I.act) {
       const id = U.items[U.sel], it = ITEMS[id];
@@ -1305,7 +1376,7 @@ const UI_INPUT = { ...WORK_UI, ...INTRO_UI, // work.js: minigames, intro.js: tit
         if (noEat) { flash(noEat); return; }
         G.money -= price; G.minutes += 15; const cm = eatAll(it, id); flash(`${it.name}${josa(it.name, '을', '를')} 먹었다.${fxText(it, cm, id)}`);
       }
-      else if (!bagRoom(id)) flash('가방이 꽉 찼다. 정리하거나 비워야 한다.');
+      else if (!bagRoom(id)) flash('가방이 꽉 찼다. 정리하거나 버리기/되팔기로 비우자.');
       else {
         G.money -= price; addItem(id);
         const bonusAmmo = { pistol: ['ammo_pistol', 12], shotgun: ['ammo_shotgun', 6], sniper: ['ammo_rifle', 10], mg: ['ammo_rifle', 30] }[id];
@@ -1347,8 +1418,14 @@ const UI_INPUT = { ...WORK_UI, ...INTRO_UI, // work.js: minigames, intro.js: tit
       const c = U.col ?? 0, r = U.row ?? 0;
       const nc = clamp(c + (I.right ? 1 : 0) - (I.left ? 1 : 0), -1, 5);
       const maxR = nc < 0 ? EQUIP_SLOTS.length - 1 : 3;
-      U.col = nc; U.row = clamp(r + (I.down ? 1 : 0) - (I.up ? 1 : 0), 0, maxR);
-      if (I.sort) { sortBag(); flash('가방을 정리했다.'); }
+      const nr = clamp(r + (I.down ? 1 : 0) - (I.up ? 1 : 0), 0, maxR);
+      if (nc !== c || nr !== r) U.dropConfirm = null;
+      U.col = nc; U.row = nr;
+      if (I.sort) { U.dropConfirm = null; sortBag(); flash('가방을 정리했다.'); }
+      if (I.drop) {
+        if (U.col < 0) flash('장착 중인 장비는 먼저 벗은 뒤 버릴 수 있다.');
+        else discardBagSlot(U.row * 6 + U.col, U);
+      }
       if (I.act) {
         if (U.col < 0) { // take off
           const k = EQUIP_SLOTS[U.row][0], id = G.equip[k];
