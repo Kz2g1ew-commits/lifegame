@@ -52,24 +52,29 @@ function hintRow(c, x, y, pairs, fill = UIC.dim) {
   }
   return x;
 }
-function wrapText(c, s, x, y, maxW, size, lh, fill, weight = 500) {
+function wrappedRows(c, s, maxW, size, weight) {
   c.font = `${weight} ${size}px ${FONT}`;
-  let line = '', yy = y;
-  for (const tok of s.split(/(\s+)/)) {
-    if (line && c.measureText(line + tok).width > maxW) {
-      T(c, line.trimEnd(), x, yy, size, fill, weight, 'left');
-      line = tok.trimStart();
-      yy += lh;
-    } else line += tok;
-    while (line && c.measureText(line).width > maxW) {
+  const rows = [];
+  let line = '';
+  for (const word of s.match(/\S+\s*|\s+/g) || []) {
+    if (line && c.measureText((line + word).trimEnd()).width > maxW) {
+      rows.push(line);
+      line = '';
+    }
+    line += word;
+    while (line.length > 1 && c.measureText(line.trimEnd()).width > maxW) {
       let cut = line.length - 1;
       while (cut > 1 && c.measureText(line.slice(0, cut)).width > maxW) cut--;
-      T(c, line.slice(0, cut), x, yy, size, fill, weight, 'left');
+      rows.push(line.slice(0, cut));
       line = line.slice(cut);
-      yy += lh;
     }
   }
-  if (line) T(c, line, x, yy, size, fill, weight, 'left');
+  if (line) rows.push(line);
+  return rows;
+}
+function wrapText(c, s, x, y, maxW, size, lh, fill, weight = 500) {
+  wrappedRows(c, s, maxW, size, weight).forEach((line, i) =>
+    T(c, line.trimEnd(), x, y + i * lh, size, fill, weight, 'left'));
 }
 function locName(G, player) { return G.inside ? roomOf(G.inside).name : segAt(player.x).name; }
 const areaLoc = (G, player) => (G.inside ? '' : AREA.name + ' · ');
@@ -199,7 +204,7 @@ function drawHUD(c, G, player, P, now) {
   }
   // area banner when entering a new part of town
   const bt = now - G.segT;
-  if (bt < 3.2 && !G.inside) {
+  if (bt < 3.2 && !G.inside && !G.ui) {
     const a = clamp(Math.min(bt / 0.4, (3.2 - bt) / 0.7), 0, 1), name = segAt(player.x).name, nw = textW(c, name, 22, 700);
     c.save(); c.globalAlpha = a;
     panel(c, W / 2 - nw / 2 - 44, 118, nw + 88, 46, 0.88, 22);
@@ -224,7 +229,7 @@ function drawHUD(c, G, player, P, now) {
       if (tr.t >= 1.2) tPairs.push([key('act'), '졸기 (바로 도착)']);
       hintRow(c, cx0 + cw - 18, cy0 + 55, tPairs, UIC.dim);
     }
-  } else {
+  } else if (!((G.ui?.kind === 'dialog' || G.ui?.kind === 'choice') && Portraits.resolve(G.ui, G.inside))) {
     // minimap pill
     panel(c, 22, H - 62, 360, 40, 0.88, 16);
     drawMinimap(c, G, player, 34, H - 46, 336, false);
@@ -301,18 +306,42 @@ function drawPrompt(c, x, y, label) {
   keyCap(c, x0 + 10, y, cap); T(c, label, x0 + 19 + cw, y + 0.5, 13, '#ffffff', 600, 'left');
 }
 
+// Dialogue and its choices share the same portrait position, including the hem.
+const TALK_MARGIN = 100, TALK_ART_WIDTH = 348;
 function drawDialog(c, U, now) {
-  const x = 160, y = H - 204, w = W - 320, h = 146;
+  const portrait = Portraits.get(U, G.inside);
+  const x = portrait ? TALK_MARGIN : 160, w = W - x * 2;
+  const lineWidth = w - 68 - (portrait ? TALK_ART_WIDTH : 0);
+  const line = U.lines[U.i], n = Math.floor((now - U.t) * 40);
+  // Lay out the whole sentence once, so a partially revealed word stays on its line.
+  if (U.layout?.line !== line || U.layout.width !== lineWidth) {
+    U.layout = { line, width: lineWidth, rows: wrappedRows(c, line, lineWidth, 17, 500) };
+  }
+  const rows = U.layout.rows;
+  const h = Math.max(146, 90 + (rows.length - 1) * 30), y = H - 58 - h;
+  if (portrait) R(c, 0, 0, W, H, 'rgba(8,13,23,0.24)');
   panel(c, x, y, w, h, 1.05, 20);
   if (U.name) {
     const nw = textW(c, U.name, 14, 700) + 34;
     panel(c, x + 22, y - 22, nw, 34, 1.05, 15);
     T(c, U.name, x + 22 + nw / 2, y - 4.5, 14, UIC.accent, 700);
   }
-  const line = U.lines[U.i], n = Math.floor((now - U.t) * 40);
-  wrapText(c, line.slice(0, Math.max(0, n)), x + 34, y + 46, w - 68, 17, 30, UIC.text, 500);
-  T(c, `${U.i + 1} / ${U.lines.length}`, x + w - 46, y + h - 22, 11, UIC.dim, 600, 'right');
-  if (n >= line.length && Math.sin(now * 6) > -0.4) PG(c, [x + w - 34, y + h - 26, x + w - 20, y + h - 26, x + w - 27, y + h - 18], UIC.accent);
+  let remaining = Math.max(0, n);
+  for (let i = 0; i < rows.length && remaining > 0; i++) {
+    T(c, rows[i].slice(0, remaining).trim(), x + 34, y + 46 + i * 30, 17, UIC.text, 500, 'left');
+    remaining -= rows[i].length;
+  }
+  const end = x + lineWidth + 68;
+  T(c, `${U.i + 1} / ${U.lines.length}`, end - 46, y + h - 22, 11, UIC.dim, 600, 'right');
+  if (n >= line.length && Math.sin(now * 6) > -0.4) PG(c, [end - 34, y + h - 26, end - 20, y + h - 26, end - 27, y + h - 18], UIC.accent);
+  if (portrait) {
+    Portraits.draw(c, portrait, W - TALK_MARGIN - TALK_ART_WIDTH / 2, y + h, now);
+    uiHit(x, y, w, h, I => { I.act = true; });
+    const act = n < line.length ? '표시' : U.i + 1 < U.lines.length ? '다음' : '완료';
+    hintRowHit(c, x + 158, y + h - 23, [[key('act'), act], [key('cancel'), '닫기']], {
+      [act]: I => { I.act = true; }, '닫기': I => { I.cancel = true; },
+    });
+  }
 }
 
 // ---- item icons: flat matte silhouettes, s = box size ----
@@ -419,12 +448,29 @@ function drawShop(c, G, U, now) {
 
 // pick one of a few paid options (tickets, taxi)
 function drawChoice(c, G, U, now) {
-  const w = 456, h = 74 + U.opts.length * 54 + 58, x = W - 24 - w, y = 140;
-  panel(c, x, y, w, h, 1.08, 20);
+  const portrait = Portraits.get(U, G.inside);
+  const w = portrait ? 540 : 456;
+  const visible = portrait ? Math.min(7, U.opts.length) : U.opts.length;
+  if (visible < U.opts.length) U.first = clamp(U.first || 0, U.sel - visible + 1, U.sel);
+  const first = U.first || 0;
+  const h = 132 + visible * 54, x = portrait ? W - TALK_MARGIN - TALK_ART_WIDTH - w : W - 24 - w;
+  const y = portrait ? H - 58 - h : 140;
+  if (portrait) R(c, 0, 0, W, H, 'rgba(8,13,23,0.24)');
+  panel(c, x, y, w + (portrait ? TALK_ART_WIDTH : 0), h, 1.08, 20);
   RR(c, x + 10, y + 10, w - 20, 40, 12, 'rgba(255,255,255,0.08)');
   T(c, U.title, x + 24, y + 30, 16, '#ffffff', 700, 'left');
+  if (visible < U.opts.length) {
+    T(c, `${U.sel + 1} / ${U.opts.length}`, x + w - 62, y + 30, 12, UIC.dim, 600, 'right');
+    for (const [step, label] of [[-1, '▲'], [1, '▼']]) {
+      const cx = x + w - 37 + step * 12;
+      T(c, label, cx, y + 30, 12, UIC.accent);
+      uiHit(cx - 12, y + 12, 24, 36, I => { I[step < 0 ? 'up' : 'down'] = true; });
+    }
+  }
   U.opts.forEach((o, i) => {
-    const ry = y + 60 + i * 54, sel = i === U.sel;
+    if (i < first || i >= first + visible) return;
+    const ry = y + 60 + (i - first) * 54, sel = i === U.sel;
+    if (portrait) uiHit(x + 14, ry, w - 28, 48, I => { if (sel) I.act = true; else U.sel = i; });
     if (sel) { RR(c, x + 14, ry, w - 28, 48, 12, 'rgba(134,197,255,0.16)'); RR(c, x + 16, ry + 10, 3.5, 28, 2, UIC.accent); }
     T(c, o.label, x + 32, ry + 17, 14, UIC.text, 700, 'left'); T(c, o.sub, x + 32, ry + 35, 11, UIC.dim, 500, 'left');
     if (o.price) T(c, fmtMoney(o.price), x + w - 28, ry + 25, 14, G.money >= o.price ? UIC.text : UIC.bad, 700, 'right');
@@ -435,7 +481,12 @@ function drawChoice(c, G, U, now) {
   T(c, fl ? U.flash : fmtMoney(G.money), x + 22, fy + 0.5, 13, fl ? UIC.accent : UIC.text, 700, 'left');
   const hints = [[key('act'), U.opts.some(o => o.price) ? '결제' : '선택']];
   if (!U.noCancel) hints.push([key('cancel'), '닫기']);
-  hintRow(c, x + w - 18, fy, hints, UIC.dim);
+  if (portrait) {
+    Portraits.draw(c, portrait, W - TALK_MARGIN - TALK_ART_WIDTH / 2, y + h, now);
+    hintRowHit(c, x + w - 18, fy, hints, {
+      [hints[0][1]]: I => { I.act = true; }, '닫기': I => { I.cancel = true; },
+    });
+  } else hintRow(c, x + w - 18, fy, hints, UIC.dim);
 }
 
 function drawMenu(c, G, U, player, now) {
