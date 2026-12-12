@@ -258,7 +258,9 @@ const TouchUI = (() => {
       if (hasP) return { x: 84, y: 132, w: W - 168, h: H - 164 };
       return { x: 144, y: H - 290, w: W - 288, h: 256 };
     }
-    return { x: 0, y: 0, w: W, h: H }; // title / prologue / cyoa
+    if (k === 'title' && portrait) return { x: 64, y: 155, w: 540, h: 455 };
+    if (k === 'prologue' && portrait) return { x: 140, y: 140, w: W - 280, h: 460 };
+    return { x: 0, y: 0, w: W, h: H }; // title (landscape) / prologue (landscape) / cyoa
   }
 
   // Compute exact #game-stage CSS size (and update --stage-h in portrait) so canvas#game always matches 1:1 with zero CSS blur!
@@ -266,13 +268,13 @@ const TouchUI = (() => {
     if (!active) return { w: innerWidth, h: innerHeight };
     const U = typeof G !== 'undefined' ? G.ui : null;
     const inModal = !!U;
-    const inIntro = inModal && (U.kind === 'title' || U.kind === 'prologue' || U.kind === 'cyoa');
+    const inIntro = inModal && (U.kind === 'title' || U.kind === 'cyoa');
     let sw = innerWidth, sh = innerHeight;
     if (portrait) {
       const hudH = hudEl.classList.contains('t-hide') ? 0 : Math.max(54, hudEl.offsetHeight || 68);
       const compactH = innerHeight <= 760;
-      const deckMin = inIntro ? 68 : inModal ? (compactH ? 210 : 228) : (compactH ? 276 : 310);
-      const maxFrac = inIntro ? 0.90 : inModal ? 0.58 : 0.48;
+      const deckMin = U && U.kind === 'prologue' ? 148 : inIntro ? 68 : inModal ? (compactH ? 210 : 228) : (compactH ? 276 : 310);
+      const maxFrac = U && U.kind === 'prologue' ? 0.78 : inIntro ? 0.90 : inModal ? 0.58 : 0.48;
       sh = Math.round(clamp(Math.min(innerHeight * maxFrac, innerHeight - hudH - deckMin), 210, innerHeight - hudH - deckMin));
       if (stageEl) stageEl.style.setProperty('--stage-h', sh + 'px');
     } else {
@@ -491,6 +493,7 @@ const TouchUI = (() => {
       // Keep native status HUD visible during gameplay AND dialog/choice/shop/phone/mini! Only hide on title/cyoa or landscape full-screen menu!
       const hideHud = inTitleOrCyoa || (!portrait && uiKind === 'menu');
       hudEl.classList.toggle('t-hide', hideHud);
+      document.body.classList.toggle('mobile-cyoa', uiKind === 'cyoa');
 
       elMenu.classList.toggle('t-hide', !!uiKind || inTransit);
       elPhone.classList.toggle('t-hide', (!!uiKind && uiKind !== 'phone') || inTransit);
@@ -508,16 +511,22 @@ const TouchUI = (() => {
       elDdg.classList.toggle('dim', !!G.inside || !!G.driving);
       elAtk.classList.toggle('ready', combatReady && !G.inside && !G.driving);
 
-      const showSpecial = inMini || inTransit;
-      elSpecial.classList.toggle('t-hide', !showSpecial);
-      if (inMini) {
-        elSpAct.textContent = G.ui.phase === 'intro' ? '▶ 시작 / 선택' : G.ui.phase === 'end' ? '계속하기' : '⚡ 타이밍 실행';
-        elSpCancel.classList.toggle('t-hide', !(G.ui.phase === 'intro' || canCancelMini));
-      } else if (inTransit) {
-        elSpAct.textContent = canSkipTransit ? '졸기 (바로 도착)' : '이동 중…';
-        elSpAct.classList.toggle('dim', !canSkipTransit);
-        elSpCancel.classList.add('t-hide');
-      }
+    const inPrologue = uiKind === 'prologue';
+    const showSpecial = inMini || inTransit || inPrologue;
+    elSpecial.classList.toggle('t-hide', !showSpecial);
+    if (inMini) {
+      elSpAct.textContent = G.ui.phase === 'intro' ? '▶ 시작 / 선택' : G.ui.phase === 'end' ? '계속하기' : '⚡ 타이밍 실행';
+      elSpAct.classList.remove('dim');
+      elSpCancel.classList.toggle('t-hide', !(G.ui.phase === 'intro' || canCancelMini));
+    } else if (inTransit) {
+      elSpAct.textContent = canSkipTransit ? '졸기 (바로 도착)' : '이동 중…';
+      elSpAct.classList.toggle('dim', !canSkipTransit);
+      elSpCancel.classList.add('t-hide');
+    } else if (inPrologue) {
+      elSpAct.textContent = '▶ 다음 · 시작하기';
+      elSpAct.classList.remove('dim');
+      elSpCancel.classList.add('t-hide');
+    }
 
       elNav.classList.toggle('show', portrait && inModal);
       elTop.classList.remove('t-hide');

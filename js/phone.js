@@ -475,6 +475,33 @@ function phoneInput(U, I) {
   }
 }
 
+function drawTaxiAppIcon(c, x, y) {
+  c.save(); c.translate(x, y);
+  const ink = '#283141', ivory = '#fff5da';
+  for (const side of [10, 35]) RR(c, side, 33, 7, 10, 2.5, ink);
+  RR(c, 17, 7, 18, 10, 3, ink);
+  RR(c, 18, 8, 16, 8, 2, '#fff1ad');
+  T(c, 'TAXI', 26, 12, 5.8, ink, 900);
+  RR(c, 6, 22, 40, 4, 2, ink);
+  c.beginPath();
+  c.moveTo(8, 34); c.quadraticCurveTo(7, 28, 12, 24);
+  c.bezierCurveTo(15, 14, 15, 15, 26, 15);
+  c.bezierCurveTo(37, 15, 37, 14, 40, 24);
+  c.quadraticCurveTo(45, 28, 44, 34); c.quadraticCurveTo(44, 39, 39, 39);
+  c.lineTo(13, 39); c.quadraticCurveTo(8, 39, 8, 34);
+  c.fillStyle = ivory; c.fill();
+  c.beginPath(); c.moveTo(15, 24); c.lineTo(17, 19);
+  c.quadraticCurveTo(17.5, 17.5, 20, 17.5); c.lineTo(32, 17.5);
+  c.quadraticCurveTo(34.5, 17.5, 35, 19); c.lineTo(37, 24);
+  c.fillStyle = ink; c.fill();
+  PG(c, [21, 18, 25, 18, 21, 24, 17, 24], '#536274');
+  RR(c, 9, 27, 34, 10, 4, '#f4bb50');
+  RR(c, 19, 30, 14, 5, 2.5, ink);
+  RR(c, 21, 31, 10, 1, 0.5, '#9ca4aa');
+  for (const lamp of [11, 34]) RR(c, lamp, 29, 7, 4.5, 2.2, '#fffef2');
+  c.restore();
+}
+
 const UP_COL = '#ff8a80', DOWN_COL = '#7ec4ff';
 function drawPhone(c, G, U, now) {
   ensureMarketStocks();
@@ -515,9 +542,9 @@ function drawPhone(c, G, U, now) {
       else if (id === 'order') { c.moveTo(ax + 12, ay + 23); c.lineTo(ax + 40, ay + 23); c.lineTo(ax + 37, ay + 39); c.lineTo(ax + 15, ay + 39); c.closePath(); c.moveTo(ax + 19, ay + 23); c.arc(ax + 26, ay + 21, 6, Math.PI, 0); }
       else if (id === 'rider') { c.arc(ax + 15, ay + 35, 5, 0, Math.PI * 2); c.moveTo(ax + 41, ay + 35); c.arc(ax + 36, ay + 35, 5, 0, Math.PI * 2); c.moveTo(ax + 15, ay + 35); c.lineTo(ax + 27, ay + 23); c.lineTo(ax + 36, ay + 35); }
       else if (id === 'career') { c.rect(ax + 13, ay + 14, 26, 24); c.moveTo(ax + 18, ay + 22); c.lineTo(ax + 34, ay + 22); c.moveTo(ax + 18, ay + 29); c.lineTo(ax + 30, ay + 29); }
-      else if (id === 'taxi') { c.moveTo(ax + 11, ay + 33); c.lineTo(ax + 15, ay + 22); c.lineTo(ax + 37, ay + 22); c.lineTo(ax + 41, ay + 33); c.closePath(); c.moveTo(ax + 21, ay + 22); c.lineTo(ax + 21, ay + 17); c.lineTo(ax + 31, ay + 17); c.lineTo(ax + 31, ay + 22); c.moveTo(ax + 18, ay + 36); c.arc(ax + 16, ay + 36, 3, 0, Math.PI * 2); c.moveTo(ax + 39, ay + 36); c.arc(ax + 36, ay + 36, 3, 0, Math.PI * 2); }
+      else if (id === 'taxi') drawTaxiAppIcon(c, ax, ay);
       else { c.arc(ax + 26, ay + 26, 12, 0, Math.PI * 2); c.moveTo(ax + 26, ay + 24); c.lineTo(ax + 26, ay + 32); c.moveTo(ax + 26, ay + 19); c.lineTo(ax + 26, ay + 20); }
-      c.stroke();
+      if (id !== 'taxi') c.stroke();
       T(c, name, ax + 26, ay + 64, 10.5, sel ? UIC.accent : UIC.text, 700);
     });
     const notes = [];

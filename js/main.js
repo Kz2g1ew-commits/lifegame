@@ -1630,7 +1630,8 @@ function update(dt) {
   if (G.transit) {
     const T = G.transit;
     const scrollMul = G.ui ? 0.42 : 1.0;
-    T.wheel += T.dir * T.speed * scrollMul * dt / 26;
+    // The entire vehicle is mirrored for westbound trips. Spin in vehicle space.
+    T.wheel += T.speed * scrollMul * dt / TRANSIT_WHEEL_RADIUS[T.kind];
     T.sceneryX += T.dir * T.speed * scrollMul * dt;
     if (AREA.loop && (T.sceneryX < 0 || T.sceneryX >= WORLD_W)) {
       const d = T.sceneryX < 0 ? WORLD_W : -WORLD_W;
@@ -1813,28 +1814,317 @@ function drawPlayer(c, x, y, P = null, lights = null, room = null) {
   CharRig.drawInScene(c, cfg, anim, t, x, y, targetH, player.face, light, poseState);
   c.restore();
 }
-function drawTransitWheel(c, wx, wy, r, ang) {
-  E(c, wx, wy, r, r, '#1a1e26');
-  E(c, wx, wy, r * 0.62, r * 0.62, '#9aa2ae');
-  E(c, wx, wy, r * 0.24, r * 0.24, '#363c46');
-  c.save(); c.translate(wx, wy); c.rotate(ang);
+
+const TRANSIT_WHEEL_RADIUS = { taxi: 39, bus: 34, subway: 20 };
+
+// Draw in 40-unit tire coordinates. The caliper stays on the axle as the rim turns.
+function drawTransitWheel(c, wx, wy, r, angle) {
+  c.save();
+  c.translate(wx, wy);
+  c.scale(r / 40, r / 40);
+  const disc = (radius, fill) => E(c, 0, 0, radius, radius, fill);
+  const metal = vg(c, -29, 29, [[0, '#f0f2f3'], [0.32, '#aeb8c6'], [0.62, '#737f90'], [1, '#dce2e5']]);
+  disc(40, '#0c1017');
+  disc(38.8, vg(c, -39, 39, [[0, '#383f4a'], [0.54, '#1e242d'], [1, '#10141b']]));
+  c.save();
+  c.rotate(angle);
+  c.lineCap = 'butt'; c.setLineDash([3, 1.5]);
+  c.lineWidth = 2.2; c.strokeStyle = '#111620';
+  c.beginPath(); c.arc(0, 0, 38, 0, Math.PI * 2); c.stroke();
+  c.restore();
+  disc(34, '#11151d');
+  disc(33, '#242a34');
+  disc(31, '#090d14');
+  disc(29, metal);
+  disc(27.6, '#677280');
+  disc(26.6, '#191e28');
+  disc(21.8, '#080d16');
+  disc(20.5, vg(c, -21, 21, [[0, '#9da5ae'], [0.55, '#545e6b'], [1, '#838b93']]));
+  disc(18, '#454e5a');
+  disc(17.3, '#737d87');
+  disc(13, '#363e4b');
+  RR(c, -22, -8, 8, 16, 3, '#713528');
+  RR(c, -21, -7, 5, 13, 2, '#be6545');
+
+  c.rotate(angle);
+  const spoke = lin(c, 7, 0, 28, 0, [[0, '#a2aebb'], [0.4, '#edf0f3'], [1, '#9ba7b5']]);
   for (let i = 0; i < 5; i++) {
-    const a = (i * Math.PI * 2) / 5;
-    E(c, Math.cos(a) * r * 0.42, Math.sin(a) * r * 0.42, 2.4, 2.4, '#2c323c');
+    for (const side of [-1, 1]) {
+      c.save(); c.scale(1, side);
+      PG(c, [5, -1, 27, 3.4, 26, 9, 6, 4], '#4a5565');
+      PG(c, [6, 0, 27.3, 3.6, 26.5, 7.3, 7, 3], spoke);
+      c.restore();
+    }
+    c.rotate(Math.PI * 2 / 5);
   }
+  disc(9, '#616d7d');
+  disc(8, '#bac3ce');
+  for (let i = 0; i < 5; i++) {
+    E(c, 6, 0, 1.25, 1.25, '#303a47');
+    E(c, 6, -0.2, 0.65, 0.65, '#d6dce3');
+    c.rotate(Math.PI * 2 / 5);
+  }
+  disc(4.2, '#303847');
+  disc(2.8, '#9da9b8');
   c.restore();
 }
-function drawCommuterSil(c, x, y, h, col = '#202a3c', standing = false) {
-  c.save(); c.translate(x, y);
-  // Head + shoulders flat matte silhouette
-  E(c, 0, -h + 15, 13, 14, col);
-  RR(c, -16, -h + 30, 32, standing ? h - 30 : 54, 10, col);
-  if (standing) {
-    c.strokeStyle = col; c.lineWidth = 6; c.lineCap = 'round';
-    c.beginPath(); c.moveTo(8, -h + 40); c.lineTo(14, -h - 14); c.stroke();
-  }
+
+const TRANSIT_BASE_CFG = {
+  body: 'm', hair: 'short', hairColor: '#22222c', eyeStyle: 'cool', eyeColor: '#4a526e',
+  mouth: 'neutral', skinTint: '#ffffff', humanEar: true, kemoEars: 'none', kemoTail: 'none',
+  headEquip: 'none', top: 'shirt', topColor: '#ffffff', outer: 'none', outerColor: '#ffffff',
+  bottom: 'pants', botColor: '#b8c4d8', socks: true, shoes: true, shoeColor: '#a8b8c8', weapon: 'none',
+};
+const TAXI_DRIVER_CFG = {
+  ...TRANSIT_BASE_CFG, hair: 'part', hairColor: '#363348', mouth: 'smile', skinTint: '#fff2e8',
+  outer: 'vest', outerColor: '#74839f',
+};
+const BUS_DRIVER_CFG = {
+  ...TRANSIT_BASE_CFG, headEquip: 'cap', topColor: '#c8dcf0', outer: 'jacket', outerColor: '#7496ca',
+};
+const TRANSIT_COMMUTERS = [
+  { ...TRANSIT_BASE_CFG, body: 'f', hair: 'bob', hairColor: '#6e5046', eyeStyle: 'wide', mouth: 'smile',
+    top: 'tshirt', topColor: '#f0d8c8', outer: 'cardigan', outerColor: '#c8a8b0', bottom: 'skirt' },
+  { ...TRANSIT_BASE_CFG, hair: 'part', hairColor: '#363348', eyeStyle: 'sharp', eyeColor: '#609278',
+    humanEar: false, kemoEars: 'cat', kemoTail: 'cat', top: 'hoodie', topColor: '#c8dcf0' },
+  { ...TRANSIT_BASE_CFG, body: 'f', hair: 'pony', hairColor: '#c89b6e', eyeColor: '#b88446', mouth: 'smile',
+    humanEar: false, kemoEars: 'fox', kemoTail: 'fox', top: 'sweater', topColor: '#c8e0ce' },
+  { ...TRANSIT_BASE_CFG, hairColor: '#bfc6d6', eyeColor: '#547aa8', skinTint: '#fff2e8',
+    topColor: '#d2d8e4', outer: 'jacket', outerColor: '#c8b8a4', botColor: '#a8b6c4' },
+];
+
+// Taxi coordinates run from the crown of the roof (y = 0) to the road (y = 201).
+const TAXI_SHOULDER = new Path2D('M-249 91 C-132 91 60 119 238 109');
+const TAXI_GLASS = new Path2D(`
+  M-179 79 C-153 57 -120 25 -81 16 C-44 8 11 8 44 15
+  C78 23 116 63 149 91 Q151 94 145 94 C37 93 -66 90 -176 83 Q-183 83 -179 79 Z`);
+const TAXI_SHELL = new Path2D(`
+  M-273 78 Q-277 73 -272 70 L-245 69 C-213 67 -201 62 -181 51
+  C-141 29 -118 12 -81 5 C-48 -1 16 -2 47 6 C84 15 119 51 161 82
+  C205 88 249 97 267 113 Q279 123 278 139 L281 154 Q282 166 274 171
+  Q257 176 218 177 L-216 177 Q-251 174 -274 161 Q-282 156 -281 137
+  L-277 116 Q-280 98 -273 78 Z`);
+// The even-odd fill leaves the scrolling street visible through the cabin.
+TAXI_SHELL.addPath(TAXI_GLASS);
+
+function drawTaxiSeat(c, x, y) {
+  c.save(); c.translate(x, y); c.rotate(-0.15);
+  const leather = lin(c, -13, 0, 12, 0, [[0, '#141b26'], [0.42, '#414954'], [0.8, '#28303d'], [1, '#141a23']]);
+  R(c, -5, 15, 3, 14, '#9da5ad');
+  RR(c, -13, -3, 23, 25, 7, leather);
+  RR(c, -14, 26, 26, 62, 9, leather);
+  RR(c, -9, 29, 19, 54, 8, '#202735');
+  RR(c, -8, 30, 8, 51, 4, '#343c49');
+  RR(c, -11, 2, 1.3, 15, 0.6, '#69717b');
   c.restore();
 }
+
+function drawTaxiCabin(c, cfg, tr, t, night) {
+  c.save();
+  c.clip(TAXI_GLASS);
+  R(c, -184, 7, 340, 90, vg(c, 9, 94, [
+    [0, 'rgba(14,23,37,0.62)'], [0.5, rgba('#1c2b40', 0.18 + night * 0.13)], [1, 'rgba(18,28,42,0.40)'],
+  ]));
+  // Headliner, courtesy light, and rear-view mirror suspended from the windshield.
+  c.strokeStyle = '#2d3440'; c.lineWidth = 9; c.stroke(TAXI_GLASS);
+  RR(c, -48, 13, 22, 3.5, 1.7, night > 0.25 ? '#ffedc5' : '#949495');
+  R(c, 85, 33, 3, 18, '#202631');
+  RR(c, 74, 48, 21, 8, 3, '#151c26');
+  RR(c, 76, 49, 16, 4, 2, '#687685');
+
+  drawTaxiSeat(c, -106, 46);
+  drawTaxiSeat(c, 16, 42);
+  const ears = cfg.kemoEars !== 'none';
+  CharRig.drawInScene(c, cfg, 'idle', t, -74, ears ? 198 : 202, ears ? 161 : 174, 1, {}, {}, true);
+  CharRig.drawInScene(c, TAXI_DRIVER_CFG, 'scooter', t + 0.8, 42, 180, 177, 1, {}, {}, true);
+
+  // Instrument binnacle, navigation display and fare meter.
+  c.fillStyle = vg(c, 76, 96, [[0, '#525b67'], [0.36, '#252c38'], [1, '#131923']]);
+  c.beginPath(); c.moveTo(91, 99); c.bezierCurveTo(90, 70, 108, 75, 132, 83);
+  c.lineTo(156, 87); c.lineTo(156, 99); c.fill();
+  RR(c, 91, 57, 17, 12, 2, '#171d26');
+  RR(c, 93, 59, 13, 8, 1, '#567383');
+  PG(c, [94, 66, 98, 61, 102, 63, 105, 60, 102, 65, 98, 63], '#f5d993');
+  RR(c, 94, 69, 26, 10, 2, '#111822');
+  R(c, 96, 72, 2, 4, '#f3b355');
+  c.save(); c.translate(109, 74); c.scale(tr.dir || 1, 1);
+  T(c, String(tr.fare || 0), 0, 0, 6, '#a4e3ae', 700);
+  c.restore();
+
+  // Angled steering wheel and column.
+  PG(c, [87, 81, 110, 85, 113, 94, 86, 87], '#1a202a');
+  E(c, 87, 83, 5.5, 16, '#151a23', -0.49);
+  E(c, 87, 83, 2.3, 12.5, '#68727f', -0.49);
+  E(c, 87, 84, 4.5, 6.5, '#202632', -0.49);
+
+  if (night > 0) {
+    const dome = c.createRadialGradient(-37, 14, 3, -37, 14, 125);
+    dome.addColorStop(0, rgba('#ffe1a7', 0.23 * night));
+    dome.addColorStop(1, 'rgba(255,225,167,0)');
+    R(c, -170, 9, 270, 90, dome);
+  }
+  for (const x of [-118, -24, 96]) {
+    PG(c, [x, 6, x + 21, 6, x - 25, 97, x - 46, 97], 'rgba(224,241,255,0.09)');
+    PG(c, [x + 27, 6, x + 32, 6, x - 14, 97, x - 19, 97], 'rgba(238,248,255,0.12)');
+  }
+  PG(c, [-132, 21, -126, 21, -142, 91, -148, 91], '#212935');
+  PG(c, [-24, 8, -11, 8, -6, 93, -24, 93], '#161d27');
+  PG(c, [-22, 9, -18, 9, -17, 92, -22, 92], '#303846');
+  PG(c, [117, 94, 123, 76, 151, 94], '#181e29');
+  c.restore();
+  c.strokeStyle = '#242932'; c.lineWidth = 4; c.stroke(TAXI_GLASS);
+  c.strokeStyle = vg(c, 10, 93, [[0, '#faf3df'], [0.6, '#aab4c1'], [1, '#dde3e6']]);
+  c.lineWidth = 1.7; c.stroke(TAXI_GLASS);
+}
+
+function drawTaxiDoors(c) {
+  // Two edges of the pressed shoulder, rising toward the rear lamp.
+  c.strokeStyle = '#ffc282'; c.lineWidth = 2.2; c.stroke(TAXI_SHOULDER);
+  c.save(); c.translate(0, 2);
+  c.strokeStyle = 'rgba(92,39,17,0.4)'; c.lineWidth = 1.5; c.stroke(TAXI_SHOULDER);
+  c.restore();
+
+  c.save(); c.translate(-133, 112); c.rotate(0.035);
+  R(c, 0, 0, 252, 9, '#f2d59e');
+  for (let i = 0; i < 56; i++) R(c, i * 4.5, (i % 2) * 4.5, 4.5, 4.5, '#353338');
+  c.restore();
+
+  c.beginPath();
+  c.moveTo(-149, 85); c.bezierCurveTo(-153, 117, -131, 116, -124, 154); c.quadraticCurveTo(-122, 163, -112, 163);
+  c.lineTo(110, 163); c.quadraticCurveTo(122, 163, 123, 152); c.quadraticCurveTo(130, 118, 125, 94);
+  c.moveTo(-14, 90); c.quadraticCurveTo(-11, 124, -14, 163);
+  c.strokeStyle = 'rgba(73,33,19,0.72)'; c.lineWidth = 1.3; c.stroke();
+  for (const [x, y] of [[-115, 99], [9, 105]]) {
+    E(c, x, y + 1, 14, 4.5, '#a95320');
+    RR(c, x - 13, y - 2.5, 26, 5.5, 2.7, vg(c, y - 2.5, y + 3, [
+      [0, '#fffcf1'], [0.44, '#e3e5de'], [0.55, '#747985'], [1, '#aeb7bf'],
+    ]));
+    R(c, x + 7, y - 2, 1, 4, '#636875');
+  }
+  // Painted mirror on the A-pillar sail, with an integrated turn repeater.
+  c.save(); c.translate(9, 3);
+  PG(c, [129, 95, 112, 84, 108, 88, 119, 98], '#282932');
+  c.fillStyle = vg(c, 77, 94, [[0, '#ffbc72'], [0.6, '#df782d'], [1, '#84401b']]);
+  c.beginPath(); c.moveTo(98, 80); c.bezierCurveTo(106, 74, 126, 78, 126, 88);
+  c.quadraticCurveTo(125, 94, 104, 91); c.quadraticCurveTo(97, 90, 98, 80); c.fill();
+  PG(c, [99, 86, 126, 87, 123, 91, 105, 92], '#242733');
+  RR(c, 108, 86, 16, 1.8, 0.9, '#ffe1b1');
+  c.restore();
+}
+
+function drawTaxiLights(c, night) {
+  // Wraparound tail with two light guides and an amber outboard indicator.
+  c.fillStyle = vg(c, 79, 103, [[0, '#672426'], [0.5, '#c83c34'], [1, '#772125']]);
+  c.beginPath(); c.moveTo(-275, 80); c.quadraticCurveTo(-241, 80, -207, 89);
+  c.quadraticCurveTo(-225, 106, -276, 102); c.closePath(); c.fill();
+  c.strokeStyle = '#662924'; c.lineWidth = 1.5; c.stroke();
+  for (const y of [84, 89]) {
+    c.beginPath(); c.moveTo(-272, y); c.quadraticCurveTo(-243, y + 2, -220, y + 5);
+    c.lineWidth = 2.3; c.strokeStyle = night > 0.2 ? '#ff9381' : '#f86754'; c.stroke();
+  }
+  PG(c, [-272, 94, -247, 96, -252, 100, -273, 99], '#fbb45b');
+
+  // Swept-back projector housing and white running-light brow.
+  c.fillStyle = vg(c, 99, 128, [[0, '#435163'], [0.55, '#85909d'], [1, '#252c37']]);
+  c.beginPath(); c.moveTo(211, 100); c.quadraticCurveTo(245, 103, 269, 117);
+  c.lineTo(274, 128); c.quadraticCurveTo(243, 129, 229, 118); c.closePath(); c.fill();
+  c.strokeStyle = '#4a4140'; c.lineWidth = 1.5; c.stroke();
+  for (const [x, y, r] of [[239, 114, 6], [256, 119, 7]]) {
+    E(c, x, y, r + 1, r + 1, '#222d3b');
+    E(c, x, y, r, r, '#bbc9d3');
+    E(c, x, y, r - 1.6, r - 1.6, night > 0.2 ? '#fff7da' : '#72869c');
+    E(c, x - 1, y - 2, 2.6, 1.7, '#ffffff');
+  }
+  c.beginPath(); c.moveTo(218, 103); c.quadraticCurveTo(248, 107, 267, 117); c.lineTo(271, 124);
+  c.strokeStyle = '#f2f9ff'; c.lineWidth = 2.6; c.stroke();
+  if (night > 0) {
+    const beam = lin(c, 267, 0, 546, 0, [[0, rgba('#fff2d4', night * 0.23)], [1, 'rgba(255,242,212,0)']]);
+    PG(c, [267, 118, 546, 105, 546, 214, 271, 127], beam);
+    PG(c, [271, 122, 535, 163, 535, 206, 273, 128], beam);
+    E(c, 436, 201, 142, 8, rgba('#fff2d4', night * 0.10));
+  }
+}
+
+function drawTransitTaxi(c, tr, cfg, t, night) {
+  c.save(); c.translate(0, -201);
+  c.lineJoin = 'round'; c.lineCap = 'round';
+  c.fillStyle = vg(c, 0, 177, [
+    [0, '#ffbe79'], [0.1, '#df772b'], [0.39, '#e38234'], [0.47, '#ffaf60'],
+    [0.62, '#e98a3f'], [0.73, '#dd7b30'], [0.94, '#9a4f1b'], [1, '#733818'],
+  ]);
+  c.fill(TAXI_SHELL, 'evenodd');
+  c.strokeStyle = '#763c23'; c.lineWidth = 1.6; c.stroke(TAXI_SHELL);
+  c.save(); c.clip(TAXI_SHELL, 'evenodd');
+  // A fine sky reflection along the roof, decklid lip, and hood shut line.
+  c.beginPath(); c.moveTo(-206, 67); c.bezierCurveTo(-146, 42, -129, 3, -30, 3);
+  c.bezierCurveTo(58, 1, 61, 9, 159, 84);
+  c.strokeStyle = '#ffd39b'; c.lineWidth = 2; c.stroke();
+  PG(c, [-274, 71, -213, 67, -246, 74, -275, 76], '#ffbd75');
+  PG(c, [-274, 76, -222, 71, -275, 79], '#a15024');
+  c.beginPath(); c.moveTo(141, 94); c.quadraticCurveTo(202, 91, 256, 108);
+  c.strokeStyle = '#a55b2a'; c.lineWidth = 1.2; c.stroke();
+  c.beginPath(); c.moveTo(155, 89); c.quadraticCurveTo(206, 89, 259, 107);
+  c.strokeStyle = '#ffcb91'; c.lineWidth = 2; c.stroke();
+
+  // Reflected sky breaks at the shoulder, then fades across the door skins.
+  c.beginPath(); c.moveTo(-227, 90); c.bezierCurveTo(-104, 92, 52, 115, 225, 108);
+  c.quadraticCurveTo(85, 107, -38, 97); c.lineTo(-227, 85);
+  c.fillStyle = 'rgba(255,221,163,0.29)'; c.fill();
+  c.beginPath(); c.moveTo(-128, 143); c.bezierCurveTo(-43, 155, 70, 157, 131, 134);
+  c.lineTo(110, 161); c.lineTo(-116, 161); c.closePath();
+  c.fillStyle = vg(c, 135, 159, [[0, 'rgba(255,177,98,0.28)'], [1, 'rgba(255,177,98,0)']]); c.fill();
+
+  // Pressed lower door scallop and rocker skirt.
+  PG(c, [-126, 150, 118, 157, 104, 161, -112, 161], 'rgba(93,43,20,0.32)');
+  PG(c, [-126, 150, 102, 158, -108, 154], '#dc8949');
+  PG(c, [-145, 168, 137, 168, 132, 178, -148, 178], '#24242a');
+  R(c, -128, 166, 255, 1.6, '#e29a5b');
+  // Rear valance, recessed exhaust, front lower grille and fog light bezel.
+  PG(c, [-282, 145, -226, 155, -209, 180, -279, 173], '#242731');
+  PG(c, [-282, 141, -235, 149, -234, 151, -282, 146], '#ec9454');
+  RR(c, -273, 152, 25, 10, 5, '#bdc5cb');
+  RR(c, -271, 154, 21, 6, 3, '#0c111a');
+  RR(c, -274, 136, 20, 4, 2, '#be3934');
+  PG(c, [268, 130, 282, 127, 282, 164, 256, 166, 265, 153], '#141922');
+  for (let i = 0; i < 5; i++) R(c, 268 - i, 136 + i * 5, 14 + i, 1.4, '#48505c');
+  PG(c, [229, 140, 260, 143, 252, 161, 236, 159], '#272832');
+  PG(c, [230, 142, 256, 145, 252, 148, 232, 144], '#abb5bf');
+  E(c, 244, 152, 6, 4, '#768392');
+  E(c, 245, 152, 4.5, 3, '#ffeec7');
+  PG(c, [218, 172, 283, 165, 283, 178, 217, 178], '#242630');
+
+  for (const x of [-177, 176]) {
+    c.beginPath(); c.arc(x, 162, 44, Math.PI, 2 * Math.PI);
+    c.lineTo(x + 44, 180); c.lineTo(x - 44, 180); c.closePath();
+    c.strokeStyle = '#ed9954'; c.lineWidth = 7; c.stroke();
+    c.strokeStyle = '#843f1f'; c.lineWidth = 4; c.stroke();
+    c.fillStyle = '#0c1018'; c.fill();
+  }
+  if (night) R(c, -285, 0, 570, 180, rgba('#182034', 0.19 * night));
+  c.restore();
+  drawTaxiCabin(c, cfg, tr, t, night);
+  drawTaxiDoors(c);
+  drawTaxiLights(c, night);
+  for (const x of [-177, 176]) drawTransitWheel(c, x, 162, TRANSIT_WHEEL_RADIUS.taxi, tr.wheel);
+
+  // Counter the vehicle flip for the door lettering and illuminated roof sign.
+  c.save(); c.translate(55, 141); c.scale(tr.dir || 1, 1);
+  E(c, -25, 0, 9, 9, '#ffe0af');
+  E(c, -25, 0, 7.5, 7.5, '#3b4046');
+  PG(c, [-31, 3, -25, -5, -19, 3, -25, -1], '#ffe0af');
+  T(c, '초아택시', 9, 0, 10.5, '#442f28', 800);
+  c.restore();
+  c.scale(tr.dir || 1, 1);
+  RR(c, -38, -4, 76, 6, 3, vg(c, -4, 2, [[0, '#363d48'], [0.55, '#d9dedc'], [1, '#373639']]));
+  c.beginPath(); c.moveTo(-33, -4); c.lineTo(-28, -19); c.quadraticCurveTo(-27, -24, -18, -24);
+  c.lineTo(18, -24); c.quadraticCurveTo(27, -24, 28, -19); c.lineTo(33, -4); c.closePath();
+  c.fillStyle = vg(c, -24, -4, [[0, '#fff9e9'], [0.56, night > 0.25 ? '#fff2b6' : '#ffdf85'], [1, '#eab454']]);
+  c.fill(); c.strokeStyle = '#68523b'; c.lineWidth = 1.5; c.stroke();
+  RR(c, -23, -22, 46, 2, 1, '#ffffef');
+  T(c, 'TAXI', 0, -13, 14, '#282631', 900);
+  c.restore();
+}
+
 // Cutaway horizontal side-scrolling Bus / Subway / Taxi ("인생게임 6" feel!) rendered over live scrolling town/highway/tracks
 function drawTransitVehicle(c, tr, P, tNow) {
   const cx = W / 2, roadY = GY + 78;
@@ -1847,8 +2137,9 @@ function drawTransitVehicle(c, tr, P, tNow) {
   c.translate(cx, roadY + bounce);
 
   // Soft ground shadow beneath vehicle
-  const shW = tr.kind === 'subway' ? 430 : tr.kind === 'bus' ? 345 : 230;
+  const shW = tr.kind === 'subway' ? 430 : tr.kind === 'bus' ? 345 : 280;
   E(c, 0, 4 - bounce, shW, 13, 'rgba(4,8,18,0.48)');
+  if (tr.kind === 'taxi') E(c, 0, 2 - bounce, 237, 6, 'rgba(2,5,11,0.58)');
 
   c.save();
   c.scale(dir, 1);
@@ -1883,26 +2174,22 @@ function drawTransitVehicle(c, tr, P, tNow) {
     }
     for (const px of [-190, -10, 162]) R(c, px, top + 24, 3.5, 138, '#b8c4d2');
 
-    // Driver silhouette at steering wheel (front right)
-    drawCommuterSil(c, 236, top + 162, 108, '#1e2838', false);
-    c.strokeStyle = '#2a3240'; c.lineWidth = 4;
-    c.beginPath(); c.moveTo(266, top + 120); c.lineTo(282, top + 148); c.stroke();
-    R(c, 260, top + 136, 46, 26, '#28303e'); // dashboard
-
-    // Rush-hour commuters if crowded
-    if (tr.rush) {
-      drawCommuterSil(c, -215, top + 166, 134, 'rgba(26,34,48,0.82)', true);
-      drawCommuterSil(c, -110, top + 166, 126, 'rgba(32,40,56,0.78)', true);
-      drawCommuterSil(c, 68, top + 166, 138, 'rgba(24,32,46,0.82)', true);
-      drawCommuterSil(c, 145, top + 166, 128, 'rgba(36,42,58,0.78)', true);
-    }
-
-    // REAL RIGGED PROTAGONIST inside cutaway cabin (clipped to cabin interior!)
+    // Keep passengers between the mullions and clip their lower bodies at the sill.
     c.save();
-    c.beginPath(); c.rect(-bw / 2 + 16, top + 20, bw - 32, 144); c.clip();
-    const px = tr.rush ? -22 : -140;
-    const py = tr.rush ? top + 194 : top + 236;
-    CharRig.drawInScene(c, cfg, 'idle', tNow, px, py, 174, 1, {}, {}, true);
+    c.beginPath(); c.rect(-310, top + 24, 618, 128); c.clip();
+    RR(c, 231, top + 93, 17, 65, 7, '#252e40');
+    CharRig.drawInScene(c, BUS_DRIVER_CFG, 'scooter', tNow, 245, top + 205, 163, 1, {}, {}, true);
+    c.strokeStyle = '#202938'; c.lineWidth = 5; c.lineCap = 'round';
+    c.beginPath(); c.moveTo(277, top + 113); c.lineTo(290, top + 141); c.stroke();
+    RR(c, 285, top + 134, 26, 22, 5, '#28303e');
+    RR(c, 298, top + 121, 13, 17, 3, '#364052');
+    if (tr.rush) {
+      CharRig.drawInScene(c, TRANSIT_COMMUTERS[0], 'idle', tNow + 0.6, -248, top + 219, 168, 1, {}, {}, true);
+      CharRig.drawInScene(c, TRANSIT_COMMUTERS[1], 'idle', tNow + 1.2, -138, top + 224, 178, -1, {}, {}, true);
+      CharRig.drawInScene(c, TRANSIT_COMMUTERS[2], 'idle', tNow + 2.4, 68, top + 217, 169, -1, {}, {}, true);
+      CharRig.drawInScene(c, TRANSIT_COMMUTERS[3], 'idle', tNow + 3.1, 181, top + 226, 180, 1, {}, {}, true);
+    }
+    CharRig.drawInScene(c, cfg, 'idle', tNow, tr.rush ? -40 : -140, top + (tr.rush ? 217 : 236), 174, 1, {}, {}, true);
     c.restore();
 
     // Subtle glass reflection diagonal sheen across windows
@@ -1924,7 +2211,7 @@ function drawTransitVehicle(c, tr, P, tNow) {
     // Wheel arches + rotating wheels
     for (const wx of [-196, 194]) {
       c.fillStyle = '#12161e'; c.beginPath(); c.arc(wx, top + 234, 41, Math.PI, 0); c.fill();
-      drawTransitWheel(c, wx, top + 236, 34, tr.wheel);
+      drawTransitWheel(c, wx, top + 236, TRANSIT_WHEEL_RADIUS.bus, tr.wheel);
     }
     // Headlight & taillight + headlight beam at dusk/night
     RR(c, bw / 2 - 12, top + 188, 14, 16, 3, '#fff0b8');
@@ -1957,14 +2244,12 @@ function drawTransitVehicle(c, tr, P, tNow) {
     R(c, -74, top + 24, 148, 150, 'rgba(200,220,235,0.12)');
     R(c, -76, top + 22, 5, 152, '#8692a0'); R(c, 71, top + 22, 5, 152, '#8692a0'); R(c, -1.5, top + 22, 3, 152, '#5a6470');
     R(c, -66, top + 168, 132, 4, '#e8c448');
-    // Quiet fellow commuters
-    drawCommuterSil(c, -295, top + 168, 112, 'rgba(28,36,52,0.82)', false);
-    drawCommuterSil(c, 275, top + 168, 118, 'rgba(30,38,54,0.78)', false);
-    drawCommuterSil(c, 128, top + 172, 138, 'rgba(24,32,46,0.80)', true);
-
-    // REAL RIGGED PROTAGONIST seated calmly inside metro car!
+    // Seated passengers on the two benches and a standing rider by the doors.
     c.save();
-    c.beginPath(); c.rect(-sw / 2 + 16, top + 22, sw - 32, 152); c.clip();
+    c.beginPath(); c.rect(-398, top + 24, 796, 144); c.clip();
+    CharRig.drawInScene(c, TRANSIT_COMMUTERS[1], 'idle', tNow + 1.2, -307, top + 247, 176, 1, {}, {}, true);
+    CharRig.drawInScene(c, TRANSIT_COMMUTERS[0], 'idle', tNow + 2.3, 303, top + 245, 168, -1, {}, {}, true);
+    CharRig.drawInScene(c, TRANSIT_COMMUTERS[2], 'idle', tNow + 0.7, 128, top + 219, 172, -1, {}, {}, true);
     CharRig.drawInScene(c, cfg, 'idle', tNow, -195, top + 240, 178, 1, {}, {}, true);
     c.restore();
 
@@ -1979,64 +2264,13 @@ function drawTransitVehicle(c, tr, P, tNow) {
     // Rail bogies & spinning steel wheels
     for (const bx of [-270, 270]) {
       RR(c, bx - 64, top + 238, 128, 22, 4, '#282e38');
-      drawTransitWheel(c, bx - 36, top + 256, 20, tr.wheel * 1.4);
-      drawTransitWheel(c, bx + 36, top + 256, 20, tr.wheel * 1.4);
+      drawTransitWheel(c, bx - 36, top + 256, TRANSIT_WHEEL_RADIUS.subway, tr.wheel);
+      drawTransitWheel(c, bx + 36, top + 256, TRANSIT_WHEEL_RADIUS.subway, tr.wheel);
     }
     // Overhead digital route LED box
     RR(c, -110, top + 4, 220, 16, 3, '#101820');
   } else {
-    // TAXI: big spacious cutaway Korean orange-amber sedan taxi (generous headroom showing full face & shoulders!)
-    const tw = 528, top = -212;
-    const taxiCol = '#dc7a30', taxiDark = '#9e521c';
-
-    // Glowing TAXI roof lantern
-    RR(c, -30, top - 18, 60, 20, 5, '#ffd85c');
-    if (nightK > 0.2) Lights.glow(cx, roadY + top - 8, 60, '#ffd85c', 0.45 * nightK);
-
-    // Large translucent greenhouse cabin interior (LIVE scrolling street clearly visible!)
-    c.save();
-    c.beginPath();
-    c.moveTo(-176, top + 114); c.lineTo(-124, top + 10); c.lineTo(106, top + 10); c.lineTo(174, top + 114); c.closePath();
-    c.fillStyle = nightK > 0.35 ? 'rgba(22,28,42,0.34)' : 'rgba(20,28,42,0.20)';
-    c.fill();
-    c.clip();
-    // Rear cushioned seat + front seat + driver silhouette
-    RR(c, -148, top + 48, 18, 68, 5, '#343c4c');
-    RR(c, 42, top + 48, 16, 68, 5, '#343c4c');
-    drawCommuterSil(c, 78, top + 132, 108, '#1c2434', false);
-    c.strokeStyle = '#222a38'; c.lineWidth = 4;
-    c.beginPath(); c.moveTo(114, top + 84); c.lineTo(136, top + 110); c.stroke(); // steering wheel
-    // REAL RIGGED PROTAGONIST relaxed in the backseat with full head & face framed cleanly in the rear window!
-    CharRig.drawInScene(c, cfg, 'idle', tNow, -76, top + 196, 166, 1, {}, {}, true);
-    // Diagonal window sheen
-    PG(c, [-44, top + 6, -4, top + 6, -54, top + 116, -94, top + 116], 'rgba(255,255,255,0.065)');
-    c.restore();
-
-    // Greenhouse roofline & window pillars
-    c.strokeStyle = taxiCol; c.lineWidth = 10; c.lineJoin = 'round';
-    c.beginPath(); c.moveTo(-180, top + 114); c.lineTo(-126, top + 8); c.lineTo(108, top + 8); c.lineTo(178, top + 114); c.stroke();
-    R(c, 12, top + 12, 8, 102, '#242c38'); // B-pillar
-
-    // Lower taxi body + checkered band
-    RR(c, -tw / 2, top + 108, tw, 84, 16, taxiCol);
-    R(c, -tw / 2 + 10, top + 178, tw - 20, 14, taxiDark);
-    for (let cx0 = -176; cx0 < 176; cx0 += 16) {
-      R(c, cx0, top + 132, 8, 6, (Math.floor(cx0 / 16) % 2 === 0) ? '#1c222c' : '#f4f0e4');
-      R(c, cx0 + 8, top + 138, 8, 6, (Math.floor(cx0 / 16) % 2 === 0) ? '#f4f0e4' : '#1c222c');
-    }
-    // Door handles
-    R(c, -78, top + 120, 20, 4, '#2a303c'); R(c, 42, top + 120, 20, 4, '#2a303c');
-    // Headlights & taillights
-    RR(c, tw / 2 - 16, top + 122, 18, 18, 4, '#fff2c2');
-    RR(c, -tw / 2 - 2, top + 120, 14, 20, 3, '#e84034');
-    if (nightK > 0.2) {
-      PG(c, [tw / 2 + 2, top + 124, tw / 2 + 230, top + 92, tw / 2 + 230, top + 176, tw / 2 + 2, top + 140], rgba('#fff2c4', 0.16 * nightK));
-    }
-    // Wheel arches & spinning alloy wheels
-    for (const wx of [-158, 160]) {
-      c.fillStyle = '#12161e'; c.beginPath(); c.arc(wx, top + 192, 38, Math.PI, 0); c.fill();
-      drawTransitWheel(c, wx, top + 194, 31, tr.wheel);
-    }
+    drawTransitTaxi(c, tr, cfg, tNow, nightK);
   }
   c.restore(); // end directional flip
 
@@ -2046,8 +2280,6 @@ function drawTransitVehicle(c, tr, P, tNow) {
     T(c, tr.toName.slice(0, 7), sx, -243, 9.5, '#ffcf5c', 700);
   } else if (tr.kind === 'subway') {
     T(c, `초아선 ▶ ${tr.toName}`, 0, -254, 10.5, '#68e0d8', 700);
-  } else {
-    T(c, 'TAXI', 0, -220, 10.5, '#1c2028', 800);
   }
 
   c.restore();
@@ -2233,13 +2465,22 @@ function render() {
     const U = G.ui;
     const inIntro = !!(U && (U.kind === 'title' || U.kind === 'prologue' || U.kind === 'cyoa'));
     if (U) {
-      // Seamless full-bleed dim behind modals (phone/shop/menu/slot/salon/choice/dialog) so edges never turn black!
-      if (!inIntro) {
-        ctx.setTransform(1, 0, 0, 1, 0, 0);
+      // Seamless full-bleed backdrop across entire physical canvas for ALL screens (including title/prologue/cyoa!) so edges never lack filter or show seams!
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      if (U.kind === 'title') {
+        R(ctx, 0, 0, cv.width, cv.height, 'rgba(4,6,20,0.55)');
+        const tg = ctx.createLinearGradient(0, 0, cv.width * 0.6, 0);
+        tg.addColorStop(0, 'rgba(4,6,20,0.85)'); tg.addColorStop(1, 'rgba(4,6,20,0)');
+        R(ctx, 0, 0, cv.width, cv.height, tg);
+      } else if (U.kind === 'prologue') {
+        R(ctx, 0, 0, cv.width, cv.height, 'rgba(4,6,20,0.88)');
+      } else if (U.kind === 'cyoa') {
+        R(ctx, 0, 0, cv.width, cv.height, '#12161f');
+      } else {
         R(ctx, 0, 0, cv.width, cv.height, U.kind === 'dialog' ? 'rgba(6,10,20,0.22)' : 'rgba(6,10,20,0.44)');
       }
       const fr = TouchUI.getModalFrame ? TouchUI.getModalFrame(U) : { x: 0, y: 0, w: W, h: H };
-      const topPadCss = (!isPortMob && !inIntro) ? (U.kind === 'menu' ? 46 : 62) : 0;
+      const topPadCss = (!isPortMob && !inIntro) ? (U.kind === 'menu' ? 46 : (innerWidth <= 790 ? 114 : 76)) : 0;
       const topPadPx = topPadCss * cvDpr;
       const padPx = 8 * cvDpr;
       const availW = Math.max(120, cv.width - padPx * 2);

@@ -822,8 +822,10 @@ function titleOpts() {
 }
 const flashUI = s => { if (G.ui) { G.ui.flash = s; G.ui.flashT = now; } };
 function drawTitle(c, U) {
-  c.fillStyle = 'rgba(4,6,20,0.55)'; c.fillRect(0, 0, W, H);
-  const g = c.createLinearGradient(0, 0, W * 0.6, 0); g.addColorStop(0, 'rgba(4,6,20,0.85)'); g.addColorStop(1, 'rgba(4,6,20,0)'); c.fillStyle = g; c.fillRect(0, 0, W, H);
+  if (!(typeof TouchUI !== 'undefined' && TouchUI.isActive && TouchUI.isActive())) {
+    c.fillStyle = 'rgba(4,6,20,0.55)'; c.fillRect(0, 0, W, H);
+    const g = c.createLinearGradient(0, 0, W * 0.6, 0); g.addColorStop(0, 'rgba(4,6,20,0.85)'); g.addColorStop(1, 'rgba(4,6,20,0)'); c.fillStyle = g; c.fillRect(0, 0, W, H);
+  }
   T(c, 'LIFEGAME', 96, 220, 58, '#f5f3ed', 900, 'left'); R(c, 98, 252, 260, 3, UIC.accent);
   T(c, '초아동에서 시작하는 인생', 98, 282, 17, '#d4d0c5', 600, 'left');
   if (U.load) {
@@ -838,7 +840,9 @@ function drawTitle(c, U) {
 
 // ---- prologue ----
 function drawPrologue(c, U) {
-  c.fillStyle = 'rgba(4,6,20,0.88)'; c.fillRect(0, 0, W, H);
+  if (!(typeof TouchUI !== 'undefined' && TouchUI.isActive && TouchUI.isActive())) {
+    c.fillStyle = 'rgba(4,6,20,0.88)'; c.fillRect(0, 0, W, H);
+  }
   const n = U.all ? PROLOGUE.length : Math.min(PROLOGUE.length, Math.floor((now - U.t0) / 1.35) + 1);
   PROLOGUE.slice(0, n).forEach((s, i) => {
     const a = clamp((now - U.t0 - i * 1.35) / 0.75, 0, 1);
@@ -846,7 +850,11 @@ function drawPrologue(c, U) {
     T(c, s, W / 2, 230 + i * 46, 21, i === PROLOGUE.length - 1 ? UIC.accent : '#e8ecf6', 500);
     c.restore();
   });
-  hintRow(c, W - 40, H - 40, [[key('act'), n >= PROLOGUE.length || U.all ? '인생 설계 시작' : '넘기기']]);
+  const actLbl = n >= PROLOGUE.length || U.all ? '인생 설계 시작' : '넘기기';
+  uiHit(0, 0, W, H, I => { I.act = true; });
+  if (!(typeof TouchUI !== 'undefined' && TouchUI.isActive && TouchUI.isActive())) {
+    hintRowHit(c, W - 40, H - 40, [[key('act'), actLbl]], { [actLbl]: I => { I.act = true; } });
+  }
 }
 
 // ---- ICCPLUS 10-Section Scrollable CYOA ----
@@ -928,7 +936,7 @@ function drawCyoa(c, U) {
   const sc = Math.round(U.scroll);
 
   // Calm solid matte dark-slate backdrop for comfortable long reading (no busy glare)
-  R(c, 0, 0, W, H, '#12161f');
+  if (!(typeof TouchUI !== 'undefined' && TouchUI.isActive && TouchUI.isActive())) R(c, 0, 0, W, H, '#12161f');
   const X = 42, MW = W - 96;
 
   // ---- SCROLLABLE CONTENT AREA ----
