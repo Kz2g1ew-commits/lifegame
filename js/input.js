@@ -1,0 +1,68 @@
+'use strict';
+// Keyboard + gamepad. The Gamepad API has no button events, so pads are read once per frame inside the game loop.
+// state: x, y (held axes), run, and one-frame edges: act, punch, cancel, menu, up, down, left, right,
+// tab (-1/+1: menu tabs), tabTo (direct tab index from number keys), sort, car, phone.
+
+const Input = (() => {
+  const keys = new Set(), hit = new Set();
+  const BLOCK = ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space', 'Tab'];
+  const typing = e => /^(INPUT|TEXTAREA)$/.test(e.target && e.target.tagName || ''); // name / save-code fields (intro.js)
+  addEventListener('keydown', e => { if (typing(e)) return; if (!keys.has(e.code)) hit.add(e.code); keys.add(e.code); if (BLOCK.includes(e.code)) e.preventDefault(); });
+  addEventListener('keyup', e => keys.delete(e.code));
+  addEventListener('blur', () => keys.clear());
+
+  // mouse, in canvas coordinates (the canvas is scaled to the window): hover for the map, clicks & wheel for menus/CYOA
+  const mouse = { x: -1, y: -1, on: false, down: false };
+  let clickQ = false, wheelQ = 0;
+  const toCanvas = e => { const cv = document.getElementById('game'); if (!cv) return; const r = cv.getBoundingClientRect(); mouse.x = (e.clientX - r.left) * W / r.width; mouse.y = (e.clientY - r.top) * H / r.height; mouse.on = mouse.x >= 0 && mouse.y >= 0 && mouse.x <= W && mouse.y <= H; };
+  addEventListener('mousemove', toCanvas);
+  addEventListener('mousedown', e => { if (e.button === 0) { toCanvas(e); clickQ = true; mouse.down = true; } });
+  addEventListener('mouseup', e => { if (e.button === 0) mouse.down = false; });
+  addEventListener('mouseleave', () => { mouse.on = false; mouse.down = false; });
+  addEventListener('wheel', e => { if (typing(e)) return; wheelQ += e.deltaY; }, { passive: true });
+  let padPrev = {}, axPrev = { x: 0, y: 0 };
+  const s = { x: 0, y: 0, run: false, act: false, punch: false, dodge: false, cancel: false, menu: false, up: false, down: false, left: false, right: false, pad: false };
+  let demo = null, queued = [];
+  const anyKey = (...c) => c.some(k => keys.has(k)), anyHit = (...c) => c.some(k => hit.has(k));
+
+  function update() {
+    let x = 0, y = 0;
+    if (anyKey('ArrowLeft', 'KeyA')) x -= 1; if (anyKey('ArrowRight', 'KeyD')) x += 1;
+    if (anyKey('ArrowUp', 'KeyW')) y -= 1; if (anyKey('ArrowDown', 'KeyS')) y += 1;
+    let run = anyKey('ShiftLeft', 'ShiftRight');
+    let act = anyHit('KeyE', 'Space', 'Enter'), punch = anyHit('KeyF', 'KeyJ'), dodge = anyHit('KeyV', 'KeyK', 'KeyZ');
+    let cancel = anyHit('Escape', 'Backspace', 'KeyQ'), menu = anyHit('Tab', 'KeyI', 'Escape');
+    let tab = anyHit('BracketLeft', 'PageUp') ? -1 : anyHit('BracketRight', 'PageDown') ? 1 : 0, tabTo = ['Digit1', 'Digit2', 'Digit3', 'Digit4', 'Digit5'].findIndex(k => hit.has(k)), sort = anyHit('KeyR'), car = anyHit('KeyC'), phone = anyHit('KeyP');
+    let up = anyHit('ArrowUp', 'KeyW'), down = anyHit('ArrowDown', 'KeyS'), left = anyHit('ArrowLeft', 'KeyA'), right = anyHit('ArrowRight', 'KeyD');
+    if (x || y || run || act || punch || cancel || menu) s.pad = false;
+
+    const pads = navigator.getGamepads ? navigator.getGamepads() : [];
+    for (const p of pads) {
+      if (!p || !p.connected) continue;
+      const b = i => (p.buttons[i] ? p.buttons[i].pressed || p.buttons[i].value > 0.5 : false);
+      const edge = i => b(i) && !padPrev[p.index + ':' + i];
+      const ax = p.axes[0] || 0, ay = p.axes[1] || 0;
+      let px = Math.abs(ax) > 0.25 ? ax : 0, py = Math.abs(ay) > 0.35 ? ay : 0;
+      if (b(14)) px = -1; if (b(15)) px = 1; if (b(12)) py = -1; if (b(13)) py = 1;
+      const sx = Math.sign(Math.round(px)), sy = Math.sign(Math.round(py));
+      if (sx && sx !== axPrev.x) { if (sx < 0) left = true; else right = true; }
+      if (sy && sy !== axPrev.y) { if (sy < 0) up = true; else down = true; }
+      axPrev = { x: sx, y: sy };
+      if (edge(8)) car = true; // View / Back
+      if (edge(6)) phone = true; // LT
+      if (edge(4)) tab = -1; if (edge(5)) tab = 1; if (edge(2)) sort = true; // LB / RB / X
+      const prun = b(1) || b(7), pact = edge(0), ppunch = edge(2), pcancel = edge(1), pmenu = edge(9) || edge(3);
+      if (px || py || prun || pact || ppunch || pmenu) s.pad = true;
+      if (px) x = px; if (py) y = py;
+      run = run || prun; act = act || pact; punch = punch || ppunch; cancel = cancel || pcancel; menu = menu || pmenu;
+      for (let i = 0; i < p.buttons.length; i++) padPrev[p.index + ':' + i] = b(i);
+    }
+    if (demo) { x = demo.x || 0; y = demo.y || 0; run = !!demo.run; }
+    const out = { x: clamp(x, -1, 1), y: clamp(y, -1, 1), run, act, punch, dodge, cancel, menu, up, down, left, right, tab, tabTo, sort, car, phone, click: clickQ, wheel: wheelQ }; clickQ = false; wheelQ = 0;
+    if (queued.length) { const q = queued.shift() || {}; for (const k in q) out[k] = q[k]; }
+    Object.assign(s, out);
+    hit.clear();
+  }
+  // tests: push one-frame inputs, e.g. Input.push({act: true})
+  return { state: s, mouse, update, setDemo(d) { demo = d; }, push(q) { queued.push(q); } };
+})();

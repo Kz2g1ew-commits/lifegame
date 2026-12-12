@@ -1,0 +1,568 @@
+'use strict';
+// Work (12-11): what you earn is base pay × stat multiplier × skill multiplier × how well the minigame went.
+// - Stats: each job leans on two stats; their average moves pay 5% a point around 8 (5 → ×0.85, 20 → ×1.6).
+// - Skills (접객·조리·운반·운전, 0~100) grow only by doing that job; 100 is ×1.8. A master earns ~3-4× a beginner.
+// - Minigames are short timing games, one per shift: cafe fills cups to the line, the burger shop stacks a burger,
+//   study catches 깨달음 rings to fill the study gauge sooner. '대충 하기' always works at ×0.6 (skill 100: ×1).
+// - The construction site and delivery have no minigame: you walk the loads back and forth, and that pays more.
+// - Stats also grow from practice (STAT_NEED hours of work per point). 행운 never does: it is set by the CYOA.
+// - Rent: 20만 every 7 days at 9:00, with property income paid at the same time (초아 부동산 sells it).
+
+const SKILLS = [['serve', '접객'], ['cook', '조리'], ['carry', '운반'], ['drive', '운전'], ['sales', '영업'], ['coding', '개발'], ['finance', '재테크'], ['medical', '의학']];
+const SKILL_NAME = Object.fromEntries(SKILLS);
+const CERTS = [
+  { id: 'barista',   name: '서비스·바리스타 2급', fee: 50000,  req: { stats: { cha: 8 }, skills: { serve: 15 } },           desc: '카페 시급 +15% · 초아 백화점 지원 필수 자격' },
+  { id: 'office',    name: '컴퓨터활용능력 1급',   fee: 80000,  req: { stats: { int: 10 }, study: 8 },                       desc: '달빛게임즈 · 사무직 취업 필수 자격' },
+  { id: 'devcert',   name: '정보처리기사',         fee: 150000, req: { stats: { int: 15 }, study: 20, skills: { coding: 20 } }, desc: '달빛게임즈 시니어 승급 (시급 +30%)' },
+  { id: 'nuc',       name: '원전안전기사',         fee: 220000, req: { stats: { int: 16, con: 12 }, study: 30 },              desc: '바람곶 원자력발전소 제어실 취업 필수 자격' },
+  { id: 'nurse_lic', name: '간호사 면허',          fee: 180000, req: { stats: { int: 14, cha: 11 }, study: 20 },              desc: '초아 연합병원 간호사 취업 · 병원 진료/해독 50% 할인' },
+  { id: 'doc_lic',   name: '의사 면허 (전문의)',   fee: 500000, req: { stats: { int: 20, con: 14 }, study: 48, skills: { medical: 40 }, cert: 'nurse_lic' }, desc: '초아 연합병원 전문의 (초아동 최고 시급 ₩95,000/h!)' },
+];
+const hasCert = id => !!(G.certs && G.certs.includes(id));
+function takeCert(id) {
+  const C = CERTS.find(c => c.id === id); if (!C) return;
+  if (hasCert(id)) return flash('이미 취득한 자격증이다.');
+  const miss = unmet(C.req);
+  if (miss.length) return flash(`조건 부족: ${miss[0]}`);
+  const fee = Math.round(C.fee * (typeof hasSynergy === 'function' && hasSynergy('syn_scholar') ? 0.6 : 1));
+  if (G.money < fee) return flash(`응시료 ${fmtMoney(fee)}이 모자라다.`);
+  G.money -= fee; G.minutes += 60; G.sta = Math.max(0, G.sta - 15);
+  G.certs = G.certs || []; G.certs.push(id);
+  flash(`합격! [${C.name}] 취득 완료!`);
+  say(`축하합니다! [${C.name}] 자격증을 취득했습니다.`, 4);
+}
+const GRADES = { rough: ['대충', 0.5], C: ['C', 0.6], B: ['B', 0.85], A: ['A', 1], S: ['S', 1.2] }; // 12-11: lowered so shift work isn't easier than hauling
+const gradeLine = () => ['C', 'B', 'A', 'S'].map(g => `${g} ×${GRADES[g][1]}`).join(' · ');
+const gradeOf = a => (a >= 0.9 ? 'S' : a >= 0.72 ? 'A' : a >= 0.45 ? 'B' : 'C');
+const gradeMul = (g, skill) => (g === 'rough' && (G.skill[skill] || 0) >= 100 ? 1 : GRADES[g][1]); // a master does it right even half-hearted
+const statMul = ks => 1 + (ks.reduce((n, k) => n + statOf(k), 0) / ks.length - 8) * 0.05;
+const skillMul = s => 1 + Math.min(100, typeof skillOf === 'function' ? skillOf(s) : (G.skill[s] || 0)) / 100 * 1.1;
+// Career Promotion Tiers (사원 -> 주임 -> 팀장 -> 수석) so mastered jobs & part-time careers genuinely reach endgame assets without needing stocks!
+const JOB_TIERS = [
+  { rank: '사원', mul: 1.00, shifts: 0,  skill: 0  },
+  { rank: '주임', mul: 1.30, shifts: 5,  skill: 40 },
+  { rank: '팀장', mul: 1.70, shifts: 12, skill: 70 },
+  { rank: '수석', mul: 2.25, shifts: 22, skill: 92 },
+];
+function jobTierOf(id) {
+  const s = G.jobs && G.jobs[id], J = JOBS[id];
+  if (!s || !J) return JOB_TIERS[0];
+  const sk = typeof skillOf === 'function' ? skillOf(J.skill) : (G.skill[J.skill] || 0);
+  if ((s.shifts || 0) >= 22 && sk >= 92) return JOB_TIERS[3];
+  if ((s.shifts || 0) >= 12 && sk >= 70) return JOB_TIERS[2];
+  if ((s.shifts || 0) >= 5 && sk >= 40) return JOB_TIERS[1];
+  return JOB_TIERS[0];
+}
+const workMul = J => statMul(J.stats) * skillMul(J.skill)
+  * jobTierOf(J.id).mul
+  * (J.id === 'cafe' && hasCert('barista') ? 1.15 : 1)
+  * (J.id === 'dev' && hasCert('devcert') ? 1.30 : 1)
+  * (G.startLoc === 'st_shop' && ['cafe', 'burger', 'dept'].includes(J.id) ? 1.15 : 1)
+  * (typeof hasAffPassive === 'function' && J.id === 'cafe' && hasAffPassive('cafe') ? 1.10 : 1)
+  * (typeof codexIncomeMul === 'function' ? codexIncomeMul() : 1)
+  * (typeof hasTrait === 'function' ? (hasTrait('pw_aura') ? 1.18 : 1) * (hasTrait('tie_grey') ? 1.10 : 1) * (hasTrait('vow_pacifist') ? 1.08 : 1) * (hasTrait('vow_analog') && (J.id === 'site' || J.id === 'rider') ? 1.10 : 1) : 1);
+const round1000 = n => Math.max(1000, Math.round(n / 1000) * 1000), round500 = n => Math.max(500, Math.round(n / 500) * 500);
+const mulText = m => `×${m.toFixed(2)}`;
+// how much a meal calms you down: the dearer, the more (김밥 3, 찌개 6, 파스타 10, 스테이크 17). Medicine doesn't.
+const calmOf = it => (it.cat === 'use' && (it.hp || it.sta) && !it.med ? Math.min(18, Math.round(2 + (it.price || 0) / 2000)) : 0);
+
+function gainSkill(s, v) { const a = G.skill[s]; G.skill[s] = Math.min(100, a + v); return Math.floor(G.skill[s]) - Math.floor(a); }
+const STAT_NEED = v => (v < 10 ? 4 : v < 15 ? 9 : v < 20 ? 18 : v < 25 ? 30 : 48); // smooth long-term progression up to STAT_MAX = 30!
+function train(k, h) { // returns how many points went up
+  if (k === 'luk') return 0;
+  G.xp[k] = (G.xp[k] || 0) + h; let up = 0;
+  while (G.stats[k] < STAT_MAX && G.xp[k] >= STAT_NEED(G.stats[k])) { G.xp[k] -= STAT_NEED(G.stats[k]); G.stats[k]++; up++; }
+  return up;
+}
+const upText = ups => ups.filter(([, n]) => n > 0).map(([k, n]) => ` · ${STAT_NAME[k] || SKILL_NAME[k]} +${n}`).join('');
+
+// ---------- shifts at the cafe and the burger shop ----------
+function shiftOptions(id) {
+  const J = JOBS[id];
+  const b = BUILDINGS.find(q => q.inside === id || q.id === id);
+  const closeH = (b && b.open) ? b.open[1] : (J.open ? J.open[1] : 24);
+  const left = J.open && J.open[0] === 0 && J.open[1] === 24 ? 24 : (((closeH - G.minutes / 60) % 24 + 24) % 24);
+  const m = workMul(J);
+  return [2, 4, 6].filter(n => n <= left).map(n => {
+    const rounds = MINI[J.game].timed ? 1 : (J.game === 'study' ? Math.min(3, Math.ceil(n / 2)) : Math.min(4, Math.ceil(n * 0.7)));
+    return {
+      label: `${n}시간 근무`, price: 0,
+      sub: `${clockStr(G.minutes + n * 60)}까지 · ${MINI[J.game].timed ? `제한 ${Math.min(32, n * MINI[J.game].SEC_PER_HOUR)}초` : `업무 ${rounds}판`} · 스태미나 -${n * 9} · ${fmtMoney(round1000(n * J.wage * m * GRADES.C[1]))} ~ ${fmtMoney(round1000(n * J.wage * m * GRADES.S[1]))}`,
+      run: () => {
+        if (G.sta < n * 9) return say('너무 지쳐서 일할 수 없다. 좀 쉬고 오자.', 3);
+        const M = MINI[J.game];
+        startMini(J.game, `${J.place} · ${n}시간`, J.skill, g => finishShift(id, n, g), rounds, M.timed ? { dur: Math.min(32, n * M.SEC_PER_HOUR) } : {});
+      },
+    };
+  });
+}
+function finishShift(id, n, g) {
+  const J = JOBS[id];
+  fade(() => {
+    const prevRank = jobTierOf(id).rank;
+    const pay = round1000(n * J.wage * workMul(J) * gradeMul(g, J.skill)), s = G.jobs[id], gm = { rough: 0.5, C: 0.8, B: 1, A: 1.2, S: 1.5 }[g];
+    const focusMul = typeof hasBuff === 'function' && hasBuff('focus') ? 1.30 : 1;
+    const merchMul = (typeof hasSynergy === 'function' && hasSynergy('syn_merchant') && ['serve', 'cook', 'sales'].includes(J.skill)) ? 1.4 : 1;
+    G.minutes += n * 60; G.sta -= n * 9; addStress(n * J.stress); G.money += pay; s.shifts++; s.earned += pay;
+    const ups = [[J.skill, gainSkill(J.skill, n * 1.2 * gm * focusMul * merchMul)], ...J.stats.map(k => [k, train(k, n * 0.5 * focusMul)])];
+    const newTier = jobTierOf(id);
+    const promo = newTier.rank !== prevRank ? ` · 🎉 [${newTier.rank}] 승급 (시급 ×${newTier.mul})!` : '';
+    say(`${n}시간 일했다. ${GRADES[g][0]} · ${fmtMoney(pay)}${upText(ups)}${promo}`, promo ? 5.5 : 4);
+  });
+}
+
+// ---------- study (library desks) ----------
+function studyAt() {
+  if (G.sta < 30) return say('너무 지쳐서 글자가 눈에 안 들어온다.');
+  startMini('study', '공부 · 두 시간 분량', null, (g, U) => {
+    const mins = g === 'rough' ? 120 : clamp(Math.round(120 * U.el / STUDY_SEC / 5) * 5, 45, 120);
+    fade(() => {
+      const credit = g === 'rough' ? 0.5 : g === 'S' ? 1.5 : 1;
+      G.minutes += mins; G.study = Math.round(((G.study || 0) + credit) * 10) / 10; G.sta = clamp(G.sta - Math.round(30 * mins / 120), 0, staMaxOf());
+      const xp = studyXp(g, U), up = train('int', xp);
+      say(`${mins < 120 ? `${mins}분 만에 ` : ''}공부 완료 (+${credit}회 · 누적 ${G.study}회). 지능 연습 +${xp.toFixed(1)}h${up ? ' · 지능 +' + up : ` (다음까지 ${(STAT_NEED(G.stats.int) - G.xp.int).toFixed(1)}h)`}`, 4);
+    });
+  });
+}
+
+// How much of a session sticks: hours of 지능 practice (train). Plain or half-hearted reading is 1.5; playing adds
+// up to 2 by accuracy, 0.2 per 핵심 (gold) ring caught (up to 4) and 0.08 per ring of the best combo (up to 10).
+// Poor play ~2.3, an S session ~4.5, flawless ~5.1 (the old flat values were 2 / A 2.5 / S 3).
+const studyXp = (g, U) => Math.round((g === 'rough' ? 1.5 : 1.5 + 2 * U.acc + 0.2 * Math.min(U.gold || 0, 4) + 0.08 * Math.min(U.best || 0, 10))
+  * (hasTrait('bookworm') ? 1.3 : 1) * (hasTrait('tie_grey_alter') ? 1.2 : 1)
+  * (typeof hasAffPassive === 'function' && hasAffPassive('librarian') ? 1.15 : 1)
+  * (G.species === 'sp_elf' ? 1.25 : G.species === 'sp_human' ? 1.10 : 1) * (G.origin === 'student' ? 1.10 : 1)
+  * (typeof hasBuff === 'function' && hasBuff('focus') ? 1.30 : 1)
+  * (typeof hasSynergy === 'function' && hasSynergy('syn_scholar') ? 1.20 : 1) * 10) / 10;
+
+// ---------- minigames ----------
+// G.ui = { kind: 'mini', game, phase: 'intro' | 'play' | 'end', ... }. Intro: 직접 하기 / 대충 하기. Each game has
+// init, step (dt, pressed) -> true when over, and draw. U.acc (0..1) is the result; the grade comes from it.
+const STUDY_SEC = 30; // seconds of plain waiting for a full study gauge (= two hours); good play ends it in ~14 s
+const MINI = {
+  // shared: judgement tiers and a pop of text where it happened
+  cafe: {
+    // 음료 만들기: three cups. 아이스티 is one pour; 아메리카노 (shot → water) and 카페라테 (shot → milk) are two, each to its
+    // own line. Judged in pixels from the line: PERFECT / GOOD / OK / 아쉬움; overflowing spoils the cup.
+    title: '음료 만들기', how: '잔이 차오른다. 선에 맞춰 멈춘다. 아메리카노·라테는 샷 → 물·우유 두 번.', rough: '대충 하기 · ×0.5',
+    DRINKS: [['아메리카노', [['샷', '#2e1c12'], ['물', '#5a3a26']]], ['카페라테', [['샷', '#2e1c12'], ['우유', '#c8a682']]], ['아이스티', [['홍차', '#a8502a']]]],
+    GH: 140, // usable glass height in px
+    tol: () => (3 + statOf('dex') * 0.25 + (typeof skillOf === 'function' ? skillOf('serve') : G.skill.serve) * 0.04) * judgeMul('cafe'),
+    init(U) {
+      const o = Math.random() * 3 | 0;
+      U.cups = [0, 1, 2].map(i => { const kind = (o + i) % 3, two = MINI.cafe.DRINKS[kind][1].length === 2;
+        return { kind, lines: two ? [0.24 + Math.random() * 0.14, 0.72 + Math.random() * 0.14] : [0.6 + Math.random() * 0.26], parts: [], lv: 0, from: 0, j: 0, done: false, spoilt: false }; });
+      U.i = 0; U.wait = 0.5; U.pts = []; U.el = 0; U.pop = null; U.acc = 0;
+    },
+    step(U, dt, hit) {
+      U.el += dt; const cup = U.cups[U.i], GH = MINI.cafe.GH;
+      if (U.wait > 0) { U.wait -= dt; if (U.wait <= 0 && cup.done) U.i++; return U.i >= 3; }
+      cup.lv += dt * (0.3 + (cup.lv - cup.from) * 1.1 + cup.j * 0.08); // each pour starts slow and speeds up
+      const L = cup.lines[cup.j];
+      if (hit || cup.lv >= 1) {
+        const px = Math.abs(Math.min(cup.lv, 1) - L) * GH, tol = MINI.cafe.tol();
+        let pts, txt, col;
+        if (cup.lv >= 1) { pts = 0; txt = '넘쳤다'; col = UIC.bad; cup.spoilt = true; cup.lv = 1; }
+        else if (px <= tol) { pts = 1; txt = 'PERFECT'; col = UIC.good; U.shakeT = now; }
+        else if (px <= tol * 2.2) { pts = 0.7; txt = 'GOOD'; col = '#a8c8f0'; }
+        else if (px <= 14) { pts = 0.35; txt = 'OK'; col = UIC.accent; }
+        else { pts = 0.1; txt = cup.lv < L ? '모자라다' : '많다'; col = UIC.bad; }
+        U.pts.push(pts); cup.parts.push([cup.from, cup.lv]); U.pop = { txt, col, t: U.el, x: U.i };
+        if (cup.spoilt) for (let k = cup.j + 1; k < cup.lines.length; k++) U.pts.push(0);
+        cup.j++; cup.from = cup.lv;
+        if (cup.spoilt || cup.j >= cup.lines.length) { cup.done = true; U.wait = 0.6; } else U.wait = 0.3;
+      }
+      U.acc = U.pts.reduce((n, v) => n + v, 0) / U.cups.reduce((n, c) => n + c.lines.length, 0);
+      return false;
+    },
+    draw(c, U, x, y, w, h) {
+      const D = MINI.cafe.DRINKS, GH = MINI.cafe.GH;
+      U.cups.forEach((cup, i) => {
+        const gx = x + w / 2 - 60 + (i - 1) * 140, gw = 70, gy = y + h - 34, top = gy - GH - 10, cur = i === U.i && !cup.done, [nm, pours] = D[cup.kind];
+        RR(c, gx - gw / 2 - 2, top - 2, gw + 4, GH + 14, 6, rgba(UIC.frame, cur ? 0.9 : 0.5));
+        RR(c, gx - gw / 2, top, gw, GH + 10, 5, '#101a3a');
+        const lvY = v => gy - 5 - v * GH;
+        cup.parts.forEach(([a, b], k) => R(c, gx - gw / 2 + 4, lvY(b), gw - 8, lvY(a) - lvY(b), pours[k][1]));
+        if (cur && cup.lv > cup.from) R(c, gx - gw / 2 + 4, lvY(cup.lv), gw - 8, lvY(cup.from) - lvY(cup.lv), pours[cup.j][1]);
+        if (cur && U.wait <= 0) R(c, gx - 2, top - 10, 4, lvY(cup.lv) - top + 10, rgba(pours[cup.j][1], 0.9)); // the stream
+        const tol = MINI.cafe.tol();
+        cup.lines.forEach((L, k) => { const ly = lvY(L), on = cur && k === cup.j;
+          if (on) R(c, gx - gw / 2 - 8, ly - tol, gw + 16, tol * 2, rgba(UIC.accent, 0.18));
+          R(c, gx - gw / 2 - 8, ly - 1, gw + 16, 2, rgba(UIC.accent, on ? 0.95 : k < cup.j ? 0.25 : 0.5));
+          if (pours.length > 1) T(c, pours[k][0], gx + gw / 2 + 12, ly, 10, on ? UIC.text : UIC.dim, 600, 'left'); });
+        R(c, gx - gw / 2 + 6, top + 8, 4, GH - 14, 'rgba(255,255,255,0.06)');
+        T(c, nm, gx, gy + 18, 12, cur ? UIC.text : UIC.dim, 600);
+        if (cup.spoilt) T(c, '버림', gx, top - 14, 12, UIC.bad, 700);
+      });
+      miniPop(c, U, x + w / 2 - 60 + (U.pop ? U.pop.x - 1 : 0) * 140, y + 22);
+    },
+  },
+  burger: {
+    // 버거 쌓기 (12-11 제한 시간): a timer of 8 real seconds per shift hour. Build burger after burger; each layer swings
+    // over the stack and is judged against the layer under it, so a crooked layer moves the target for the next.
+    // PERFECT snaps it straight; far off and it falls off. Score = average layer accuracy × (burgers made / target),
+    // target = one burger per 3.8 s (no extra credit past it): hurrying gets more burgers but sloppier layers, so the two pull against each other.
+    title: '버거 쌓기', how: '제한 시간 안에 버거를 최대한 많이, 정확하게. 재료를 아래 재료에 맞게(초록 표시) 내려놓는다.', rough: '대충 하기 · ×0.5',
+    timed: true, SEC_PER_HOUR: 8, PACE: 3.8,
+    LAYERS: [['아래 빵', '#c88a40', 22], ['패티', '#5a3424', 22], ['치즈', '#e8b830', 7], ['양상추', '#6aa840', 12], ['토마토', '#c8402a', 11], ['위 빵', '#d0924a', 36]],
+    // windows in seconds of travel, so a faster layer isn't harder to judge than a slow one; 민첩·조리 widen them
+    win: sp => { const f = (1 + (statOf('dex') - 7) * 0.03 + (typeof skillOf === 'function' ? skillOf('cook') : G.skill.cook) * 0.003) * judgeMul('burger'); return [sp * 0.035 * f, sp * 0.075 * f, sp * 0.12 * f]; },
+    speed: k => (300 + k * 55) * clamp(1 - (statOf('dex') - 7) * 0.012, 0.75, 1.1),
+    info: U => `제한 시간 ${U.dur || 16}초 · 목표 ${Math.round((U.dur || 16) / MINI.burger.PACE)}개 · 등급 = 정확도 × 만든 개수 · ${gradeLine()}`,
+    fresh(U) { Object.assign(U, { k: 1, stack: [[0, 0]], x: -160, dir: 1, wait: 0.25 }); },
+    init(U) { U.dur = U.dur || 16; Object.assign(U, { left: U.dur, made: 0, pts: [], drop: null, slide: null, el: 0, landT: -9, acc: 0, pop: null }); MINI.burger.fresh(U); },
+    score(U) { const a = U.pts.length ? U.pts.reduce((n, v) => n + v, 0) / U.pts.length : 0, tgt = U.dur / MINI.burger.PACE; U.layerAcc = a; U.target = tgt; return Math.min(1, a * Math.min(1, U.made / tgt)); },
+    step(U, dt, hit) {
+      U.el += dt; U.left = Math.max(0, U.left - dt);
+      const D = U.drop; if (D) { D.vy += 1100 * dt; D.y += D.vy * dt; D.x += D.vx * dt; D.r += D.vr * dt; if (D.y > 220) U.drop = null; }
+      if (U.slide) { U.slide.t += dt; if (U.slide.t >= 0.35) { U.slide = null; MINI.burger.fresh(U); } }
+      U.acc = MINI.burger.score(U);
+      if (U.left <= 0) { U.say = '시간 끝'; return true; }
+      if (U.slide) return false;
+      if (U.wait > 0) { U.wait -= dt; return false; }
+      if (U.k >= 6) { U.made++; U.slide = { t: 0, stack: U.stack }; U.pop = { txt: `${U.made}개째 완성`, col: UIC.good, t: U.el }; U.acc = MINI.burger.score(U); return false; }
+      const sp = MINI.burger.speed(U.k);
+      U.x += U.dir * sp * dt; if (Math.abs(U.x) > 160) { U.x = Math.sign(U.x) * 160; U.dir *= -1; }
+      if (hit) {
+        const base = U.stack[U.stack.length - 1][1], d = U.x - base, ad = Math.abs(d), [wp, wg, wo] = MINI.burger.win(sp);
+        let pts, txt, col, off = U.x, fell = false;
+        if (ad > Math.max(75, wo + 12)) { pts = 0; txt = '떨어졌다'; col = UIC.bad; fell = true; U.drop = { i: U.k, x: U.x, y: 0, vx: Math.sign(d) * 140, vy: -120, r: 0, vr: Math.sign(d) * 5 }; }
+        else if (ad <= wp) { pts = 1; txt = 'PERFECT'; col = UIC.good; off = base; U.shakeT = now; }
+        else if (ad <= wg) { pts = 0.7; txt = 'GOOD'; col = '#a8c8f0'; }
+        else if (ad <= wo) { pts = 0.35; txt = 'OK'; col = UIC.accent; }
+        else { pts = 0.1; txt = '삐뚤다'; col = UIC.bad; }
+        if (!fell) { U.stack.push([U.k, off]); U.landT = U.el; }
+        U.pts.push(pts); U.pop = { txt, col, t: U.el };
+        U.k++; U.wait = 0.22; U.x = U.k % 2 ? -160 : 160; U.dir = U.k % 2 ? 1 : -1;
+        U.acc = MINI.burger.score(U);
+      }
+      return false;
+    },
+    draw(c, U, x, y, w, h) {
+      const L = MINI.burger.LAYERS, cx = x + w / 2 - 70, base = y + h - 34;
+      const sq = Math.max(0, 1 - (U.el - U.landT) / 0.15) * 0.06; // the stack squashes a little as a layer lands
+      const layer = (i, lx, yy) => {
+        const [, col, th0] = L[i], th = th0 * (1 - sq), lw = i === 5 ? 158 : i === 2 ? 166 : 150;
+        if (i === 0) { RR(c, lx - lw / 2, yy - th, lw, th, 5, col); R(c, lx - lw / 2 + 4, yy - th + 2, lw - 8, 2, 'rgba(255,240,200,0.25)'); }
+        else if (i === 5) { c.beginPath(); c.ellipse(lx, yy, lw / 2, th, 0, Math.PI, 0); c.fillStyle = col; c.fill(); for (let s = 0; s < 7; s++) E(c, lx - 42 + s * 14, yy - th + 10 + (s % 2) * 4, 2.6, 1.5, '#f4e8c8'); }
+        else if (i === 3) { for (let s = 0; s < 8; s++) E(c, lx - lw / 2 + 8 + s * (lw - 16) / 7, yy - th / 2, 13, th / 2 + 1, s % 2 ? col : '#5a9a38'); }
+        else if (i === 2) PG(c, [lx - lw / 2, yy - th, lx + lw / 2, yy - th, lx + lw / 2 - 6, yy + 3, lx - lw / 2 + 8, yy + 2], col);
+        else RR(c, lx - lw / 2, yy - th, lw, th, i === 1 ? 6 : 3, col);
+        return th;
+      };
+      const stackAt = (st, ox) => { let yy = base; for (const [i, o] of st) yy -= layer(i, ox + o, yy); return yy; };
+      // finished burgers wait on the pass to the right, wrapped (a small row of them, the count beside)
+      const px0 = x + w - 150; R(c, px0 - 10, base + 2, 150, 4, rgba(UIC.frame, 0.9));
+      for (let i = 0; i < Math.min(U.made, 8); i++) { const bx = px0 + (i % 4) * 32, by = base - 2 - Math.floor(i / 4) * 26; RR(c, bx, by - 20, 26, 20, 4, '#d8c8a0'); R(c, bx, by - 13, 26, 5, '#b8402a'); }
+      T(c, `완성 ${U.made}`, px0 + 60, base + 20, 13, UIC.text, 700);
+      let yy = base;
+      if (U.slide) { const k = U.slide.t / 0.35, ox = cx + k * k * 260; c.save(); c.globalAlpha = 1 - k; E(c, ox, base + 8, 150, 14, '#c8ccd8'); stackAt(U.slide.stack, ox); c.restore(); }
+      else { E(c, cx, base + 8, 150, 14, '#c8ccd8'); E(c, cx, base + 4, 132, 9, '#e8eaf0'); yy = stackAt(U.stack, cx); } // plate and the burger on it
+      if (!U.slide && U.k < 6) { const tol = MINI.burger.win(MINI.burger.speed(U.k))[0], top = U.stack[U.stack.length - 1][1]; R(c, cx + top - tol, yy - 4, tol * 2, 3, rgba(UIC.good, 0.6)); } // where PERFECT is
+      if (U.drop) { const D = U.drop; c.save(); c.translate(cx + D.x, y + 46 + D.y); c.rotate(D.r); c.globalAlpha = 0.9; layer(D.i, 0, 0); c.restore(); }
+      if (!U.slide && U.k < 6 && U.wait <= 0 && U.phase !== 'end') { const [nm, , th] = L[U.k], dy = y + 34;
+        layer(U.k, cx + U.x, dy + th); T(c, nm, cx + U.x, dy - 12, 12, UIC.text, 600);
+        R(c, cx + U.x - 1, dy + th + 6, 2, Math.max(0, yy - dy - th - 12), rgba(UIC.accent, 0.22)); }
+      // timer along the top: drains left to right, last 5 s in red
+      if (U.phase !== 'end') { const tw = w - 40, f = U.left / U.dur; RR(c, x + 20, y + 2, tw, 6, 3, 'rgba(255,255,255,0.16)'); RR(c, x + 20, y + 2, Math.max(6, tw * f), 6, 3, U.left < 5 ? UIC.bad : UIC.accent);
+        T(c, `${Math.ceil(U.left)}초`, x + w - 20, y + 18, 12, U.left < 5 ? UIC.bad : UIC.dim, 700, 'right'); }
+      miniPop(c, U, cx + 200, y + 84); // above the pass, clear of the finished burgers
+    },
+    end(c, U, x, y, w) {
+      const g = U.grade, gx = x + w - 78;
+      T(c, GRADES[g][0], gx, y + 118, 52, g === 'S' || g === 'A' ? UIC.good : g === 'B' ? UIC.accent : UIC.bad, 700);
+      T(c, `버거 ${U.made}개 (목표 ${Math.round(U.target)})`, gx, y + 160, 12, UIC.text, 500);
+      T(c, `재료 정확도 ${Math.round(U.layerAcc * 100)}%`, gx, y + 178, 12, UIC.text, 500);
+      T(c, `점수 ${Math.round(U.acc * 100)}`, gx, y + 196, 12, UIC.dim, 500);
+    },
+  },
+  study: {
+    // 깨달음: the gauge creeps up on its own; rings close in on the target circle and a press on the line is a 깨달음.
+    // PERFECT / GOOD by how close the ring is, a combo multiplies the gain (up to ×1.6), every 4th ring is a gold
+    // '핵심' worth double but quicker. A wrong press stalls you a moment and breaks the combo; letting one go just breaks it.
+    title: '깨달음', how: '게이지는 저절로 찬다. 원이 안쪽 원에 겹칠 때 누르면 확 오른다.', rough: '그냥 공부하기 · 두 시간',
+    info: () => `지능 ${statOf('int')} · 판정 폭이 넓어짐  ·  연속으로 맞히면 콤보, 금색 원은 핵심(두 배)`,
+    key: () => '깨달음',
+    init(U) { Object.assign(U, { p: 0, shown: 0, el: 0, ev: null, next: 0.9, n: 0, hits: 0, perf: 0, tries: 0, combo: 0, best: 0, stall: 0, fx: [], pop: null, marks: 0, gold: 0 }); },
+    win: () => { const k = judgeMul('study'); return [(3 + statOf('int') * 0.15) * k, (6 + statOf('int') * 0.35) * k]; }, // [perfect, good] in px of ring radius
+    step(U, dt, hit) {
+      U.el += dt;
+      if (U.stall > 0) U.stall -= dt; else U.p += dt / STUDY_SEC * 100;
+      U.shown += (U.p - U.shown) * Math.min(1, dt * 9); // the bar catches up, so a hit reads as a jump
+      U.fx = U.fx.filter(f => U.el - f.t < 0.6);
+      U.next -= dt;
+      if (!U.ev && U.next <= 0) { U.n++; const gold = U.n % 4 === 0; U.ev = { t: 0, dur: gold ? 0.95 : Math.max(1.05, 1.35 - U.combo * 0.05), gold }; U.tries++; }
+      const pop = (txt, col, big) => { U.pop = { txt, col, t: U.el, big }; };
+      if (U.ev) {
+        const E0 = U.ev; E0.t += dt; const r = 80 * (1 - E0.t / E0.dur), [wp, wg] = MINI.study.win(), d = Math.abs(r - 24);
+        if (hit) {
+          if (d <= wg) {
+            const perf = d <= wp, mul = 1 + 0.15 * Math.min(U.combo, 4), gain = (perf ? 6 : 4) * mul * (E0.gold ? 2 : 1);
+            U.p += gain; U.hits++; if (E0.gold) U.gold++; U.combo++; U.best = Math.max(U.best, U.combo); if (perf) U.perf++; U.marks++;
+            pop(perf ? 'PERFECT' : 'GOOD', perf ? (E0.gold ? '#f0c860' : UIC.good) : '#a8c8f0', perf); U.shakeT = perf ? now : U.shakeT;
+            U.fx.push({ t: U.el, r: 24, col: E0.gold ? '#f0c860' : perf ? UIC.good : '#a8c8f0', gain: Math.round(gain) });
+            U.say = E0.gold ? '핵심을 꿰뚫었다!' : perf ? '머릿속이 환해진다.' : '아, 그런 거구나.';
+          } else { U.stall = 0.7; U.combo = 0; pop('헷갈림', UIC.bad); U.say = '헷갈렸다. 잠깐 다시 읽는다.'; }
+          U.ev = null; U.next = 0.55 + Math.random() * 0.45;
+        } else if (r < 6) { U.ev = null; U.next = 0.5 + Math.random() * 0.4; U.combo = 0; pop('놓침', UIC.dim); U.say = '흘려 읽었다.'; }
+      }
+      U.acc = U.tries ? (U.perf * 2 + (U.hits - U.perf)) / (U.tries * 2) : 0.5;
+      return U.p >= 100 && U.shown >= 99.5;
+    },
+    draw(c, U, x, y, w, h) {
+      const cx = x + w / 2 + 40, cy = y + 88, ink = '#2a3050';
+      // the notebook on the left: lines of text, a highlighter swipe for every 깨달음
+      const nx = x + 14, ny = y + 8, nw = 170, nh = 150;
+      RR(c, nx, ny, nw, nh, 4, '#e8e4d8'); R(c, nx, ny, 3, nh, '#c8bfa8'); R(c, nx + 22, ny, 1, nh, 'rgba(200,80,80,0.35)');
+      for (let k = 0; k < 9; k++) { const ly = ny + 16 + k * 15, lw = 60 + hash01(k + 40) * 70, read = k < (U.shown / 100) * 9;
+        if (k < U.marks) R(c, nx + 28, ly - 5, Math.min(lw + 6, nw - 36), 9, rgba(k % 3 ? '#f0d860' : '#a8d8a0', 0.55));
+        R(c, nx + 30, ly - 1, lw, 2, read ? ink : 'rgba(42,48,80,0.35)'); }
+      T(c, `${Math.min(100, Math.round(U.shown))}% 이해`, nx + nw / 2, ny + nh + 14, 12, UIC.dim, 600);
+      // the target circle and the closing ring
+      c.save();
+      c.strokeStyle = rgba(UIC.accent, 0.85); c.lineWidth = 2.5; c.beginPath(); c.arc(cx, cy, 24, 0, Math.PI * 2); c.stroke();
+      const [wp, wg] = MINI.study.win(); c.strokeStyle = rgba(UIC.accent, 0.14); c.lineWidth = wg * 2; c.beginPath(); c.arc(cx, cy, 24, 0, Math.PI * 2); c.stroke();
+      if (U.ev) { const r = Math.max(2, 80 * (1 - U.ev.t / U.ev.dur)), col = U.ev.gold ? '#f0c860' : '#a8c8f0';
+        c.strokeStyle = rgba(col, 0.95); c.lineWidth = U.ev.gold ? 4.5 : 3; c.beginPath(); c.arc(cx, cy, r, 0, Math.PI * 2); c.stroke();
+        if (U.ev.gold) T(c, '핵심', cx, cy - 92, 12, '#f0c860', 700); }
+      const live = U.phase !== 'end'; // the result screen takes the right side
+      for (const f of live ? U.fx : []) { const k = (U.el - f.t) / 0.6, R2 = 24 + k * 46; // a burst of short strokes, then gone
+        c.strokeStyle = rgba(f.col, 0.8 * (1 - k)); c.lineWidth = 2.5 * (1 - k) + 0.5; c.beginPath();
+        for (let a = 0; a < 10; a++) { const an = a / 10 * Math.PI * 2 + 0.3; c.moveTo(cx + Math.cos(an) * (R2 - 10), cy + Math.sin(an) * (R2 - 10)); c.lineTo(cx + Math.cos(an) * R2, cy + Math.sin(an) * R2); } c.stroke();
+        T(c, `+${f.gain}%`, cx + 52, cy - 20 - k * 22, 14, rgba(f.col, 1 - k), 700, 'left'); }
+      c.restore();
+      const glow = U.fx.length && U.el - U.fx[U.fx.length - 1].t < 0.2;
+      E(c, cx, cy, 20, 20, glow ? rgba(UIC.good, 0.2) : 'rgba(232,196,124,0.06)');
+      T(c, U.stall > 0 ? '?' : U.ev ? '!' : '…', cx, cy + 1, 22, U.stall > 0 ? UIC.bad : UIC.accent, 700);
+      if (U.pop && live) { const k = (U.el - U.pop.t) / 0.7; if (k >= 0 && k < 1) { const sc = 1 + Math.max(0, 0.5 - k * 2.5) * (U.pop.big ? 1 : 0.5);
+        c.save(); c.globalAlpha = Math.min(1, (1 - k) * 2); T(c, U.pop.txt, cx, cy + 56, Math.round(20 * sc), U.pop.col, 800); c.restore(); } }
+      // combo and time on the right
+      const rx = x + w - 16;
+      if (live && U.combo >= 2) T(c, `${U.combo} 콤보`, rx, y + 40, 22, U.combo >= 5 ? '#f0c860' : UIC.text, 800, 'right');
+      if (live && U.combo >= 2) T(c, `깨달음 ×${(1 + 0.15 * Math.min(U.combo, 4)).toFixed(2)}`, rx, y + 64, 12, UIC.dim, 600, 'right');
+      if (live) T(c, `${Math.round(120 * U.el / STUDY_SEC)}분째`, rx, y + 120, 13, UIC.dim, 500, 'right');
+      // the gauge: the chunk just gained shows lighter until the bar catches up
+      const gx = x + 14, gw = w - 28, gy = y + h - 30;
+      RR(c, gx, gy, gw, 16, 8, 'rgba(255,255,255,0.14)');
+      RR(c, gx, gy, Math.max(16, gw * clamp(U.p / 100, 0, 1)), 16, 8, rgba('#86c5ff', 0.35));
+      RR(c, gx, gy, Math.max(16, gw * clamp(U.shown / 100, 0, 1)), 16, 8, U.stall > 0 ? '#a884c8' : '#74b8ff');
+      for (let k = 1; k < 4; k++) R(c, gx + gw * k / 4, gy + 3, 1, 10, 'rgba(0,8,24,0.4)');
+    },
+    end(c, U, x, y, w) {
+      const g = U.grade, gx = x + w - 78;
+      T(c, GRADES[g][0], gx, y + 118, 52, g === 'S' || g === 'A' ? UIC.good : g === 'B' ? UIC.accent : UIC.bad, 700);
+      T(c, `PERFECT ${U.perf} · GOOD ${U.hits - U.perf}`, gx, y + 160, 12, UIC.text, 500);
+      T(c, `최대 콤보 ${U.best}`, gx, y + 178, 12, UIC.text, 500);
+      T(c, `${Math.max(45, Math.round(120 * U.el / STUDY_SEC / 5) * 5)}분 만에 끝`, gx, y + 196, 12, UIC.dim, 500);
+      T(c, `지능 연습 +${studyXp(g, U).toFixed(1)}시간`, gx, y + 222, 13, UIC.good, 700);
+      T(c, `핵심 원 ${U.gold} / ${Math.floor(U.n / 4)}`, gx, y + 240, 11, UIC.dim, 500);
+    },
+  },
+};
+// a judgement word that jumps out and settles (PERFECT bigger), drawn by each game where it happened
+function miniPop(c, U, x, y) {
+  if (!U.pop || U.phase === 'end') return; const k = (U.el - U.pop.t) / 0.7; if (k < 0 || k >= 1) return;
+  const big = U.pop.txt === 'PERFECT', sc = clamp(1 + Math.max(0, 0.5 - k * 2.5) * (big ? 1 : 0.5), 1, 1.6);
+  c.save(); c.globalAlpha = Math.min(1, (1 - k) * 2); T(c, U.pop.txt, x, y - k * 10, Math.round(20 * sc), U.pop.col, 800); c.restore();
+}
+function startMini(game, title, skill, done, rounds = 1, opts = {}) { openUI('mini', { game, head: title, skill, phase: 'intro', done, last: now, say: '', rounds, accs: [], gap: 0, ...opts }); }
+const WORK_UI = {
+  mini(U, I) {
+    const dt = Math.min(0.05, now - U.last); U.last = now; const M = MINI[U.game];
+    if (U.phase === 'intro') {
+      U.sel = cycle(U.sel, 2, I);
+      if (I.act) { if (U.sel === 0) { U.phase = 'play'; M.init(U); U.t0 = now; } else { G.ui = null; U.done('rough', U); } }
+      else if (I.cancel || I.menu) G.ui = null;
+    } else if (U.phase === 'play') {
+      if (I.cancel && M.canCancel && M.canCancel(U)) { G.ui = null; return; }
+      if (U.gap > 0) { U.gap -= dt; if (U.gap <= 0) { const keep = U.accs; M.init(U); U.accs = keep; } } // next order
+      else if (M.step(U, dt, I.act)) {
+        U.accs.push(U.acc);
+        if (U.accs.length < U.rounds) U.gap = 1.1;
+        else { U.acc = U.accs.reduce((n, v) => n + v, 0) / U.accs.length; U.phase = 'end'; U.grade = gradeOf(U.acc); U.endT = now; }
+      }
+    } else if (now - U.endT > 0.5 && (I.act || I.cancel)) { G.ui = null; U.done(U.grade, U); }
+  },
+};
+function drawMini(c, G, U, now) {
+  const M = MINI[U.game], w = 600, h = 360, y = 150, sk = U.shakeT != null ? Math.max(0, 1 - (now - U.shakeT) / 0.16) : 0;
+  const x = W / 2 - w / 2 + (sk ? Math.sin(now * 90) * 4 * sk : 0); // a short jolt on a PERFECT
+  panel(c, x, y, w, h, 0.94, 8);
+  T(c, U.head, x + 24, y + 30, 18, UIC.accent, 700, 'left');
+  T(c, M.title, x + w - 24, y + 30, 14, UIC.dim, 600, 'right');
+  R(c, x + 20, y + 52, w - 40, 1, UIC.frame);
+  const fy = y + h - 27;
+  R(c, x + 20, fy - 20, w - 40, 1, UIC.frame);
+  if (U.phase === 'intro') {
+    T(c, M.how, x + w / 2, y + 96, 15, UIC.text, 500);
+    const jk = U.skill && Object.keys(JOBS).find(k => JOBS[k].skill === U.skill), m = jk ? workMul(JOBS[jk]) : null;
+    if (M.info) T(c, M.info(U), x + w / 2, y + 126, 12, UIC.dim, 500);
+    else if (m) T(c, `내 배율 ${mulText(m)} (능력치 · ${SKILL_NAME[U.skill]} ${Math.floor(G.skill[U.skill])})  ·  ${U.rounds > 1 ? `${U.rounds}판 평균 · ` : ''}${gradeLine()}`, x + w / 2, y + 126, 12, UIC.dim, 500);
+    ['직접 하기', M.rough].forEach((s, i) => {
+      const ry = y + 160 + i * 56, sel = i === U.sel;
+      if (sel) { RR(c, x + 120, ry, w - 240, 44, 5, rgba(UIC.frame, 0.75)); R(c, x + 120, ry + 10, 3, 24, UIC.accent); }
+      T(c, s, x + w / 2, ry + 22, 16, sel ? UIC.text : UIC.dim, 600);
+    });
+    hintRow(c, x + w - 20, fy, [[key('pick'), '고르기'], [key('act'), '확인'], [key('cancel'), '그만두기']]);
+    return;
+  }
+  M.draw(c, U, x + 20, y + 60, w - 40, h - 140);
+  if (U.phase === 'end') {
+    const gx = x + w - 78; // the result sits to the right so the burger or the cups stay in view
+    if (M.end) M.end(c, U, x, y, w); else {
+    T(c, GRADES[U.grade][0], gx, y + 130, 56, U.grade === 'S' || U.grade === 'A' ? UIC.good : U.grade === 'B' ? UIC.accent : UIC.bad, 700);
+    T(c, U.game === 'study' ? `깨달음 ${U.hits}/${U.tries}` : `정확도 ${Math.round(U.acc * 100)}%`, gx, y + 176, 13, UIC.text, 500);
+    if (U.rounds > 1) T(c, U.accs.map(a => Math.round(a * 100)).join(' · '), gx, y + 198, 11, UIC.dim, 500); }
+    hintRow(c, x + w - 20, fy, [[key('act'), '계속']]);
+  } else {
+    T(c, U.gap > 0 ? `${U.accs.length}판 끝 · 정확도 ${Math.round(U.accs[U.accs.length - 1] * 100)}% · 다음 주문` : U.say || '', x + 24, fy + 0.5, 14, UIC.text, 600, 'left');
+    if (U.rounds > 1) T(c, `주문 ${Math.min(U.rounds, U.accs.length + (U.gap > 0 ? 0 : 1))} / ${U.rounds}`, x + w - 24, y + 72, 12, UIC.dim, 600, 'right');
+    const hints = [[key('act'), M.key ? M.key(U) : U.game === 'study' ? '깨달음' : U.game === 'burger' ? '내려놓기' : '멈추기']];
+    if (M.canCancel && M.canCancel(U)) hints.push([key('cancel'), '그만두기']);
+    hintRow(c, x + w - 20, fy, hints);
+  }
+}
+
+// ---------- construction site (its own map, csite.js): carry loads from the yard to the hoist at the frame ----------
+// Start at the 현장 사무소 in town (5~9시), which walks you through the gate into the site. Two kinds of load:
+// cement bags, and rebar bundles (heavier: slower, more stamina, more pay). Each drop at the hoist pays at once
+// into the day's wage, paid out at 14시 or when you clock off with the foreman. No running and no cars under a load.
+const SITE = { area: 'csite', from: 5, to: 9, end: 14 };
+// Priced by real play time (user, 12-11): a trip is ~20 real seconds at first, about what a shift's minigames earn per
+// second (burger 6h ≈ 32 s for 5.4만); 근력·체질·운반 make trips quicker and dearer, so hauling pulls ahead.
+// Priced by REAL player effort & repetitive hauling time (~18-24 real sec/trip of slow manual walking!):
+// cement pays strong early physical returns; rebar pulls ahead once STR/carry grow.
+const LOADS = { cement: { name: '시멘트 포대', base: 28000, speed: 1, sta: 3 }, rebar: { name: '철근 묶음', base: 44000, speed: () => clamp(0.5 + (statOf('str') - 6) * 0.03, 0.5, 0.85), sta: 5 } };
+// 철근 is the far pile and much slower for a weak back (0.5×, 근력 14 → 0.74×): 시멘트 pays better per second at first,
+// 철근 pulls ahead once 근력 is up.
+const sitePay = (m = 'cement') => round500(LOADS[m].base * workMul(JOBS.site));
+const carryPace = () => clamp(0.8 + (statOf('str') - 6) * 0.04 + (statOf('con') - 6) * 0.02 + (typeof skillOf === 'function' ? skillOf('carry') : G.skill.carry) * 0.004, 0.75, 1.5); // 근력 12·체질 10·운반 50 → 1.32
+const CARRY_HURRY = 1.4; // Shift under a load: a quick step, stamina 2/s
+const carrySpeed = () => { const L = LOADS[G.site.carrying] || LOADS.cement; return carryPace() * (typeof L.speed === 'function' ? L.speed() : L.speed) * (hasTrait('back') ? 1.1 : 1); }; // 튼튼한 허리
+function siteMenu(where) {
+  const S = G.site, h = G.minutes / 60;
+  if (S.on) return choose(where, [
+    ...(AREA.id === SITE.area ? [] : [{ label: '현장으로 들어가기', sub: '자재 야적장으로', price: 0, run: () => travel(SITE.area, 420, 0, '현장에 들어왔다.') }]),
+    { label: '오늘 일 마치기', sub: `나른 짐 ${S.trips}번 · 일당 ${fmtMoney(S.earned)} 받기`, price: 0, run: () => siteEnd('오늘 일을 마쳤다.') },
+    { label: '계속 일하기', sub: `${SITE.end}시까지 · 시멘트 ${fmtMoney(sitePay('cement'))} · 철근 ${fmtMoney(sitePay('rebar'))}`, price: 0, run: () => {} },
+  ]);
+  if (h < SITE.from || h >= SITE.to) return dialog('현장 소장', ['일 찾으러 왔어? 새벽 5시에서 9시 사이에 와야지, 지금 오면 팀 다 찼어.', '자재 나르는 일이고, 나른 횟수대로 그날 바로 정산해 줘. 내일 일찍 와.']);
+  if (!G.jobs.site) G.jobs.site = { shifts: 0, earned: 0 };
+  choose(`${where} · 일용직`, [{ label: '현장 들어가기', sub: `${SITE.end}시까지 · 시멘트 포대 ${fmtMoney(sitePay('cement'))} · 철근 묶음 ${fmtMoney(sitePay('rebar'))} (${mulText(workMul(JOBS.site))})`, price: 0,
+    run: () => { Object.assign(S, { on: true, carrying: false, trips: 0, earned: 0, day: G.day }); travel(SITE.area, 420, 0, '출입구 선반에서 안전모를 꼭 쓰자! 맨머리로 일하면 낙하물 부상 위험이 있다.'); } }]);
+}
+// the site's hard hat (csite.js) goes back on the rack: whatever was on the head before comes back
+function hardhatOff() { if (G.equip.head !== 'hardhat') return false; G.equip.head = G.site.prevHead || null; G.site.prevHead = null; return true; }
+function siteEnd(msg) {
+  const S = G.site; S.on = false; S.carrying = false; if (hardhatOff()) msg += ' 안전모는 반납했다.';
+  const J = G.jobs.site || (G.jobs.site = { shifts: 0, earned: 0 });
+  G.money += S.earned;
+  if (S.trips >= 1 && J.lastShiftDay !== G.day) { J.shifts++; J.lastShiftDay = G.day; }
+  J.earned += S.earned;
+  say(`${msg} 짐 ${S.trips}번 · 일당 ${fmtMoney(S.earned)}`, 5);
+}
+function siteTick() {
+  const S = G.site; if (G.ui || G.fade) return;
+  if (S.carrying && AREA.id !== SITE.area) S.carrying = false; // walked out with it: it stays on site
+  if (AREA.id !== SITE.area && hardhatOff()) say('안전모는 현장 선반에 두고 나왔다.', 2.5);
+  if (!S.on) return;
+  if (G.minutes / 60 >= SITE.end || G.day !== S.day) siteEnd(`${SITE.end}시, 작업 끝.`);
+  if (S.carrying && G.driving) { G.driving = false; say('짐을 들고는 탈 수 없다.', 2); }
+}
+PLACE_ACT.build.siteoffice = () => [G.site.on ? '현장 사무소' : '일용직 일하기', () => siteMenu('현장 사무소')];
+PLACE_ACT.build.foreman = () => ['반장에게 말하기', () => G.site.on ? siteMenu('반장 컨테이너') : dialog('반장', ['오늘 일은 끝났어. 내일 새벽에 사무소로 와.'])];
+PLACE_ACT.prop.matpile = p => (G.site.on && !G.site.carrying ? [`${LOADS[p.mat].name} 들기`, () => {
+  if (G.sta < LOADS[p.mat].sta) return say('숨이 차서 들 수가 없다. 잠깐 쉬자.', 2);
+  G.site.carrying = p.mat; say(`${LOADS[p.mat].name}${josa(LOADS[p.mat].name, '을', '를')} 어깨에 멨다. 오른쪽 끝 호이스트까지. (Shift 빠른 걸음 · 스태미나 소모)`, 3);
+}] : null);
+PLACE_ACT.prop.hoist = () => (G.site.on && G.site.carrying ? ['자재 내려놓기', () => {
+  const S = G.site, m = S.carrying, pay = sitePay(m); S.carrying = false; S.trips++; S.earned += pay;
+  G.sta = clamp(G.sta - LOADS[m].sta + (hasTrait('back') ? 1 : 0), 0, G.staMax); addStress(0.4);
+  const ups = [['carry', gainSkill('carry', m === 'rebar' ? 1.6 : 1.2)], ['str', train('str', m === 'rebar' ? 0.45 : 0.3)], ['con', train('con', 0.15)]];
+  if (G.equip.head !== 'hardhat') {
+    const risk = Math.max(0.035, 0.085 - statOf('luk') * 0.003); // ~7% at luk 5 without a hardhat!
+    if (Math.random() < risk) {
+      const J = G.jobs.site || (G.jobs.site = { shifts: 0, earned: 0 });
+      G.money += S.earned; J.shifts++; J.earned += S.earned;
+      S.on = false; S.carrying = false;
+      say(`💥 위층 비계에서 벽돌 파편이 떨어졌다! 안전모를 안 써서 머리를 정통으로 맞았다… (일당 ${fmtMoney(S.earned)} 정산)`, 4);
+      return hospitalize('site_accident');
+    }
+  } else if (Math.random() < 0.08) {
+    return say(`⛑️ 위에서 볼트가 떨어져 안전모에 튕겨 나갔다! 안전모 덕분에 무사했다. · +${fmtMoney(pay)}${upText(ups)}`, 3.5);
+  }
+  say(`${S.trips}번째 · ${LOADS[m].name} +${fmtMoney(pay)}${upText(ups)}`, 2.5);
+}] : null);
+function drawCarry(c, x, y, face) { // on the back shoulder (shoulder top is ~122px above the feet), drawn behind the player
+  c.save(); c.translate(x - face * (G.site.carrying === 'rebar' ? 15 : 8), y - 130);
+  if (G.site.carrying === 'rebar') { // a tight round bundle of ribbed bars, wire-tied in three places, across the shoulder
+    c.rotate(face * 0.14);
+    const L = 78, r = 9.5;
+    for (const [bx, by] of [[L + 3, -3], [L + 5, 2.5], [-L - 4, 0], [-L - 2, 4]]) R(c, Math.min(bx, bx + 0) - (bx < 0 ? 0 : 0), by - 1, bx < 0 ? -3 : 3, 2.2, '#6a4636'); // a few bars stick out a little
+    const body = c.createLinearGradient(0, -r, 0, r); body.addColorStop(0, '#86604c'); body.addColorStop(0.35, '#6a4634'); body.addColorStop(1, '#3e2820');
+    RR(c, -L, -r, L * 2, r * 2, 4, body); // rounded like a bundle seen side-on
+    for (const [ly, a] of [[-6, 0.35], [-2.5, 0.3], [1, 0.3], [4.5, 0.35], [7.5, 0.25]]) { R(c, -L + 2, ly, L * 2 - 4, 0.9, rgba('#20140e', a));
+      for (let u = -L + 4 + (ly * 3 % 5); u < L - 3; u += 5) R(c, u, ly - 1.4, 1, 1.8, rgba('#20140e', a * 0.8)); } // seams between bars and their ribs
+    R(c, -L + 2, -r + 1.5, L * 2 - 4, 1.5, 'rgba(255,230,210,0.10)');
+    for (const ex of [-L, L]) { E(c, ex, 0, 3.5, r, '#3a261e'); // cut ends: packed bar faces
+      for (const [dx, dy] of [[0, -6], [0, -2], [0, 2], [0, 6], [1.6, -4], [1.6, 0], [1.6, 4]]) E(c, ex + (ex < 0 ? -dx : dx) * 0.6, dy, 1.4, 1.6, '#8a6a58'); }
+    for (const tx of [-50, 0, 50]) { c.strokeStyle = '#a8aaa4'; c.lineWidth = 1.6; c.beginPath(); c.ellipse(tx, 0, 2.6, r + 0.6, 0, -Math.PI / 2, Math.PI / 2); c.stroke(); // wire ties
+      c.strokeStyle = 'rgba(30,30,30,0.4)'; c.lineWidth = 0.8; c.beginPath(); c.ellipse(tx - 0.6, 0, 2.6, r + 0.6, 0, -Math.PI / 2, Math.PI / 2); c.stroke();
+      R(c, tx + 1, -r - 2.5, 3, 3, '#8a8c86'); } // twist knot on top
+  } else { // a 40kg paper sack folded over the shoulder: both ends hang a little, a printed band, stitched seams
+    c.rotate(face * 0.06);
+    const body = new Path2D(); body.moveTo(-30, 4); body.quadraticCurveTo(-32, -10, -18, -12); body.quadraticCurveTo(0, -16, 18, -12);
+    body.quadraticCurveTo(32, -10, 30, 4); body.quadraticCurveTo(31, 14, 24, 15); body.quadraticCurveTo(0, 7, -24, 15); body.quadraticCurveTo(-31, 14, -30, 4); body.closePath();
+    c.fillStyle = '#c4baa4'; c.fill(body); c.save(); c.clip(body);
+    R(c, -40, 6, 80, 12, 'rgba(60,50,30,0.16)'); // underside in shade
+    R(c, -8, -16, 15, 32, '#5a6a8a'); R(c, -8, -16, 15, 2, 'rgba(255,255,255,0.14)'); T(c, '시멘트', -0.5, 0, 6.5, '#e8e4d8', 700); // band
+    for (let k = -14; k <= 14; k += 4) { R(c, -29, k, 2, 1.4, 'rgba(70,60,40,0.4)'); R(c, 27, k, 2, 1.4, 'rgba(70,60,40,0.4)'); } // stitching
+    c.restore();
+    c.strokeStyle = 'rgba(70,60,40,0.45)'; c.lineWidth = 1; c.stroke(body);
+    c.beginPath(); c.moveTo(-20, -4); c.quadraticCurveTo(-12, 2, -16, 8); c.moveTo(14, -6); c.quadraticCurveTo(20, 0, 16, 9); c.stroke(); // creases
+  }
+  c.restore();
+}
+
+// ---------- rent and property ----------
+// Every 7 days at 9:00: rent goes out, rent from what you own comes in. What you can't pay is owed and taken as soon as
+// there is money; owing adds stress.
+const RENT = 200000, WEEK = 7;
+const ESTATE = [
+  { id: 'home',     name: '햇살맨션 101호 (사는 방)', price: 6000000,   income: 0,        sub: '방세 면제 · 내 집에서 취침 시 스트레스 추가 해소(-45)' },
+  { id: 'room',     name: '햇살맨션 원룸 한 칸',       price: 5000000,   income: 500000 },
+  { id: 'shop',     name: '달빛 상점가 1층 상가',      price: 20000000,  income: 2200000 },
+  { id: 'villa',    name: '햇살 주택가 빌라 한 동',     price: 60000000,  income: 7000000,  bld: 'villa' },
+  { id: 'building', name: '초아 대로 중형 빌딩',       price: 180000000, income: 22000000 },
+  { id: 'tower',    name: '초아 타워 펜트하우스 지분', price: 380000000, income: 48000000 },
+];
+const weeklyIncome = () => Math.round(ESTATE.filter(e => G.estate.includes(e.id)).reduce((n, e) => n + e.income, 0) * (typeof hasSynergy === 'function' && hasSynergy('syn_merchant') ? 1.10 : 1));
+const rentDue = () => {
+  const startRent = typeof START_LOCS !== 'undefined' ? (START_LOCS.find(s => s.id === G.startLoc)?.rent ?? RENT) : RENT;
+  const base = (G.estate.includes('home') || startRent <= 0) ? 0 : Math.max(0, Math.round(startRent * (hasTrait('frugal') ? 0.8 : 1)) - (hasTrait('tie_white') ? 50000 : 0));
+  return base + (hasTrait('debtor') ? DEBT_INTEREST : 0) + (hasTrait('lavish') ? 100000 : 0) + (G.scenario === 'sc_tycoon' ? 50000 : 0);
+};
+function estateMenu() {
+  choose('초아 부동산 · 매물', ESTATE.map(e => {
+    const own = G.estate.includes(e.id);
+    return { label: own ? `${e.name} · 보유 중` : e.name, price: own ? 0 : e.price,
+      sub: e.sub || `${WEEK}일마다 임대 수입 ${fmtMoney(e.income)}`,
+      run: () => {
+        if (own) return say('이미 내 것이다.', 2);
+        G.estate.push(e.id); markOwned();
+        dialog('초아 부동산', [`${e.name}, 계약 끝났습니다. 축하드려요.`, e.income ? `세는 ${WEEK}일마다 방세 나가는 날에 같이 들어와요.` : '이제 방세 걱정은 없으시겠네요.']);
+      } };
+  }));
+}
+function markOwned() { for (const e of ESTATE) if (e.bld && G.estate.includes(e.id)) { const b = AREAS.town.buildings.find(q => q.id === e.bld); if (b && !b.name.includes('내 건물')) b.name += ' (내 건물)'; } }
+PLACE_ACT.build.realty = () => ['매물 보기', estateMenu];
+function weekTick() {
+  const Wk = G.week;
+  if (Wk.owed > 0 && G.money > 0) { const p = Math.min(G.money, Wk.owed); G.money -= p; Wk.owed -= p; if (!Wk.owed) say('밀린 방세를 다 냈다.', 3); }
+  if (G.ui || G.fade || !(G.day > Wk.next || (G.day === Wk.next && G.minutes >= 9 * 60))) return;
+  Wk.next += WEEK;
+  const inc = weeklyIncome(), rent = rentDue(); G.money += inc;
+  const paid = Math.min(G.money, rent); G.money -= paid; Wk.owed += rent - paid;
+  if (rent - paid > 0) { addStress(10); dialog('집주인', [`이번 주 방세가 ${fmtMoney(rent - paid)} 모자라요.`, '돈 들어오는 대로 빠져나가게 해 둘게요. 자꾸 밀리면 곤란해요.']); }
+  else say(`주간 정산 · ${rent ? `방세 -${fmtMoney(rent)}` : '방세 없음'}${inc ? ` · 세 수입 +${fmtMoney(inc)}` : ''}`, 5);
+}

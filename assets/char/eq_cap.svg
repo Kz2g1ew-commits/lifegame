@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="690" height="432" viewBox="-100 -30 230 144">
+<title>eq_cap</title>
+<path fill="#34384a" d="M-81 86C-93 32-61-9-3-12Q60-13 74 55L66 69L-38 83L-74 100Z"/>
+<path fill="#1d2030" d="M-82 74L-66 17Q-58 37-43 32L-42 70L-24 60L-28 79L-74 100Z"/>
+<path fill="none" stroke="#212637" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round" d="M-50 83Q-49 11-16-10M4-11Q39 12 38 53"/>
+<path fill="#222535" d="M-45 80Q53 26 110 67Q120 85 71 83L55 76Z"/>
+<path fill="#43495c" d="M-45 80Q43 29 102 63Q64 53 32 68Z"/>
+<path fill="#d6cfbc" d="M11 40L48 36L51 46L15 49Z"/>
+<circle fill="#272b3b" cx="0" cy="-11" r="5"/>
+</svg>

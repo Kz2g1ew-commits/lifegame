@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="240" height="696" viewBox="-40 -24 80 232">
+<title>skin_arm_f_l</title>
+<path fill="#f2cdbf" d="M-18 0Q-15-25 4-18Q21-16 20 22L12 145L-12 145Q-23 53-18 0Z"/>
+<path fill="#da9f94" d="M-18 2L-13 71L-8 140L-12 146Q-23 53-18 2Z M17 18L10 32L11 21Z"/>
+<g transform="translate(0 142) rotate(0) scale(1.1)">
+<g transform="scale(-1 1)">
+<path fill="#f2cdbf" d="M-11-7L11-5Q9 8 17 21L19 34Q16 38 13 31L10 25L9 35L16 51Q16 55 11 53L6 49L7 54L-5 47L-14 30Z"/>
+</g>
+</g>
+</svg>

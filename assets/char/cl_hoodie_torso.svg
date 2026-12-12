@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="660" height="984" viewBox="-110 -242 220 328">
+<title>cl_hoodie_torso</title>
+<g transform="translate(0 -370) rotate(0) scale(1)">
+<path fill="#526985" d="M-29 164L25 165L67 185Q85 222 79 240L90 276L81 313L87 364L76 387Q37 407-77 394L-92 372L-80 317L-90 186Q-74 170-29 164Z"/>
+<path fill="#40546b" d="M-78 238L-50 215L-57 288Q-58 372 16 377L-54 387L-77 394L-92 372L-80 317Z"/>
+<path fill="#40546b" d="M-68 184Q-101 173-75 143Q-44 133 20 156L54 160Q73 161 62 186L24 212Z"/>
+<path fill="#526985" d="M-80 166Q-63 153-14 177L21 194L55 167L39 199L15 213L-35 187Z"/>
+<path fill="#35495e" d="M-72 161Q-43 139 15 165L49 166L20 190Z"/>
+<path fill="none" stroke="#35495e" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" d="M-29 302Q-26 331-54 350L-47 367L64 364L70 344Q50 326 51 301Z"/>
+<path fill="none" stroke="#92a6b5" stroke-width="3" stroke-linejoin="round" stroke-linecap="round" d="M2 200L-5 268M33 199L40 251"/>
+<path fill="#40546b" d="M-78 382Q-20 400 79 381L77 405Q9 426-78 406Z"/>
+</g>
+</svg>

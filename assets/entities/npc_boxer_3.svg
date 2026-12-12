@@ -1,0 +1,267 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="3360" height="846" viewBox="0 0 3360 846">
+<title>킥복서 지윤</title>
+<defs>
+<g id="leg-far" transform="scale(0.88 1)">
+<path fill="#eebeb0" d="M9 462L79 466L102 572L97 589Q117 615 116 702L71 706L43 612L14 555Z"/>
+<path fill="#ffe6d8" d="M37 512L85 512L101 576L97 589Q117 615 116 702H84L68 630L80 590L66 595Z"/>
+<g transform="translate(94 791)">
+<path fill="#272f42" d="M-30-112L27-106L26-54Q30-37 63-26Q83-20 74-2Q54 12-2-1L-31-1L-33-26Z"/>
+<path fill="#41536b" d="M-26-99L11-98L5-71L18-47L-18-30Z"/>
+<path fill="#e3e4de" d="M-32-12L-4-10Q48 2 76-15L74-2Q50 11-2-1L-31-1ZM-21-95L-4-93L-6-70L-23-55Z"/>
+<path fill="#939eb0" d="M9-95L31-90V-83L10-88ZM10-79L31-75L32-69L12-73ZM13-64L33-59L34-52L14-57Z"/>
+</g>
+</g>
+<g id="leg-near" transform="scale(0.88 1)">
+<path fill="#ffe6d8" d="M-79 461L-8 489L-36 596Q-27 648-76 729L-113 721Q-113 639-97 605L-91 580Z"/>
+<path fill="#eebeb0" d="M-79 467L-11 484L-21 522L-67 529L-78 576L-62 603L-89 630L-92 691L-112 707Q-113 636-97 605L-91 580Z"/>
+<g transform="translate(-96 805)">
+<path fill="#272f42" d="M-30-112L27-106L26-54Q30-37 63-26Q83-20 74-2Q54 12-2-1L-31-1L-33-26Z"/>
+<path fill="#41536b" d="M-26-99L11-98L5-71L18-47L-18-30Z"/>
+<path fill="#e3e4de" d="M-32-12L-4-10Q48 2 76-15L74-2Q50 11-2-1L-31-1ZM-21-95L-4-93L-6-70L-23-55Z"/>
+<path fill="#939eb0" d="M9-95L31-90V-83L10-88ZM10-79L31-75L32-69L12-73ZM13-64L33-59L34-52L14-57Z"/>
+</g>
+</g>
+<g id="shirt">
+<g transform="scale(0.85 1)">
+<path fill="#ffe6d8" d="M-24 112L22 130L25 159L45 175L11 221L-45 172Q-19 161-24 112Z"/>
+<path fill="#eebeb0" d="M-24 115L27 142L23 160L1 169L-23 148Z"/>
+<path fill="#ffe6d8" d="M-42 160L-84 189L-59 288L80 276L96 203Q84 178 34 160Z"/>
+<path fill="#756486" d="M-41 160Q-37 217 14 212Q47 209 41 161L71 176Q52 219 90 244Q103 270 80 289L64 333L77 380L-77 384L-65 328L-92 245L-67 174Z"/>
+<path fill="#574965" d="M-66 174Q-72 261-21 286L-34 308L26 321L-46 319L-12 354L56 363L-43 380H-77L-65 328L-92 245ZM81 287L67 321L21 310Z"/>
+<path fill="#f5efdf" d="M-42 160Q-36 213 14 209Q47 207 41 161L47 164Q53 215 14 216Q-39 220-47 163ZM-71 354Q-11 363 70 350L76 384L-78 387Z"/>
+<path fill="#363446" d="M-78 382L76 375Q92 421 111 505L26 521L4 461L-7 529L-112 517Z"/>
+<path fill="#282538" d="M-78 382L-51 386L-68 423L-49 494L-7 529L-112 517ZM-7 529L4 461L44 412L28 458L70 512L26 521Z"/>
+<path fill="#f5efdf" d="M-78 386L-58 386L-86 520L-105 518ZM-10 360L26 358L26 375H-10Z"/>
+<path fill="#282538" d="M-5 363L21 362L20 371L-5 372Z"/>
+<path fill="#f5efdf" d="M40 248L65 242L61 258L44 273L33 264Z"/>
+</g>
+</g>
+<g id="rear">
+<g transform="translate(0 -8) scale(.99 1.06)">
+<path fill="#b8c2ce" d="M-43 56C-76 24-112 44-117 99C-122 159-135 200-174 188Q-162 206-133 191Q-140 218-165 226Q-131 229-111 193Q-115 214-130 231C-101 223-83 188-83 145Q-79 190-102 212C-72 194-80 159-69 110L-48 95Z"/>
+<path fill="#8a96ad" d="M-46 62Q-99 53-111 131Q-106 105-91 92Q-109 126-105 166Q-101 143-92 127Q-101 210-130 231C-101 223-83 188-83 145Q-79 190-102 212C-72 194-80 159-69 110L-48 95Z"/>
+<path fill="#9faabf" d="M-156 224C-106 193-135 119-102 74Q-118 101-116 146Q-111 207-156 224Z"/>
+<path fill="#b8c2ce" d="M-116 111Q-133 168-158 168Q-129 174-116 111ZM-63 53Q-107 13-124 87Q-109 32-63 53Z"/>
+<path fill="#dbe0e5" d="M-111 91Q-106 74-99 71L-104 84L-108 84ZM-114 96L-110 94L-113 102Z"/>
+<path fill="#964457" d="M-76 54Q-95 31-103 33L-96 61L-109 81Q-93 79-83 70L-90 103L-75 83L-63 97L-57 57Z"/>
+<path fill="#8a96ad" d="M-68 66Q-73 110-50 128L-51 122Q-45 139-22 144L-29 137Q-16 146 2 143L40 126Q64 125 67 70Z"/>
+<path fill="#717c99" d="M-56 98Q-53 132-27 137L-31 130Q-16 143 12 139L42 123L58 101Z"/>
+</g>
+</g>
+<g id="head">
+<g transform="rotate(1.2 0 132)">
+<path fill="#ffe6d8" d="M-52 97C-66 41-42 10 3 10C45 10 68 41 64 89L63 101Q68 122 55 132Q46 141 29 149C23 152 20 152 13 150Q-25 137-43 115Z"/>
+<path fill="#eebeb0" d="M-49 102L-36 44L60 43L64 89Q33 76 24 59Q8 84 -22 90L-25 108L-27 92Q-32 126 14 150Q-32 136-46 112Z"/>
+<path fill="#fffaf4" d="M-14 93Q5 92 18 99Q12 110 1 110Q-10 110-14 93Z"/>
+<path fill="#42383b" d="M-19 88Q-14 90-9 90Q8 90 19 100Q3 93-13 94Z"/>
+<g transform="translate(51 -1) scale(-.70 1)">
+<path fill="#fffaf4" d="M-14 93Q5 92 18 99Q12 110 1 110Q-10 110-14 93Z"/>
+<path fill="#42383b" d="M-19 88Q-14 90-9 90Q8 90 19 100Q3 93-13 94Z"/>
+</g>
+<path fill="#5a5b7e" d="M-6 94Q5 93 12 97C12 114-6 116-6 94Z"/>
+<g transform="translate(51 -1) scale(-.70 1)">
+<path fill="#5a5b7e" d="M-6 94Q5 93 12 97C12 114-6 116-6 94Z"/>
+</g>
+<path fill="#d9887f" d="M35 113L34 117L32 116Z"/>
+<path fill="#a65050" d="M17 129Q26 126 34 128L30 130Z"/>
+<path fill="#b8c2ce" d="M-71 95C-78 40-50 7-10 5Q6 0 19 6C52 11 74 42 68 89L64 104L58 68Q10 44-36 76L-48 105L-56 97L-66 107Z"/>
+<path fill="#9faabf" d="M-68 57Q-66 89-45 92L-54 106Q-71 92-68 57ZM51 26Q66 49 68 90L63 98Q65 53 51 26Z"/>
+<path fill="#b8c2ce" d="M-42 50Q9 15 54 37Q65 48 64 87Q54 80 47 64Q50 79 53 82L40 81Q30 70 26 50Q28 73 34 84L23 85L18 76L19 85Q4 85-3 82Q-1 77-2 66Q-8 83-27 88L-21 76L-37 90Z"/>
+<path fill="#8a96ad" d="M-5 32Q-9 67-26 87Q-10 79-5 32ZM22 38Q26 68 34 84Q25 78 22 38ZM44 39Q48 64 61 79Q48 71 44 39Z"/>
+<path fill="#9faabf" d="M5 27Q8 61-1 81Q12 64 5 27ZM-32 35Q-42 56-59 66Q-38 58-32 35Z"/>
+<path fill="#9faabf" d="M-69 78Q-46 68-32 40Q-39 70-69 78ZM-62 38Q-44 9-14 13Q-41 14-62 38Z"/>
+<path fill="#8a96ad" d="M-71 84Q-63 84-54 81L-53 102Q-57 116-51 129Q-71 107-71 84Z"/>
+<path fill="#8a96ad" d="M-65 70Q-57 114-39 132L-40 100L-32 84Z"/>
+<path fill="#b8c2ce" d="M-49 63Q-36 34-17 25C-40 79-22 137-9 150Q-27 139-33 112Q-32 143-19 158C-42 142-39 110-47 93Q-53 87-53 80Z"/>
+<path fill="#9faabf" d="M-33 58Q-39 97-30 126Q-42 94-33 58Z"/>
+<path fill="#b8c2ce" d="M57 48Q72 117 47 142Q71 129 68 76Z"/>
+<path fill="#dbe0e5" d="M-38 51L-31 43L-26 42L-30 48ZM-23 41L-12 38L-14 44L-25 47ZM-8 38L-3 38L-4 41L-9 42ZM40 42L51 46L54 52L44 48Z"/>
+<path fill="#717c99" d="M-18 81Q-8 72 10 79Q-4 76-18 81Z"/>
+<g transform="translate(50.9 -1) scale(-.704 1)">
+<path fill="#717c99" d="M-18 81Q-8 72 10 79Q-4 76-18 81Z"/>
+</g>
+<path fill="#eee1d0" d="M-68 48Q-12 27 65 47L67 63Q10 48-68 67Z"/>
+<path fill="#ae5673" d="M-68 57Q-9 38 67 54L67 61Q2 46-68 64Z"/>
+<g transform="translate(-50 57) rotate(18) scale(.55)">
+<g transform="translate(0 0) rotate(0) scale(1.12)">
+<g transform="scale(-1 1)">
+<path fill="#8a96ad" d="M-8 11Q-3-8 9-8Q41-1 50 52L54 49L49 64Q41 97 19 111L20 103L11 109Q3 73 6 34Z"/>
+<path fill="#b8c2ce" d="M-7 8Q-2-4 10-4C43 6 50 68 20 94Q28 75 22 61L19 72Q16 39-7 8Z"/>
+</g>
+</g>
+</g>
+<g transform="translate(53 57) rotate(-19) scale(.5)">
+<g transform="translate(0 0) rotate(0) scale(1.12)">
+<path fill="#8a96ad" d="M-8 11Q-3-8 9-8Q41-1 50 52L54 49L49 64Q41 97 19 111L20 103L11 109Q3 73 6 34Z"/>
+<path fill="#b8c2ce" d="M-7 8Q-2-4 10-4C43 6 50 68 20 94Q28 75 22 61L19 72Q16 39-7 8Z"/>
+</g>
+</g>
+</g>
+</g>
+<g id="tail">
+<path fill="#b8c2ce" d="M-40 380C-103 412-149 354-122 300C-158 326-164 386-142 411L-151 409Q-123 454-49 429Z"/>
+<path fill="#8a96ad" d="M-47 396Q-111 418-145 378Q-147 398-135 411L-151 409Q-123 454-49 429Z"/>
+</g>
+<g id="upper">
+<path fill="#ffe6d8" d="M-23 1C-20-33 19-35 26 0L22 85Q21 110-2 111Q-21 109-21 88Z"/>
+<path fill="#eebeb0" d="M-23 1Q-19 70 0 83L22 78Q23 108-2 111Q-21 109-21 88Z"/>
+</g>
+<g id="fore">
+<path fill="#ffe6d8" d="M-21 2Q-20-24 5-22C36-15 23 28 16 91L-17 93Q-26 45-21 2Z"/>
+<path fill="#eebeb0" d="M-20-3Q-13 45 3 84L16 80L16 91L-17 93Q-27 45-20-3Z"/>
+</g>
+<g id="hand" transform="scale(0.88)">
+<path fill="#efece6" d="M-32-20L27-22L27 18H-32Z"/>
+<path fill="#c0c4ce" d="M-32-20H-11L-12 6H25V18H-32Z"/>
+<path fill="#d64364" d="M-30 2Q-54-22-46-57Q-42-87-9-89Q25-94 39-76Q50-61 44-30Q38-11 23-2Z"/>
+<path fill="#9d2c51" d="M-37-74Q-47-28-14-25Q20-25 33-42L44-46Q45-15 23-2L-30 2Q-62-29-37-74Z"/>
+<path fill="#ef8297" d="M-27-57Q-26-77-10-78L15-78Q-12-75-16-58Z"/>
+<path fill="#d64364" d="M17-26C28-61 55-49 50-30Q45-13 29-9L15-10Z"/>
+<path fill="#9d2c51" d="M14-11Q45-20 50-35Q53-15 29-9Z"/>
+</g>
+</defs>
+<g transform="translate(280 24)">
+<use xlink:href="#tail"/>
+<use xlink:href="#leg-far" transform="rotate(0 45 403)"/>
+<use xlink:href="#leg-near" transform="rotate(0 -45 403)"/>
+<g transform="rotate(0 0 382)">
+<g transform="translate(54.40 208)">
+<use xlink:href="#upper" transform="rotate(-36) scale(0.91 1)"/>
+<g transform="rotate(-36) translate(0 90) rotate(-128)">
+<use xlink:href="#fore" transform="scale(0.91 1)"/>
+<use xlink:href="#hand" transform="translate(0 90) rotate(180)"/>
+</g>
+</g>
+<use xlink:href="#rear"/>
+<use xlink:href="#shirt"/>
+<use xlink:href="#head"/>
+<g transform="translate(-56.95 210)">
+<use xlink:href="#upper" transform="rotate(-27) scale(0.91 1)"/>
+<g transform="rotate(-27) translate(0 90) rotate(-105)">
+<use xlink:href="#fore" transform="scale(0.91 1)"/>
+<use xlink:href="#hand" transform="translate(0 90) rotate(180)"/>
+</g>
+</g>
+</g>
+</g>
+<g transform="translate(840 24)">
+<use xlink:href="#tail"/>
+<use xlink:href="#leg-far" transform="rotate(0 45 403)"/>
+<use xlink:href="#leg-near" transform="rotate(0 -45 403)"/>
+<g transform="rotate(0 0 382)">
+<g transform="translate(54.40 208)">
+<use xlink:href="#upper" transform="rotate(-33) scale(0.91 1)"/>
+<g transform="rotate(-33) translate(0 90) rotate(-124)">
+<use xlink:href="#fore" transform="scale(0.91 1)"/>
+<use xlink:href="#hand" transform="translate(0 90) rotate(180)"/>
+</g>
+</g>
+<use xlink:href="#rear"/>
+<use xlink:href="#shirt"/>
+<use xlink:href="#head"/>
+<g transform="translate(-56.95 210)">
+<use xlink:href="#upper" transform="rotate(-21) scale(0.91 1)"/>
+<g transform="rotate(-21) translate(0 90) rotate(-125)">
+<use xlink:href="#fore" transform="scale(0.91 1)"/>
+<use xlink:href="#hand" transform="translate(0 90) rotate(180)"/>
+</g>
+</g>
+</g>
+</g>
+<g transform="translate(1400 24)">
+<use xlink:href="#tail"/>
+<use xlink:href="#leg-far" transform="rotate(0 45 403)"/>
+<use xlink:href="#leg-near" transform="rotate(0 -45 403)"/>
+<g transform="rotate(-4 0 382)">
+<g transform="translate(54.40 208)">
+<use xlink:href="#upper" transform="rotate(-44) scale(0.91 1)"/>
+<g transform="rotate(-44) translate(0 90) rotate(-92)">
+<use xlink:href="#fore" transform="scale(0.91 1)"/>
+<use xlink:href="#hand" transform="translate(0 90) rotate(180)"/>
+</g>
+</g>
+<use xlink:href="#rear"/>
+<use xlink:href="#shirt"/>
+<use xlink:href="#head"/>
+<g transform="translate(-56.95 210)">
+<use xlink:href="#upper" transform="rotate(23) scale(0.91 1)"/>
+<g transform="rotate(23) translate(0 90) rotate(-141)">
+<use xlink:href="#fore" transform="scale(0.91 1)"/>
+<use xlink:href="#hand" transform="translate(0 90) rotate(180)"/>
+</g>
+</g>
+</g>
+</g>
+<g transform="translate(1960 24)">
+<use xlink:href="#tail"/>
+<use xlink:href="#leg-far" transform="rotate(0 45 403)"/>
+<use xlink:href="#leg-near" transform="rotate(0 -45 403)"/>
+<g transform="rotate(5 0 382)">
+<g transform="translate(54.40 208)">
+<use xlink:href="#upper" transform="rotate(-18) scale(0.91 1)"/>
+<g transform="rotate(-18) translate(0 90) rotate(-150)">
+<use xlink:href="#fore" transform="scale(0.91 1)"/>
+<use xlink:href="#hand" transform="translate(0 90) rotate(180)"/>
+</g>
+</g>
+<use xlink:href="#rear"/>
+<use xlink:href="#shirt"/>
+<use xlink:href="#head"/>
+<g transform="translate(-59.17 206)">
+<use xlink:href="#upper" transform="rotate(-82) scale(0.91 1)"/>
+<g transform="rotate(-82) translate(0 90) rotate(-18)">
+<use xlink:href="#fore" transform="scale(0.91 1)"/>
+<use xlink:href="#hand" transform="translate(0 90) rotate(180)"/>
+</g>
+</g>
+</g>
+</g>
+<g transform="translate(2520 24)">
+<use xlink:href="#tail"/>
+<use xlink:href="#leg-far" transform="rotate(-6 45 403)"/>
+<use xlink:href="#leg-near" transform="rotate(6 -45 403)"/>
+<g transform="rotate(1.8 0 382)">
+<g transform="translate(54.40 208)">
+<use xlink:href="#upper" transform="rotate(-36) scale(0.91 1)"/>
+<g transform="rotate(-36) translate(0 90) rotate(-128)">
+<use xlink:href="#fore" transform="scale(0.91 1)"/>
+<use xlink:href="#hand" transform="translate(0 90) rotate(180)"/>
+</g>
+</g>
+<use xlink:href="#rear"/>
+<use xlink:href="#shirt"/>
+<use xlink:href="#head"/>
+<g transform="translate(-56.95 210)">
+<use xlink:href="#upper" transform="rotate(-27) scale(0.91 1)"/>
+<g transform="rotate(-27) translate(0 90) rotate(-105)">
+<use xlink:href="#fore" transform="scale(0.91 1)"/>
+<use xlink:href="#hand" transform="translate(0 90) rotate(180)"/>
+</g>
+</g>
+</g>
+</g>
+<g transform="translate(3080 24)">
+<use xlink:href="#tail"/>
+<use xlink:href="#leg-far" transform="rotate(6 45 403)"/>
+<use xlink:href="#leg-near" transform="rotate(-6 -45 403)"/>
+<g transform="rotate(-1.8 0 382)">
+<g transform="translate(54.40 208)">
+<use xlink:href="#upper" transform="rotate(-36) scale(0.91 1)"/>
+<g transform="rotate(-36) translate(0 90) rotate(-128)">
+<use xlink:href="#fore" transform="scale(0.91 1)"/>
+<use xlink:href="#hand" transform="translate(0 90) rotate(180)"/>
+</g>
+</g>
+<use xlink:href="#rear"/>
+<use xlink:href="#shirt"/>
+<use xlink:href="#head"/>
+<g transform="translate(-56.95 210)">
+<use xlink:href="#upper" transform="rotate(-27) scale(0.91 1)"/>
+<g transform="rotate(-27) translate(0 90) rotate(-105)">
+<use xlink:href="#fore" transform="scale(0.91 1)"/>
+<use xlink:href="#hand" transform="translate(0 90) rotate(180)"/>
+</g>
+</g>
+</g>
+</g>
+</svg>

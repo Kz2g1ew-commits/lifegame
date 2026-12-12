@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="660" height="984" viewBox="-110 -242 220 328">
+<title>cl_shirt_torso</title>
+<g transform="translate(0 -370) rotate(0) scale(1)">
+<path fill="#f8f5ec" d="M-29 164L25 165L67 185Q85 222 79 240L90 276L81 313L87 364L76 387Q37 407-77 394L-92 372L-80 317L-90 186Q-74 170-29 164Z"/>
+<path fill="#c9ced5" d="M-78 238L-50 215L-57 288Q-58 372 16 377L-54 387L-77 394L-92 372L-80 317Z"/>
+<path fill="none" stroke="#c9ced5" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" d="M21 202L24 392"/>
+<path fill="#c9ced5" d="M-34 167L-14 215L20 196L46 210L38 174Z"/>
+<path fill="#ffffff" d="M-26 154L21 188L-5 209L-41 173ZM22 158L22 188L49 203L39 169Z"/>
+<circle fill="#929bad" cx="30" cy="225" r="2.7"/>
+<circle fill="#929bad" cx="30" cy="264" r="2.7"/>
+<circle fill="#929bad" cx="30" cy="303" r="2.7"/>
+<circle fill="#929bad" cx="30" cy="342" r="2.7"/>
+</g>
+</svg>

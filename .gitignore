@@ -1,0 +1,6 @@
+.claude/
+js/.claude/
+old/
+.DS_Store
+*.tmp
+*.bak
