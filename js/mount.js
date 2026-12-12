@@ -1352,7 +1352,7 @@ function sellLoot(title, col, refuse) {
   const extraIds = col === 1 ? Object.keys(FENCE_EXTRA).filter(id => countItem(id)) : [];
   const ids = [...poachIds, ...extraIds];
   if (!ids.length) return say(refuse || '팔 만한 게 없다.', 3);
-  const priceMul = (typeof hasTrait === 'function' && hasTrait('pw_goldeye') ? 1.25 : 1) * (G.origin === 'orig_herbalist' ? 1.12 : 1) * (G.species === 'sp_fox' ? 1.10 : 1) * (typeof hasTrait === 'function' && hasTrait('pet_hound') ? 1.15 : 1) * (typeof hasAffPassive === 'function' && hasAffPassive('rat') ? 1.10 : 1) * (typeof hasAffPassive === 'function' && hasAffPassive('broker') ? 1.10 : 1);
+  const priceMul = (typeof hasTrait === 'function' && hasTrait('pw_goldeye') ? 1.25 : 1) * (typeof hasUp === 'function' && hasUp('market') ? 1.18 : 1) * (G.origin === 'orig_herbalist' ? 1.12 : 1) * (G.species === 'sp_fox' ? 1.10 : 1) * (typeof hasTrait === 'function' && hasTrait('pet_hound') ? 1.15 : 1) * (typeof hasAffPassive === 'function' && hasAffPassive('rat') ? 1.10 : 1) * (typeof hasAffPassive === 'function' && hasAffPassive('broker') ? 1.10 : 1);
   choose(title, ids.map(id => {
     const baseP = POACH_LOOT[id] ? POACH_LOOT[id][col] : FENCE_EXTRA[id];
     const unit = Math.round(baseP * priceMul / 100) * 100;
@@ -1369,7 +1369,7 @@ PLACE_ACT.build.ranger = () => ['관리사무소에 묻기', () => {
 }];
 PLACE_ACT.build.sanchae = () => ['식당에 들어가기', () => {
   const ids = Object.keys(HERBS).filter(id => countItem(id)); if (!ids.length) return openShop('sanchae');
-  const hMul = (typeof hasTrait === 'function' && hasTrait('pw_goldeye') ? 1.25 : 1) * (G.species === 'sp_fox' ? 1.10 : 1) * (typeof hasTrait === 'function' && hasTrait('vow_analog') ? 1.12 : 1) * (typeof hasTrait === 'function' && hasTrait('pet_hound') ? 1.15 : 1);
+  const hMul = (typeof hasTrait === 'function' && hasTrait('pw_goldeye') ? 1.25 : 1) * (typeof hasUp === 'function' && hasUp('market') ? 1.18 : 1) * (G.species === 'sp_fox' ? 1.10 : 1) * (typeof hasTrait === 'function' && hasTrait('vow_analog') ? 1.12 : 1) * (typeof hasTrait === 'function' && hasTrait('pet_hound') ? 1.15 : 1);
   const total = Math.round(ids.reduce((n, id) => n + HERBS[id].price * countItem(id), 0) * hMul / 100) * 100;
   choose('매봉 산채식당', [{ label: '밥 먹기', sub: '산채비빔밥 · 도토리묵 · 해물파전', price: 0, run: () => openShop('sanchae') },
     { label: '캔 약초 넘기기', sub: ids.map(id => `${HERBS[id].name} ${countItem(id)}`).join(' · ') + ` → ${fmtMoney(total)}`, price: 0,

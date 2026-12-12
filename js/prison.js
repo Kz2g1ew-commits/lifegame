@@ -125,14 +125,22 @@ function sendToPrison(reason = '법령 위반', secs = 210, bail = 1500000) {
   const cm = typeof hasTrait === 'function' && hasTrait('comp_cellmate');
   const effSecs = cm ? Math.round(secs * 0.65) : secs;
   const effBail = cm ? Math.round(bail * 0.60 / 10000) * 10000 : bail;
-  const savedWpn = G.equip.weapon && !ITEMS[G.equip.weapon]?.mil ? G.equip.weapon : null;
+  // Confiscate stolen military contraband (rifle/bayonet/grenade/helmet/secret_doc) from bag & gear on arrest — and return confiscated military gear to the armory locker!
+  for (const k in G.equip) {
+    if (G.equip[k] && ITEMS[G.equip[k]]?.mil) {
+      if (typeof restockBaseMil === 'function') restockBaseMil(G.equip[k], 1);
+      G.equip[k] = null;
+    }
+  }
+  const savedWpn = G.equip.weapon || null;
   if (G.equip.weapon) G.equip.weapon = null;
-  // Confiscate stolen military contraband (rifle/bayonet/grenade/helmet/secret_doc) from bag & gear on arrest!
-  for (const k in G.equip) if (G.equip[k] && ITEMS[G.equip[k]]?.mil) G.equip[k] = null;
   if (G.bag && Array.isArray(G.bag.slots)) {
     for (let i = 0; i < G.bag.slots.length; i++) {
       const s = G.bag.slots[i];
-      if (s && ITEMS[s.id]?.mil) G.bag.slots[i] = null;
+      if (s && ITEMS[s.id]?.mil) {
+        if (typeof restockBaseMil === 'function') restockBaseMil(s.id, s.n || 1);
+        G.bag.slots[i] = null;
+      }
     }
   }
   G.driving = false;

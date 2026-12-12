@@ -463,7 +463,83 @@ function hospitalize(cause = null) { // fainted: outer areas evacuate to rural �
   });
 }
 
+const upLv = id => (G.upgrades && G.upgrades[id]) || 0;
+const hasUp = id => upLv(id) > 0;
+const CHARITY_COSTS = [1500000, 3000000, 5000000, 8000000, 12000000];
+function openCharityMenu() {
+  G.perm = G.perm || {};
+  const done = G.perm.luk || 0;
+  const maxL = CHARITY_COSTS.length;
+  const opts = [];
+  if (done >= maxL) {
+    opts.push({ label: `💖 초아동 자선 기부 완료 (${done}/${maxL}단계)`, sub: '영구 행운 +5 최대치 달성! 초아동 명예 후원자입니다.', price: 0, run: () => dialog('초아동 자선 기금', ['그동안 보내 주신 따뜻한 후원 덕분에 초아동 복지관이 번듯하게 섰습니다. 언제나 행운이 함께하길 빕니다!']) });
+  } else {
+    const cost = CHARITY_COSTS[done];
+    opts.push({
+      label: `💖 초아동 자선 기부 ${done + 1}단계 (영구 행운 +1)`,
+      sub: `현재 행운 ${statOf('luk')} · 누적 기부 ${done}/${maxL}회 · 스트레스 -15 동시 해소`,
+      price: cost,
+      run: () => fade(() => {
+        G.perm.luk = done + 1;
+        G.stats.luk = Math.min(STAT_MAX, G.stats.luk + 1);
+        addStress(-15);
+        dialog('초아동 자선 기금', [
+          `감사합니다! ${fmtMoney(cost)} 기부가 초아동 아동·의료 복지 기금으로 전달되었습니다.`,
+          `마음이 한결 따뜻해지며 묘하게 운이 트이는 기분이 든다. (영구 행운 +1 → 현재 ${statOf('luk')} · 스트레스 -15)`,
+        ]);
+      }),
+    });
+  }
+  opts.push({ label: '돌아가기', sub: '', price: 0, run: () => {} });
+  choose(`초아동 자선 기부 모금함 · 행운 ${statOf('luk')} (${done}/${maxL})`, opts);
+}
+function openClinicUpgrades() {
+  G.upgrades = G.upgrades || {};
+  const nLv = upLv('nootropic');
+  const nPrice = nLv === 0 ? 3500000 : 7000000;
+  const hasRef = hasUp('reflex');
+  const hasCalm = hasUp('calm_clinic');
+  choose('초아 연합병원 · 고가 전문 클리닉 (영구 성장 시술)', [
+    {
+      label: nLv >= 2 ? '🧠 인지 기능 강화 처방 (최대 2단계 완료)' : `🧠 인지 기능 강화 처방 ${nLv + 1}단계 (누트로픽 임상)`,
+      sub: nLv >= 2 ? '적용 중: 모든 능력치·숙련 XP 영구 +40%' : `영구 효과: 모든 능력치·숙련 학습 XP +20% (현재 +${nLv * 20}% → +${(nLv + 1) * 20}%)`,
+      price: nLv >= 2 ? 0 : nPrice,
+      run: () => {
+        if (nLv >= 2) return say('이미 인지 기능 강화 처방을 2단계까지 마쳤다.', 2.5);
+        fade(() => {
+          G.minutes += 120; G.upgrades.nootropic = nLv + 1;
+          dialog('초아 연합병원 전문의', [`인지 기능 강화 ${nLv + 1}단계 처방이 완료되었습니다.`, `앞으로 공부·훈련·업무 숙련 성장 속도가 영구적으로 +${(nLv + 1) * 20}% 빨라집니다!`]);
+        });
+      },
+    },
+    {
+      label: hasRef ? '⚡ 신경 반사 바이오피드백 (수료 완료)' : '⚡ 신경 반사 교정 훈련 (바이오피드백)',
+      sub: hasRef ? '적용 중: 모든 미니게임 판정 폭 영구 +18%' : '영구 효과: 모든 작업·시험·낚시·골프 미니게임 판정 폭 +18%',
+      price: hasRef ? 0 : 4000000,
+      run: () => {
+        if (hasRef) return say('이미 신경 반사 교정 훈련을 마쳤다.', 2.5);
+        fade(() => {
+          G.minutes += 120; G.upgrades.reflex = 1;
+          dialog('초아 연합병원 전문의', ['신경 반사 바이오피드백 훈련을 마쳤습니다!', '손끝 감각과 집중 반응이 또렷해져 모든 미니게임 판정 폭이 영구 +18% 넓어집니다.']);
+        });
+      },
+    },
+    {
+      label: hasCalm ? '🌿 심신 안정 클리닉 코스 (수료 완료)' : '🌿 심신 안정 클리닉 프로그램',
+      sub: hasCalm ? '적용 중: 모든 활동 스트레스 누적 영구 -20%' : '영구 효과: 일·공부·전투 등 모든 스트레스 누적량 영구 -20%',
+      price: hasCalm ? 0 : 3000000,
+      run: () => {
+        if (hasCalm) return say('이미 심신 안정 프로그램을 수료했다.', 2.5);
+        fade(() => {
+          G.minutes += 90; G.upgrades.calm_clinic = 1; addStress(-25);
+          dialog('초아 연합병원 전문의', ['심신 안정 클리닉 프로그램을 수료하셨습니다.', '앞으로 어떤 활동을 해도 스트레스 누적량이 영구적으로 20% 줄어듭니다.']);
+        });
+      },
+    },
+  ]);
+}
 function onNewDay() {
+  if (G.day % 7 === 0 && typeof weeklyBaseResupply === 'function') weeklyBaseResupply();
   if (typeof hasTrait === 'function' && hasTrait('vow_gambler')) {
     const lastG = (G.statsLog && G.statsLog.gambleDay) || 1;
     if (G.day - lastG >= 3) {
@@ -534,6 +610,11 @@ function enterRoom(b, x) {
   G.inside = b.inside; player.x = x ?? RM.door; player.y = 642; player.face = 1;
   pushOut(RM, player);
   G.cam = camFor(player.x);
+  // Unlock alley manhole shortcut in 달빛 상점가 once player discovers underground black market!
+  if (b.inside === 'market' && !G.foundMarket) {
+    G.foundMarket = true;
+    say('지하 암시장의 비밀 통로를 파악했다! 앞으로 달빛 상점가 뒷골목 맨홀 지름길로 바로 드나들 수 있다.', 5);
+  }
   // Sudden underworld medical emergency quest if player holds nurse or doctor license!
   if (b.inside === 'market' && typeof hasCert === 'function' && (hasCert('nurse_lic') || hasCert('doc_lic'))) {
     if (G.bmTrauma && G.bmTrauma.day !== G.day) G.bmTrauma = null;
@@ -672,6 +753,9 @@ const PROP_ACT = {
   taxi: ['택시 타기', () => cityRide('taxi')],
   bus: ['버스 타기', () => cityRide('bus')],
   onramp: ['고속도로 쪽으로 걸어가기', () => fade(() => { goArea('highway', 240); say('국도 갓길로 들어섰다. 들녘마을까지는 한참 걸어야 한다.', 4); })],
+  market_manhole: () => G.foundMarket
+    ? ['암시장 비밀 맨홀로 내려가기', () => fade(() => { enterRoom({ inside: 'market', door: 38120 }); say('뒷골목 맨홀 지름길을 통해 지하 암시장으로 바로 내려왔다.', 3); })]
+    : null,
   busstop: ['버스·콜택시 이용하기', () => outerReturnRide(AREA.name)],
   board: ['열차 타기', () => choose(`초아선 · ${METRO[G.metroStation].name}`, METRO.map((m, i) => ({ m, i })).filter(o => o.i !== G.metroStation).map(({ m, i }) => {
     const mins = 4 + 3 * Math.abs(i - G.metroStation);
@@ -838,10 +922,15 @@ const BUILD_ACT = {
     } },
     { label: G.jobs.plant ? '제어실 교대 근무하기' : '발전 운전원 지원하기', sub: G.jobs.plant ? '시급 ₩65,000 · 08~20시' : '조건: 지능 19 · 체질 15 · 원전안전기사', price: 0, run: () => workAt('plant') },
   ])],
-  lotto: () => ['복권 사기', () => choose(`행운 복권방 · 현재 행운 ${statOf('luk')}`, [
-    { label: '즉석 스피또 복권 긁기', sub: '행운 스탯 반영 · 최대 1등 ₩5,000,000', price: 5000, run: () => scratchLotto(1) },
-    { label: '프리미엄 골든 복권 긁기', sub: '고배당 도전 · 최대 1등 ₩50,000,000!', price: 50000, run: () => scratchLotto(2) },
-  ])],
+  lotto: () => ['복권 사기', () => {
+    const luk = statOf('luk');
+    const pJack = (0.00018 + luk * 0.000055) * 100;
+    const pAny = (0.00018 + luk * 0.000055 + 0.0040 + luk * 0.00048 + 0.0440 + luk * 0.0022 + 0.2500 + luk * 0.0035) * 100;
+    choose(`행운 복권방 · 현재 행운 ${luk} (전체 당첨 ${pAny.toFixed(1)}%)`, [
+      { label: '즉석 스피또 복권 긁기', sub: `당첨 ${pAny.toFixed(1)}% · 1등 ₩100만 (${pJack.toFixed(3)}%) · 2등 ₩12.5만 · 3등 ₩2만`, price: 5000, run: () => scratchLotto(1) },
+      { label: '프리미엄 골든 복권 긁기', sub: `당첨 ${pAny.toFixed(1)}% · 1등 ₩1,000만 (${pJack.toFixed(3)}%) · 2등 ₩125만 · 3등 ₩20만`, price: 50000, run: () => scratchLotto(2) },
+    ]);
+  }],
   salon: () => ['헤어 스타일 바꾸기', () => openSalon()],
   prcenter: () => ['둘러보기', () => dialog('에너지 홍보관', ['원자로 모형과 터빈 단면이 전시돼 있다.', '"전기 한 줄이 집까지 오는 길"이라는 안내문이 붙어 있다.'])],
   plot: () => ['밭 살펴보기', () => dialog('', ['비어 있는 밭이다. 풀이 조금 올라와 있다.', '매매 팻말이 꽂혀 있다. 역 앞 들녘 부동산에 물어보면 된다.'])],
@@ -1008,7 +1097,10 @@ const ROOM_ACT = {
   coach: () => dialog('관장님', ['자세부터 잡자. 샌드백 100개 채워 봐.', `지금 ${G.bagHits}개 쳤네. ${G.bagHits >= 100 ? '오, 꽤 버티는데? 폼 좀 올라왔다.' : '아직 한참 남았어. 어깨 힘 빼고!'}`, '지치면 무리하지 말고 편의점 가서 뭐 좀 먹고 와.']),
   tv: () => { G.tvOn = !G.tvOn; say(G.tvOn ? 'TV ' + TV_LINES[(Math.random() * TV_LINES.length) | 0] : 'TV를 껐다.', 4); },
   desk: () => dialog('', ['책상 위 가계부를 슬쩍 훑어봤다.', `현재 수중에 ${fmtMoney(G.money)}. ${G.money >= 200000 ? '일단 이번 주 방세 걱정은 덜었다.' : '방세 날 전까지 좀 더 벌어야겠다.'}`]),
-  librarian: () => dialog('사서', ['안녕하세요, 열람실과 자격증 시험장은 밤 10시까지 운영해요.', '공부는 책상 어디서나 가능하고, 국가·공인 자격증 시험은 오른쪽 끝 [자격증 시험장] 문에서 바로 응시하실 수 있어요.', '조용히만 해 주시면 오래 계셔도 괜찮아요.']),
+  librarian: () => choose('초아 시립도서관 안내 데스크', [
+    { label: '열람실 · 자격증 시험장 안내 듣기', sub: '도서관 사서', price: 0, run: () => dialog('사서', ['안녕하세요, 열람실과 자격증 시험장은 밤 10시까지 운영해요.', '공부는 책상 어디서나 가능하고, 국가·공인 자격증 시험은 오른쪽 끝 [자격증 시험장] 문에서 바로 응시하실 수 있어요.', '조용히만 해 주시면 오래 계셔도 괜찮아요.']) },
+    { label: `💖 초아동 자선 기부 모금함 (영구 행운 +1 · ${(G.perm && G.perm.luk) || 0}/5)`, sub: '도서관 앞 지역 복지 모금 · 기부 단계마다 영구 행운 +1 + 스트레스 -15', price: 0, run: () => openCharityMenu() },
+  ]),
   study: () => studyAt(), // work.js: the 깨달음 minigame
   examhall: () => openExamHall(), // work.js: official certification exam hall minigame
   books: () => dialog('', ['책장에 꽂힌 책들을 훑어봤다.', '「자격증 벼락치기」, 「초보 귀농 일지」, 「현장 안전 실무」... 꽤 낡았는데 손때가 많이 탔다.']),
@@ -1033,33 +1125,49 @@ const ROOM_ACT = {
     }
     opts.push({ label: G.jobs.nurse ? '병동 간호사 교대 근무' : '병동 간호사 지원하기', sub: G.jobs.nurse ? '기본 시급 ₩45,000 · 24시간 교대 · 의학 숙련' : '조건: 지능 16 · 체질 13 · 간호사 면허', price: 0, run: () => workAt('nurse') });
     opts.push({ label: G.jobs.doctor ? '전문의 진료 근무 (최고직)' : '전문의 지원하기 (최고 전문직)', sub: G.jobs.doctor ? '기본 시급 ₩95,000 · 24시간 교대 · 의학 숙련' : '조건: 지능 22 · 체질 16 · 의학 55 · 의사 면허', price: 0, run: () => workAt('doctor') });
+    opts.push({ label: '🧠 고가 전문 클리닉 (인지·신경·안정 영구 시술)', sub: '후반 성장 만회: 학습 XP +20~40% · 판정 +18% · 스트레스 -20%', price: 0, run: () => openClinicUpgrades() });
+    opts.push({ label: `💖 초아동 자선 기부 (영구 행운 +1 · ${(G.perm && G.perm.luk) || 0}/5)`, sub: '지역 의료·복지 기부로 영구 행운 상승 + 스트레스 해소', price: 0, run: () => openCharityMenu() });
     choose(`초아 연합병원 · 접수${(G.addict || 0) >= 50 ? ` [중독 ${Math.round(G.addict)}%]` : ''}`, opts);
   },
   locker: a => baseLocker(a.box),
-  deptinfo: () => choose('초아 백화점 안내 데스크', [
-    { label: G.jobs.dept ? '명품관 근무 시작하기' : '백화점 정직원 지원하기', sub: G.jobs.dept ? `기본 시급 ${fmtMoney(JOBS.dept.wage)} · 영업 숙련` : '조건: 매력 11 · 접객 28 · 서비스·바리스타 2급', price: 0, run: () => workAt('dept') },
-    { label: '층별 안내 묻기', sub: '안내 직원', price: 0, run: () => dialog('안내 직원', ['어서 오세요, 초아 백화점입니다.', '화장품이랑 시계는 1층 매대에 있고, 옷이랑 선글라스는 안쪽 코너로 가시면 돼요.', '위층은 한창 리뉴얼 공사 중이라 좀 시끄러울 수 있어요.']) },
-  ]),
+  deptinfo: () => {
+    const hasBrand = hasUp('brand');
+    choose('초아 백화점 안내 데스크', [
+      { label: G.jobs.dept ? '명품관 근무 시작하기' : '백화점 정직원 지원하기', sub: G.jobs.dept ? `기본 시급 ${fmtMoney(JOBS.dept.wage)} · 영업 숙련` : '조건: 매력 11 · 접객 28 · 서비스·바리스타 2급', price: 0, run: () => workAt('dept') },
+      { label: hasBrand ? '✨ VIP 퍼스널 브랜딩 컨설팅 (수료 완료)' : '✨ VIP 퍼스널 브랜딩 · 이미지 컨설팅', sub: hasBrand ? '적용 중: 모든 직업·알바 시급 영구 +15% · 매력 +2' : '영구 효과: 모든 직업·알바 시급 +15% + 영구 매력 +2 (후반 성장 만회)', price: hasBrand ? 0 : 4500000, run: () => {
+        if (hasBrand) return say('이미 VIP 퍼스널 브랜딩 컨설팅을 마쳤다.', 2.5);
+        fade(() => {
+          G.minutes += 90; G.upgrades = G.upgrades || {}; G.upgrades.brand = 1;
+          G.stats.cha = Math.min(STAT_MAX, G.stats.cha + 2);
+          dialog('백화점 VIP 컨설턴트', ['퍼스널 브랜딩·이미지 컨설팅이 끝났습니다! 분위기가 확 달라지셨네요.', '앞으로 모든 알바·직업 시급이 영구적으로 +15% 오르고 매력도 +2 상승합니다.']);
+        });
+      } },
+      { label: '층별 안내 묻기', sub: '안내 직원', price: 0, run: () => dialog('안내 직원', ['어서 오세요, 초아 백화점입니다.', '화장품이랑 시계는 1층 매대에 있고, 옷이랑 선글라스는 안쪽 코너로 가시면 돼요.', '위층은 한창 리뉴얼 공사 중이라 좀 시끄러울 수 있어요.']) },
+    ]);
+  },
   escal: () => say('위층은 리뉴얼 공사 가림막으로 막혀 있다.', 2.5),
   clinic: () => say('내과·정형외과·영상의학과 진료실 문이다. 접수와 상담은 앞쪽 카운터 간호사에게 문의하자.', 3),
   rest: () => fade(() => { G.minutes += 30; const r = restRecover(25, 2); say(`대기실 의자에서 30분 쉬었다. (스태미나 +${r.sta})` + calmMsg(r.calm), 2.5); }),
   slot: () => openSlot(),
   bunny: () => {
     const cLeft = casinoPlaysLeft();
-    return choose(`골든 라운지 바니걸 · 행운 ${statOf('luk')} · 오늘 잔여 ${cLeft}/${CASINO_DAILY_CAP}회`, [
-      { label: '하이롤러 주사위 대결 (2.2배)', sub: '행운 반영 승률 · 승리 시 ₩220,000 획득 (10분)', price: 100000, run: () => {
+    const luk = statOf('luk');
+    const diceP = Math.min(0.48, 0.34 + luk * 0.011);
+    const roulP = Math.min(0.35, 0.24 + luk * 0.009);
+    return choose(`골든 라운지 바니걸 · 행운 ${luk} · 오늘 잔여 ${cLeft}/${CASINO_DAILY_CAP}회`, [
+      { label: '하이롤러 주사위 대결 (2.2배)', sub: `현재 승률 ${(diceP * 100).toFixed(1)}% (기대수익 ${(diceP * 220).toFixed(0)}%) · 승리 시 ₩220,000 (10분)`, price: 100000, run: () => {
         if (!consumeCasinoPlay()) { G.money += 100000; return say(`오늘 카지노 이용 한도(${CASINO_DAILY_CAP}회)를 다 채웠다. 내일 다시 오자.`, 3); }
         if (G.statsLog) G.statsLog.gambleDay = G.day;
-        const luk = statOf('luk'), winP = Math.min(0.48, 0.34 + luk * 0.011);
+        const winP = Math.min(0.48, 0.34 + statOf('luk') * 0.011);
         const gm = typeof hasTrait === 'function' && hasTrait('vow_gambler') ? 1.6 : 1;
         G.minutes += 10;
         if (Math.random() < winP) { G.money += 220000; addStress(-3 * gm); dialog('바니걸 딜러', ['우와, 깔끔하게 이기셨어요! 오늘 손끝이 살아 있으시네요~', '상금 ₩220,000 바로 정산해 드렸어요. 한 판 더 가실래요?']); }
         else { addStress(2.5); dialog('바니걸 딜러', ['아깝다~ 눈 하나 차이였는데! 다음 판엔 꼭 복수하세요♪']); }
       } },
-      { label: 'VIP 럭키 룰렛 베팅 (3배)', sub: '고위험 고배당 · 승리 시 ₩1,500,000 획득! (15분)', price: 500000, run: () => {
+      { label: 'VIP 럭키 룰렛 베팅 (3배)', sub: `현재 승률 ${(roulP * 100).toFixed(1)}% (기대수익 ${(roulP * 300).toFixed(0)}%) · 승리 시 ₩1,500,000 (15분)`, price: 500000, run: () => {
         if (!consumeCasinoPlay()) { G.money += 500000; return say(`오늘 카지노 이용 한도(${CASINO_DAILY_CAP}회)를 다 채웠다. 내일 다시 오자.`, 3); }
         if (G.statsLog) G.statsLog.gambleDay = G.day;
-        const luk = statOf('luk'), winP = Math.min(0.35, 0.24 + luk * 0.009);
+        const winP = Math.min(0.35, 0.24 + statOf('luk') * 0.009);
         const gm = typeof hasTrait === 'function' && hasTrait('vow_gambler') ? 1.6 : 1;
         G.minutes += 15;
         if (Math.random() < winP) { G.money += 1500000; addStress(-8 * gm); dialog('바니걸 딜러', ['대박!! 잭팟 컬러에 정확히 멈췄어요!!', '₩1,500,000 축하드려요! 오늘 라운지 주인공은 손님이시네요♪']); }
@@ -1410,7 +1518,20 @@ const UI_INPUT = { ...WORK_UI, ...INTRO_UI, // work.js: minigames, intro.js: tit
       const N = collectBuildEntries(G).flat.length;
       if (N > 0) U.buildSel = ((U.buildSel || 0) + (I.right || I.down ? 1 : -1) + N) % N;
     }
-    if (U.tab === 3 && (I.left || I.right)) { const i = SEGMENTS.findIndex(sg => sg.id === U.mapSel), j = i < 0 ? SEGMENTS.indexOf(segAt(mapX(G, player))) : i; U.mapSel = SEGMENTS[(j + (I.right ? 1 : -1) + SEGMENTS.length) % SEGMENTS.length].id; }
+    if (U.tab === 3) {
+      if (I.left || I.right) {
+        const i = SEGMENTS.findIndex(sg => sg.id === U.mapSel), j = i < 0 ? SEGMENTS.indexOf(segAt(mapX(G, player))) : i;
+        U.mapSel = SEGMENTS[(j + (I.right ? 1 : -1) + SEGMENTS.length) % SEGMENTS.length].id;
+        U.mapBld = 0; U.mapScroll = 0;
+      }
+      if (I.up || I.down) {
+        const S = SEGMENTS.find(sg => sg.id === U.mapSel) || segAt(mapX(G, player));
+        let cnt = 0;
+        for (const b of AREA.buildings) { const bm = b.door ?? b.x + b.w / 2; if (b.name && !b.hidden && b.kind !== 'frame' && bm >= S.x0 && bm < S.x1) cnt++; }
+        for (const st of AREA.stops || []) if (st.x >= S.x0 && st.x < S.x1) cnt++;
+        if (cnt > 0) U.mapBld = ((U.mapBld || 0) + (I.down ? 1 : -1) + cnt) % cnt;
+      }
+    }
     if (U.tab === 4 && (I.left || I.right) && typeof CODEX_CATS !== 'undefined') { U.codexCat = ((U.codexCat || 0) + (I.right ? 1 : -1) + CODEX_CATS.length) % CODEX_CATS.length; }
     if (U.tab === 1) { const N = STATS.length + SKILLS.length; U.info = ((U.info || 0) + (I.down || I.right ? 1 : 0) - (I.up || I.left ? 1 : 0) + N) % N; } // info: pick a stat or skill to read about
     if (U.tab === 0) {

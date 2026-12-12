@@ -91,10 +91,15 @@ function openExamHall() {
     };
   }));
 }
-const GRADES = { rough: ['대충', 0.5], C: ['C', 0.6], B: ['B', 0.85], A: ['A', 1], S: ['S', 1.2] }; // 12-11: lowered so shift work isn't easier than hauling
+const GRADES = { rough: ['숙련 자동', 0.55], C: ['C', 0.6], B: ['B', 0.85], A: ['A', 1], S: ['S', 1.2] };
 const gradeLine = () => ['C', 'B', 'A', 'S'].map(g => `${g} ×${GRADES[g][1]}`).join(' · ');
 const gradeOf = a => (a >= 0.9 ? 'S' : a >= 0.72 ? 'A' : a >= 0.45 ? 'B' : 'C');
-const gradeMul = (g, skill) => (g === 'rough' && (G.skill[skill] || 0) >= 100 ? 1 : GRADES[g][1]); // a master does it right even half-hearted
+const roughMulOf = skill => {
+  if (!skill) return 0.55;
+  const sk = Math.min(100, typeof skillOf === 'function' ? skillOf(skill) : ((G.skill && G.skill[skill]) || 0));
+  return Math.round((0.55 + (sk / 100) * 0.45) * 100) / 100; // smooth 0.55 -> 1.00 mastery auto-play!
+};
+const gradeMul = (g, skill) => (g === 'rough' ? roughMulOf(skill) : GRADES[g][1]);
 const statMul = ks => 1 + (ks.reduce((n, k) => n + statOf(k), 0) / ks.length - 8) * 0.05;
 const skillMul = s => 1 + Math.min(100, typeof skillOf === 'function' ? skillOf(s) : (G.skill[s] || 0)) / 100 * 1.1;
 // Career Promotion Tiers (사원 -> 주임 -> 팀장 -> 수석) so mastered jobs & part-time careers genuinely reach endgame assets without needing stocks!
@@ -121,6 +126,7 @@ const workMul = J => statMul(J.stats) * skillMul(J.skill)
   * (typeof hasAffPassive === 'function' && J.id === 'cafe' && hasAffPassive('cafe') ? 1.10 : 1)
   * (typeof codexIncomeMul === 'function' ? codexIncomeMul() : 1)
   * (typeof restedInfo === 'function' ? restedInfo().payMul : 1)
+  * (typeof hasUp === 'function' && hasUp('brand') ? 1.15 : 1)
   * (typeof hasTrait === 'function' ? (hasTrait('pw_aura') ? 1.18 : 1) * (hasTrait('tie_grey') ? 1.10 : 1) * (hasTrait('vow_pacifist') ? 1.08 : 1) * (hasTrait('vow_analog') && (J.id === 'site' || J.id === 'rider') ? 1.10 : 1) : 1);
 const round1000 = n => Math.max(1000, Math.round(n / 1000) * 1000), round500 = n => Math.max(500, Math.round(n / 500) * 500);
 const mulText = m => `×${m.toFixed(2)}`;
@@ -128,16 +134,18 @@ const mulText = m => `×${m.toFixed(2)}`;
 const calmOf = it => (it.cat === 'use' && (it.hp || it.sta) && !it.med ? Math.min(26, Math.round(3 + (it.price || 0) / 1500)) : 0);
 
 function gainSkill(s, v) {
-  const mul = typeof restedInfo === 'function' ? restedInfo().xpMul : 1;
+  const restMul = typeof restedInfo === 'function' ? restedInfo().xpMul : 1;
+  const clinicMul = typeof upLv === 'function' ? (1 + upLv('nootropic') * 0.20) : 1;
   const a = G.skill[s] || 0;
-  G.skill[s] = Math.min(100, a + v * mul);
+  G.skill[s] = Math.min(100, a + v * restMul * clinicMul);
   return Math.floor(G.skill[s]) - Math.floor(a);
 }
 const STAT_NEED = v => (v < 10 ? 4 : v < 15 ? 9 : v < 20 ? 18 : v < 25 ? 30 : 48); // smooth long-term progression up to STAT_MAX = 30!
 function train(k, h) { // returns how many points went up
   if (k === 'luk') return 0;
-  const mul = typeof restedInfo === 'function' ? restedInfo().xpMul : 1;
-  G.xp[k] = (G.xp[k] || 0) + h * mul; let up = 0;
+  const restMul = typeof restedInfo === 'function' ? restedInfo().xpMul : 1;
+  const clinicMul = typeof upLv === 'function' ? (1 + upLv('nootropic') * 0.20) : 1;
+  G.xp[k] = (G.xp[k] || 0) + h * restMul * clinicMul; let up = 0;
   while (G.stats[k] < STAT_MAX && G.xp[k] >= STAT_NEED(G.stats[k])) { G.xp[k] -= STAT_NEED(G.stats[k]); G.stats[k]++; up++; }
   return up;
 }
@@ -155,14 +163,14 @@ function shiftOptions(id) {
   const left = allDay ? 24 : (openH <= closeH ? (closeH - hr) : (hr >= openH ? (24 - hr + closeH) : (closeH - hr)));
   const m = workMul(J);
   return [2, 4, 6].filter(n => n <= left).map(n => {
-    const rounds = MINI[J.game].timed ? 1 : (J.game === 'study' ? Math.min(3, Math.ceil(n / 2)) : Math.min(4, Math.ceil(n * 0.7)));
+    const rounds = MINI[J.game].timed ? 1 : (n <= 2 ? 1 : 2); // compressed shift rounds: 2h=1 round, 4h/6h=2 rounds (no 4-round repetition grind!)
     return {
       label: `${n}시간 근무`, price: 0,
-      sub: `${clockStr(G.minutes + n * 60)}까지 · ${MINI[J.game].timed ? `제한 ${Math.min(32, n * MINI[J.game].SEC_PER_HOUR)}초` : `업무 ${rounds}판`} · 스태미나 -${n * 9} · ${fmtMoney(round1000(n * J.wage * m * GRADES.C[1]))} ~ ${fmtMoney(round1000(n * J.wage * m * GRADES.S[1]))}`,
+      sub: `${clockStr(G.minutes + n * 60)}까지 · ${MINI[J.game].timed ? `제한 ${Math.min(28, n * MINI[J.game].SEC_PER_HOUR)}초` : `업무 ${rounds}판`} · STA -${n * 9} · 자동 ×${roughMulOf(J.skill).toFixed(2)} / 최고 ${fmtMoney(round1000(n * J.wage * m * GRADES.S[1]))}`,
       run: () => {
         if (G.sta < n * 9) return say('너무 지쳐서 일할 수 없다. 좀 쉬고 오자.', 3);
         const M = MINI[J.game];
-        startMini(J.game, `${J.place} · ${n}시간`, J.skill, g => finishShift(id, n, g), rounds, M.timed ? { dur: Math.min(32, n * M.SEC_PER_HOUR), jobId: id } : { isDoctor: id === 'doctor', jobId: id });
+        startMini(J.game, `${J.place} · ${n}시간`, J.skill, g => finishShift(id, n, g), rounds, M.timed ? { dur: Math.min(28, n * M.SEC_PER_HOUR), jobId: id } : { isDoctor: id === 'doctor', jobId: id });
       },
     };
   });
@@ -986,7 +994,8 @@ function drawMini(c, G, U, now) {
     if (M.info) T(c, M.info(U), x + w / 2, y + 126, 12, UIC.dim, 500);
     else if (m) T(c, `내 배율 ${mulText(m)} (능력치 · ${SKILL_NAME[U.skill]} ${Math.floor(G.skill[U.skill])})  ·  ${U.rounds > 1 ? `${U.rounds}판 평균 · ` : ''}${gradeLine()}`, x + w / 2, y + 126, 12, UIC.dim, 500);
     const noRough = !!(M.noRough || U.noRough);
-    const introOpts = noRough ? [U.startLabel || '시험 시작 (실전 응시)'] : ['직접 하기', M.rough];
+    const roughLbl = U.skill ? `숙련 자동 처리 · ×${roughMulOf(U.skill).toFixed(2)} (숙련 ${Math.floor(typeof skillOf === 'function' ? skillOf(U.skill) : (G.skill[U.skill] || 0))} 반영)` : M.rough;
+    const introOpts = noRough ? [U.startLabel || '시험 시작 (실전 응시)'] : ['직접 하기', roughLbl];
     introOpts.forEach((s, i) => {
       const ry = y + 160 + i * 56, sel = i === U.sel;
       if (sel) { RR(c, x + 120, ry, w - 240, 44, 5, rgba(UIC.frame, 0.75)); R(c, x + 120, ry + 10, 3, 24, UIC.accent); }
@@ -1139,7 +1148,8 @@ const rentDue = () => {
   return base + (hasTrait('debtor') ? DEBT_INTEREST : 0) + (hasTrait('lavish') ? 100000 : 0) + (G.scenario === 'sc_tycoon' ? 50000 : 0);
 };
 function estateMenu() {
-  choose('초아 부동산 · 매물', ESTATE.map(e => {
+  const hasSem = typeof hasUp === 'function' && hasUp('market');
+  const opts = ESTATE.map(e => {
     const own = G.estate.includes(e.id);
     return { label: own ? `${e.name} · 보유 중` : e.name, price: own ? 0 : e.price,
       sub: e.sub || `${WEEK}일마다 임대 수입 ${fmtMoney(e.income)}`,
@@ -1148,7 +1158,18 @@ function estateMenu() {
         G.estate.push(e.id); markOwned();
         dialog('초아 부동산', [`${e.name}, 계약 끝났습니다. 축하드려요.`, e.income ? `세는 ${WEEK}일마다 방세 나가는 날에 같이 들어와요.` : '이제 방세 걱정은 없으시겠네요.']);
       } };
-  }));
+  });
+  opts.push({
+    label: hasSem ? '📈 자산운용 · 시세 분석 세미나 (수료 완료)' : '📈 자산운용 · 시세 분석 세미나 수료',
+    sub: hasSem ? '적용 중: 주식 시그널 해금 · 약초·어획·사냥감 매입가 +18%' : '영구 효과: 주식 실시간 시그널 해금 + 약초·어획·사냥감 매입가 +18%',
+    price: hasSem ? 0 : 3500000,
+    run: () => {
+      if (hasSem) return say('이미 시세 분석 세미나를 수료했다.', 2.5);
+      G.upgrades = G.upgrades || {}; G.upgrades.market = 1;
+      dialog('초아 부동산', ['자산운용 세미나 수료를 축하드립니다!', '이제 초아 증권 시세 시그널과 산·바다 거래처 시세 감각(+18%)이 영구 적용됩니다.']);
+    },
+  });
+  choose('초아 부동산 · 매물 & 세미나', opts);
 }
 function markOwned() { for (const e of ESTATE) if (e.bld && G.estate.includes(e.id)) { const b = AREAS.town.buildings.find(q => q.id === e.bld); if (b && !b.name.includes('내 건물')) b.name += ' (내 건물)'; } }
 PLACE_ACT.build.realty = () => ['매물 보기', estateMenu];

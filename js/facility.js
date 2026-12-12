@@ -182,9 +182,19 @@ ROOM_ART.armory = {
     } }];
   },
 };
-// what is still in the lockers (each taken once)
+// what is still in the lockers (each taken once; restocked on confiscation or weekly military resupply)
 const BASE_LOOT = { guns: ['rifle', 'bayonet'], gear: ['ammo_pack_rifle', 'ammo_pack_pistol', 'helmet', 'ration', 'grenade'] };
 const BASE_STOCK = { rifle: 1, bayonet: 1, ammo_pack_rifle: 2, ammo_pack_pistol: 1, grenade: 3, helmet: 1, ration: 4 };
+function restockBaseMil(id, n = 1) {
+  if (!G.baseLoot || BASE_STOCK[id] == null) return;
+  G.baseLoot[id] = Math.min(BASE_STOCK[id], (G.baseLoot[id] || 0) + n);
+}
+function weeklyBaseResupply() {
+  if (!G.baseLoot) return;
+  for (const [id, cap] of Object.entries(BASE_STOCK)) {
+    if ((G.baseLoot[id] || 0) < cap) G.baseLoot[id] = cap;
+  }
+}
 function baseLocker(box) {
   const left = BASE_LOOT[box].filter(id => G.baseLoot[id] > 0);
   if (!left.length) return say('보관함이 비어 있다.', 2);

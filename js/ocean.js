@@ -857,7 +857,7 @@ function fishAt() {
 }
 PLACE_ACT.prop.fspot = ['낚싯대 드리우기', fishAt];
 PLACE_ACT.build.bridge = () => ['조타실 들어가기', () => {
-  const fMul = (typeof hasTrait === 'function' && hasTrait('pw_goldeye') ? 1.25 : 1) * (G.species === 'sp_fox' ? 1.10 : 1) * (typeof hasTrait === 'function' && hasTrait('vow_analog') ? 1.12 : 1);
+  const fMul = (typeof hasTrait === 'function' && hasTrait('pw_goldeye') ? 1.25 : 1) * (typeof hasUp === 'function' && hasUp('market') ? 1.18 : 1) * (G.species === 'sp_fox' ? 1.10 : 1) * (typeof hasTrait === 'function' && hasTrait('vow_analog') ? 1.12 : 1);
   const deepKeys = typeof DEEP_LOOT !== 'undefined' ? Object.keys(DEEP_LOOT) : [];
   const allKeys = [...Object.keys(FISH), ...deepKeys];
   const ids = allKeys.filter(id => countItem(id));

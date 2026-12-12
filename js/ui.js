@@ -241,8 +241,11 @@ function drawHUD(c, G, player, P, now) {
       RR(c, bx0, cy0 + 36, bw0, 6, 3, 'rgba(255,255,255,0.14)');
       RR(c, bx0, cy0 + 36, Math.max(8, bw0 * prog), 6, 3, tr.kind === 'subway' ? '#48b8b0' : tr.kind === 'taxi' ? '#f0be58' : '#5aa2e6');
       const tPairs = [[key('phone'), '스마트폰']];
-      if (tr.t >= 1.2) tPairs.push([key('act'), '졸기 (바로 도착)']);
-      hintRow(c, cx0 + cw - 18, cy0 + 55, tPairs, UIC.dim);
+      if (tr.t >= 1.2) tPairs.push([key('act'), '바로 도착']);
+      hintRowHit(c, cx0 + cw - 18, cy0 + 55, tPairs, {
+        '스마트폰': () => openPhone(),
+        '바로 도착': () => finishTransit(true),
+      });
     }
   } else if (!((G.ui?.kind === 'dialog' || G.ui?.kind === 'choice') && Portraits.resolve(G.ui, G.inside))) {
     // minimap pill
@@ -894,7 +897,7 @@ const STAT_DOES = {
   con: '최대 체력, 짐 운반 속도, 원전·병원 전문직 요건에 쓰인다.',
   int: '공부·자격시험·개발·원전·의료 판정 폭과 귀한 약초 확률을 올린다.',
   cha: '별무리 카페·초아 백화점 VIP 응대 판정 폭과 급여 배율을 올린다.',
-  luk: '귀한 물고기·약초·복권·카지노 확률을 올린다. 처음 정해진 값에서 오르지 않는다.',
+  luk: '귀한 물고기·약초·복권·카지노 확률을 올린다. 병원·도서관 자선 기부로 최대 +5까지 올릴 수 있다.',
 };
 const SKILL_DOES = {
   serve: '카페 음료 판정 폭과 시급 배율이 오른다.',
@@ -1228,21 +1231,67 @@ function drawAreaMap(c, G, U, player, X, Y, MW, MH, now) {
   if (tx != null) { const [qx, qy] = at(tx); PG(c, [qx, qy - 9, qx + 7, qy, qx, qy + 9, qx - 7, qy], '#e8a040'); }
   { const [qx, qy] = at(px), r = 9 + 3.5 * (0.5 + 0.5 * Math.sin(now * 4)); E(c, qx, qy, r, r, rgba('#ffffff', 0.22)); E(c, qx, qy, 6, 6, '#ffffff'); E(c, qx, qy, 3, 3, UIC.accent); }
 
-  // Right info panel for the selected district
+  // Right info panel for the selected district: ALL buildings scrollable + interactive pins on the road map!
   const S = hov || sel || here, ix = X + mw + 16, iw = MW - mw - 16;
-  panel(c, ix, Y, iw, MH, 0.6, 8);
-  T(c, AREA.name, ix + 18, Y + 22, 11, UIC.faint, 600, 'left');
-  RR(c, ix + 18, Y + 38, 6, 22, 2, S.color); T(c, S.name, ix + 32, Y + 50, 17, UIC.text, 700, 'left');
-  const d = wdist(px, (S.x0 + S.x1) / 2);
-  T(c, S === here ? '지금 여기에 있다' : `여기서 약 ${Math.max(10, Math.round(d / 58 / 10) * 10)}m`, ix + 18, Y + 76, 12, S === here ? UIC.accent : UIC.dim, 600, 'left');
-  R(c, ix + 18, Y + 92, iw - 36, 1, rgba(UIC.frame, 0.9));
   const hh = G.minutes / 60, rows = [];
-  for (const b of AREA.buildings) { const bm = b.door ?? b.x + b.w / 2; if (!b.name || b.hidden || b.kind === 'frame' || bm < S.x0 || bm >= S.x1) continue; const can = b.door != null && (!!b.inside || !!BUILD_ACT[b.kind]); rows.push([b.name, b.open ? `${pad2(b.open[0])}~${pad2(b.open[1] % 24 || 24)}시` : b.door != null ? '항상' : '', can, b.open ? isOpen(b, hh) : true]); }
-  for (const st of AREA.stops || []) if (st.x >= S.x0 && st.x < S.x1) rows.push(['버스 · 택시 정류장', '', false, true]);
-  if (!rows.length) T(c, '들를 만한 곳이 없다.', ix + 18, Y + 116, 12, UIC.faint, 500, 'left');
-  rows.slice(0, 8).forEach(([n, hrs, can, open], i) => { const ry_ = Y + 116 + i * 24; E(c, ix + 22, ry_, 3, 3, can ? UIC.accent : rgba(UIC.text, 0.35)); T(c, n, ix + 32, ry_, 13, open ? (can ? UIC.text : UIC.dim) : UIC.faint, 600, 'left'); if (hrs) T(c, open ? hrs : '닫힘', ix + iw - 18, ry_, 11, open ? UIC.dim : UIC.bad, 500, 'right'); });
-  if (rows.length > 8) T(c, `외 ${rows.length - 8}곳`, ix + 32, Y + 116 + 8 * 24, 11, UIC.faint, 500, 'left');
-  E(c, ix + 22, Y + MH - 20, 3, 3, UIC.accent); T(c, '들어갈 수 있는 곳', ix + 32, Y + MH - 20, 11, UIC.faint, 500, 'left');
+  for (const b of AREA.buildings) {
+    const bm = b.door ?? b.x + b.w / 2;
+    if (!b.name || b.hidden || b.kind === 'frame' || bm < S.x0 || bm >= S.x1) continue;
+    const can = b.door != null && (!!b.inside || !!BUILD_ACT[b.kind]);
+    rows.push({ name: b.name, hrs: b.open ? `${pad2(b.open[0])}~${pad2(b.open[1] % 24 || 24)}시` : b.door != null ? '항상' : '', can, open: b.open ? isOpen(b, hh) : true, x: bm });
+  }
+  for (const st of AREA.stops || []) if (st.x >= S.x0 && st.x < S.x1) rows.push({ name: '버스 · 택시 정류장', hrs: '항상', can: true, open: true, x: st.x });
+
+  // Plot individual building dots directly along the road map!
+  const selBldIdx = rows.length ? clamp(U.mapBld || 0, 0, rows.length - 1) : -1;
+  const selBld = selBldIdx >= 0 ? rows[selBldIdx] : null;
+  for (const b of AREA.buildings) {
+    const bm = b.door ?? b.x + b.w / 2;
+    if (!b.name || b.hidden || b.kind === 'frame') continue;
+    const [bx_, by_] = at(bm, loop ? -10 : -9);
+    const inSel = bm >= S.x0 && bm < S.x1;
+    E(c, bx_, by_, inSel ? 3.4 : 2.3, inSel ? 3.4 : 2.3, inSel ? '#f0be58' : 'rgba(216,226,242,0.45)');
+  }
+  if (selBld) {
+    const [bx_, by_] = at(selBld.x, loop ? -10 : -9);
+    const pulse = 7 + 2.5 * (0.5 + 0.5 * Math.sin(now * 6));
+    E(c, bx_, by_, pulse, pulse, 'rgba(240,190,88,0.28)');
+    E(c, bx_, by_, 5, 5, '#f0be58');
+    E(c, bx_, by_, 2.2, 2.2, '#141926');
+  }
+
+  panel(c, ix, Y, iw, MH, 0.6, 8);
+  T(c, AREA.name, ix + 18, Y + 20, 11, UIC.faint, 600, 'left');
+  RR(c, ix + 18, Y + 34, 6, 20, 2, S.color); T(c, S.name, ix + 32, Y + 45, 16, UIC.text, 700, 'left');
+  const navX = selBld ? selBld.x : (S.x0 + S.x1) / 2;
+  const signedD = AREA.loop ? ((((navX - px) % WORLD_W) + WORLD_W * 1.5) % WORLD_W - WORLD_W / 2) : (navX - px);
+  const absM = Math.max(10, Math.round(Math.abs(signedD) / 58 / 10) * 10);
+  const dirTxt = Math.abs(signedD) < 280 ? '바로 근처' : `${signedD < 0 ? '← 왼쪽' : '→ 오른쪽'} 약 ${absM}m`;
+  T(c, fitLine(c, selBld ? `${selBld.name} · ${dirTxt}` : (S === here ? '지금 여기에 있다' : dirTxt), iw - 36, 11, 600), ix + 18, Y + 69, 11, selBld ? '#f0be58' : (S === here ? UIC.accent : UIC.dim), 600, 'left');
+  R(c, ix + 18, Y + 83, iw - 36, 1, rgba(UIC.frame, 0.9));
+
+  const MAX_MAP_ROWS = 10, rn = rows.length;
+  if (U.mapScroll == null) U.mapScroll = 0;
+  if (selBldIdx >= 0) {
+    if (selBldIdx < U.mapScroll) U.mapScroll = selBldIdx;
+    if (selBldIdx >= U.mapScroll + MAX_MAP_ROWS) U.mapScroll = selBldIdx - MAX_MAP_ROWS + 1;
+  }
+  U.mapScroll = clamp(U.mapScroll, 0, Math.max(0, rn - MAX_MAP_ROWS));
+  if (!rn) T(c, '들를 만한 곳이 없다.', ix + 18, Y + 106, 12, UIC.faint, 500, 'left');
+  for (let k = 0; k < MAX_MAP_ROWS && U.mapScroll + k < rn; k++) {
+    const idx = U.mapScroll + k, r0 = rows[idx], ry_ = Y + 100 + k * 21.5, isSel = idx === selBldIdx;
+    if (isSel) RR(c, ix + 10, ry_ - 9.5, iw - (rn > MAX_MAP_ROWS ? 26 : 20), 19, 5, 'rgba(240,190,88,0.16)');
+    uiHit(ix + 10, ry_ - 9.5, iw - 24, 19, () => { U.mapSel = S.id; U.mapBld = idx; });
+    E(c, ix + 20, ry_, 2.8, 2.8, isSel ? '#f0be58' : (r0.can ? UIC.accent : rgba(UIC.text, 0.35)));
+    T(c, fitLine(c, r0.name, iw - 92, 11.5, isSel ? 700 : 600), ix + 29, ry_, 11.5, isSel ? '#ffffff' : r0.open ? (r0.can ? UIC.text : UIC.dim) : UIC.faint, isSel ? 700 : 600, 'left');
+    if (r0.hrs) T(c, r0.open ? r0.hrs : '닫힘', ix + iw - (rn > MAX_MAP_ROWS ? 22 : 16), ry_, 10, r0.open ? UIC.dim : UIC.bad, 500, 'right');
+  }
+  if (rn > MAX_MAP_ROWS) {
+    const tY = Y + 92, tH = MAX_MAP_ROWS * 21.5, bH = Math.max(22, tH * (MAX_MAP_ROWS / rn)), bY = tY + (tH - bH) * (U.mapScroll / (rn - MAX_MAP_ROWS));
+    RR(c, ix + iw - 12, tY, 3.5, tH, 2, 'rgba(255,255,255,0.08)');
+    RR(c, ix + iw - 12, bY, 3.5, bH, 2, '#f0be58');
+  }
+  E(c, ix + 20, Y + MH - 18, 3, 3, '#f0be58'); T(c, '←→ 구역 · ↑↓/클릭 건물 핀 보기', ix + 29, Y + MH - 18, 10, UIC.faint, 500, 'left');
 }
 
 // ---- character appearance customizer (menu tab 4: 외형) ----

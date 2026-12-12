@@ -229,7 +229,7 @@ const portCost = () => STOCKS.reduce((v, s) => v + (G.port[s.id]?.n || 0) * (G.p
 // Live signal hint unlocked by 시세 감각 / high 행운 / 재테크 skill (shows recent trend & fair-value bias, not deterministic future)
 function stockSignal(s) {
   const fin = typeof skillOf === 'function' ? skillOf('finance') : ((G.skill && G.skill.finance) || 0);
-  const insight = (typeof hasTrait === 'function' && hasTrait('pw_goldeye')) || statOf('luk') >= 8 || fin >= 20;
+  const insight = (typeof hasTrait === 'function' && hasTrait('pw_goldeye')) || (typeof hasUp === 'function' && hasUp('market')) || statOf('luk') >= 8 || fin >= 20;
   if (!insight || !G.mkt) return null;
   const p = G.mkt.px[s.id] || s.p0, anchor = G.mkt.anchor[s.id] || s.p0;
   const h = G.mkt.hist[s.id] || [p];
@@ -361,18 +361,71 @@ function riderToggle() {
 
 // ---------- phone UI ----------
 const APPS = [
-  ['stock',  '초아 증권', '#b8463a'],
-  ['order',  '배달 주문', '#2e8a7a'],
-  ['rider',  '라이더',    '#c88a30'],
-  ['career', '자격·취업', '#4c62a8'],
+  ['stock',  '초아 증권',  '#b8463a'],
+  ['order',  '배달 주문',  '#2e8a7a'],
+  ['rider',  '라이더',     '#c88a30'],
+  ['career', '자격·취업',  '#4c62a8'],
+  ['taxi',   '콜택시',     '#c49a38'],
+  ['guide',  '생활 가이드', '#3c7a7c'],
 ];
-const openPhone = (app = 'home') => openUI('phone', { app, sel: 0, i: 0, j: 0, row: 1, qty: 10, cart: {}, ctab: 0 });
+const CALL_TAXI_SURCHARGE = 3000;
+function callTaxiDests() {
+  if (G.inside || !['town', 'farm', 'mount', 'beach', 'highway'].includes(AREA.id)) return { ok: false, reason: '실내·지하·특수 구역에서는 콜택시를 호출할 수 없다.' };
+  const list = [];
+  if (AREA.id === 'town') {
+    for (const st of AREAS.town.stops || []) {
+      const dist = wdist(player.x, st.x);
+      if (dist < 400) continue;
+      const fare = Math.max(4000, Math.round(dist / 3500) * 1000) + CALL_TAXI_SURCHARGE;
+      const mins = Math.max(4, Math.round(dist / 2800));
+      list.push({ name: `초아동 · ${st.name}`, area: 'town', x: st.x, fare, mins, intercity: false });
+    }
+  } else {
+    list.push({ name: '초아동 · 초아역 앞', area: 'town', x: 5520, fare: 24000 + CALL_TAXI_SURCHARGE, mins: 20, intercity: true });
+    list.push({ name: '초아동 · 달빛 상점가', area: 'town', x: 29400, fare: 24000 + CALL_TAXI_SURCHARGE, mins: 20, intercity: true });
+    list.push({ name: '초아동 · 햇살 주택가', area: 'town', x: 48500, fare: 24000 + CALL_TAXI_SURCHARGE, mins: 20, intercity: true });
+  }
+  if (typeof HIGHWAY_DESTS !== 'undefined') {
+    for (const d of HIGHWAY_DESTS) {
+      if (d.area === AREA.id && Math.abs(player.x - d.x) < 1200) continue;
+      list.push({ name: d.name, area: d.area, x: d.x, fare: d.taxiFare + CALL_TAXI_SURCHARGE, mins: d.taxiMin, intercity: true });
+    }
+  }
+  return { ok: true, list };
+}
+const GUIDE_PAGES = [
+  { title: '초반 추천 루트', rows: [
+    ['1. 초반 자금 마련', '달빛 상점가 카페·버거 알바, 새벽(05~09시) 재개발 공사장 자재 운반, 들녘 축사 소여물 알바로 종잣돈을 모으세요.'],
+    ['2. 자격증 · 승급', '도서관 공부로 지능을 올리고 [도서관 끝 자격증 시험장]에서 시험에 합격하면 백화점·IT·병원·원전 고소득 전문직이 열립니다.'],
+    ['3. 숙면 & 식사 루프', '집에서 자면 12시간 [숙면 버프](XP+25~35% · 급여+10~15% · 스트레스 -20~30%)! 스트레스는 식당·카페 식사로 효율적으로 풉니다.'],
+  ] },
+  { title: '이동 & 지름길', rows: [
+    ['콜택시 & 정류장', '지상 야외 어디서든 휴대폰 [콜택시]로 도심·산·바다·원전·들녘까지 바로 이동할 수 있습니다. (정류장 버스·택시는 호출비 없음)'],
+    ['이동 컷신 스킵', '버스·지하철·택시 탑승 후 1.2초가 지나면 [E] 키나 탭으로 즉시 도착할 수 있습니다.'],
+    ['암시장 지름길', '하수구를 통해 지하 암시장에 한 번이라도 들어가면, 달빛 상점가 뒷골목 맨홀 지름길이 영구 해금됩니다.'],
+  ] },
+  { title: '성장 · 미니게임', rows: [
+    ['숙련 자동 처리', '직업 숙련이 오를수록 [대충 하기] 배율이 0.55 → 1.00까지 선형 상승합니다. 숙달된 직업은 편하게 돌릴 수 있습니다.'],
+    ['능력치 올리는 법', '근력: 공사장·샌드백·스파링 / 체질: 달리기·축사·농사 / 민첩: 카페·버거·낚시·배달 / 지능: 도서관·PC 공부·개발 / 매력: 카페·백화점·스킨케어.'],
+    ['지도 길찾기', '[Tab → 지도]에서 구역별 전체 건물 목록과 도로 위 핀 위치를 확인하고, 건물 선택 시 방향(←/→)과 거리(m)를 바로 볼 수 있습니다.'],
+  ] },
+  { title: '후반 만회 · 확률', rows: [
+    ['CYOA 격차 만회', '초반 CYOA 선택은 영구 천장이 아닙니다! 후반 자금으로 [연합병원 전문 시술]·[백화점 VIP 컨설팅]·[부동산 시세 세미나]에서 영구 배율을 추가로 습득할 수 있습니다.'],
+    ['행운(LUK) 올리기', '도서관·병원 [초아동 자선 기부]를 통해 행운을 영구적으로 최대 +5까지 올릴 수 있습니다. (장신구 별도)'],
+    ['카지노 · 복권 참고', '카지노·복권 메뉴에 현재 행운 기준 실제 승률(%)이 표시됩니다. 행운이 낮을 때는 고배당 도박보다 직업·부동산이 안정적입니다.'],
+  ] },
+];
+const openPhone = (app = 'home') => openUI('phone', { app, sel: 0, i: 0, j: 0, row: 1, qty: 10, cart: {}, ctab: 0, gtab: 0, tscroll: 0 });
 function phoneInput(U, I) {
   if (I.menu || I.phone) { G.ui = null; return; }
   const back = I.cancel;
   if (U.app === 'home') {
-    const n = APPS.length; if (I.left || I.up) U.sel = (U.sel + n - 1) % n; if (I.right || I.down) U.sel = (U.sel + 1) % n;
-    if (I.act) { U.app = APPS[U.sel][0]; U.i = 0; } else if (back) G.ui = null;
+    const n = APPS.length;
+    if (I.left) U.sel = (U.sel + n - 1) % n;
+    if (I.right) U.sel = (U.sel + 1) % n;
+    if (I.up) U.sel = (U.sel + n - 3) % n;
+    if (I.down) U.sel = (U.sel + 3) % n;
+    if (I.act) { U.app = APPS[U.sel][0]; U.i = 0; U.tscroll = 0; } else if (back) G.ui = null;
   } else if (U.app === 'stock') {
     U.i = cycle(U.i, STOCKS.length, I); if (I.act) { U.app = 'stockD'; U.row = 1; } else if (back) U.app = 'home';
   } else if (U.app === 'stockD') {
@@ -403,6 +456,22 @@ function phoneInput(U, I) {
     if (back) U.app = 'order';
   } else if (U.app === 'rider') {
     if (I.act) riderToggle(); else if (back) U.app = 'home';
+  } else if (U.app === 'taxi') {
+    const td = callTaxiDests();
+    if (td.ok && td.list.length) {
+      U.i = cycle(clamp(U.i, 0, td.list.length - 1), td.list.length, I);
+      if (I.act) {
+        const d = td.list[U.i];
+        if (G.money < d.fare) return flash(`요금 ${fmtMoney(d.fare)}이 모자라다.`);
+        G.money -= d.fare;
+        G.ui = null;
+        startTransit({ kind: 'taxi', intercity: d.intercity, fromName: AREA.name, toName: d.name, destArea: d.area, destX: d.x, destFace: 1, mins: d.mins, fare: d.fare, arriveMsg: `콜택시로 ${d.name}에 도착했다.` });
+      }
+    }
+    if (back) U.app = 'home';
+  } else if (U.app === 'guide') {
+    if (I.left || I.right) U.gtab = ((U.gtab || 0) + (I.right ? 1 : -1) + GUIDE_PAGES.length) % GUIDE_PAGES.length;
+    if (back) U.app = 'home';
   }
 }
 
@@ -434,22 +503,25 @@ function drawPhone(c, G, U, now) {
   let foot = [[key('act'), '선택'], [key('cancel'), '뒤로']];
 
   if (U.app === 'home') {
-    T(c, clockStr(G.minutes), sx + sw / 2, top + 28, 38, UIC.text, 300); T(c, `${G.day}일차 · ${phaseName(G.minutes / 60)}`, sx + sw / 2, top + 58, 12, UIC.dim, 500);
+    T(c, clockStr(G.minutes), sx + sw / 2, top + 24, 34, UIC.text, 300); T(c, `${G.day}일차 · ${phaseName(G.minutes / 60)}`, sx + sw / 2, top + 51, 11.5, UIC.dim, 500);
     APPS.forEach(([id, name, col], i) => {
-      const colI = i % 4, ax = sx + 15 + colI * 68, ay = top + 88, sel = i === U.sel;
-      if (sel) RR(c, ax - 3, ay - 3, 60, 60, 15, rgba(UIC.accent, 0.9));
-      RR(c, ax, ay, 54, 54, 13, col);
-      uiHit(ax - 3, ay - 3, 60, 74, () => { U.sel = i; U.app = id; U.i = 0; });
-      c.strokeStyle = '#f2f2ee'; c.lineWidth = 2.6; c.beginPath();
-      if (id === 'stock') { c.moveTo(ax + 11, ay + 38); c.lineTo(ax + 22, ay + 26); c.lineTo(ax + 30, ay + 32); c.lineTo(ax + 43, ay + 16); }
-      else if (id === 'order') { c.moveTo(ax + 13, ay + 24); c.lineTo(ax + 41, ay + 24); c.lineTo(ax + 38, ay + 41); c.lineTo(ax + 16, ay + 41); c.closePath(); c.moveTo(ax + 20, ay + 24); c.arc(ax + 27, ay + 22, 6.5, Math.PI, 0); }
-      else if (id === 'rider') { c.arc(ax + 16, ay + 36, 5.5, 0, Math.PI * 2); c.moveTo(ax + 43, ay + 36); c.arc(ax + 38, ay + 36, 5.5, 0, Math.PI * 2); c.moveTo(ax + 16, ay + 36); c.lineTo(ax + 28, ay + 24); c.lineTo(ax + 38, ay + 36); }
-      else { c.rect(ax + 14, ay + 15, 26, 26); c.moveTo(ax + 19, ay + 23); c.lineTo(ax + 35, ay + 23); c.moveTo(ax + 19, ay + 30); c.lineTo(ax + 31, ay + 30); }
+      const colI = i % 3, rowI = Math.floor(i / 3);
+      const ax = sx + 28 + colI * 92, ay = top + 72 + rowI * 80, sel = i === U.sel;
+      if (sel) RR(c, ax - 3, ay - 3, 58, 58, 14, rgba(UIC.accent, 0.9));
+      RR(c, ax, ay, 52, 52, 12, col);
+      uiHit(ax - 6, ay - 4, 64, 72, () => { U.sel = i; U.app = id; U.i = 0; U.tscroll = 0; });
+      c.strokeStyle = '#f2f2ee'; c.lineWidth = 2.4; c.beginPath();
+      if (id === 'stock') { c.moveTo(ax + 10, ay + 36); c.lineTo(ax + 21, ay + 25); c.lineTo(ax + 29, ay + 31); c.lineTo(ax + 42, ay + 15); }
+      else if (id === 'order') { c.moveTo(ax + 12, ay + 23); c.lineTo(ax + 40, ay + 23); c.lineTo(ax + 37, ay + 39); c.lineTo(ax + 15, ay + 39); c.closePath(); c.moveTo(ax + 19, ay + 23); c.arc(ax + 26, ay + 21, 6, Math.PI, 0); }
+      else if (id === 'rider') { c.arc(ax + 15, ay + 35, 5, 0, Math.PI * 2); c.moveTo(ax + 41, ay + 35); c.arc(ax + 36, ay + 35, 5, 0, Math.PI * 2); c.moveTo(ax + 15, ay + 35); c.lineTo(ax + 27, ay + 23); c.lineTo(ax + 36, ay + 35); }
+      else if (id === 'career') { c.rect(ax + 13, ay + 14, 26, 24); c.moveTo(ax + 18, ay + 22); c.lineTo(ax + 34, ay + 22); c.moveTo(ax + 18, ay + 29); c.lineTo(ax + 30, ay + 29); }
+      else if (id === 'taxi') { c.moveTo(ax + 11, ay + 33); c.lineTo(ax + 15, ay + 22); c.lineTo(ax + 37, ay + 22); c.lineTo(ax + 41, ay + 33); c.closePath(); c.moveTo(ax + 21, ay + 22); c.lineTo(ax + 21, ay + 17); c.lineTo(ax + 31, ay + 17); c.lineTo(ax + 31, ay + 22); c.moveTo(ax + 18, ay + 36); c.arc(ax + 16, ay + 36, 3, 0, Math.PI * 2); c.moveTo(ax + 39, ay + 36); c.arc(ax + 36, ay + 36, 3, 0, Math.PI * 2); }
+      else { c.arc(ax + 26, ay + 26, 12, 0, Math.PI * 2); c.moveTo(ax + 26, ay + 24); c.lineTo(ax + 26, ay + 32); c.moveTo(ax + 26, ay + 19); c.lineTo(ax + 26, ay + 20); }
       c.stroke();
-      T(c, name, ax + 27, ay + 69, 11, sel ? UIC.accent : UIC.text, 700);
+      T(c, name, ax + 26, ay + 64, 10.5, sel ? UIC.accent : UIC.text, 700);
     });
     const notes = [];
-    notes.push(mktOpen() ? '초아 증권 정규장 중 (09:00~15:30 · ±20% 제한)' : '초아 증권 장 마감 · 09:00 개장');
+    notes.push(mktOpen() ? '초아 증권 정규장 중 (09:00~15:30)' : '초아 증권 장 마감 · 09:00 개장');
     if (G.mkt.news && absMin() - G.mkt.newsT < 180) notes.push(G.mkt.news);
     notes.push(`보유 자격증 ${(G.certs || []).length}개 · 취업 ${Object.keys(G.jobs).length}곳`);
     for (const o of G.orders) {
@@ -457,7 +529,7 @@ function drawPhone(c, G, U, now) {
       notes.push(o.arrived ? `배달 도착: ${o.from} (${tag} 문 앞)` : `배달 중: ${o.from} 약 ${Math.max(1, Math.round(o.eta - absMin()))}분`);
     }
     if (G.rider.on) notes.push(G.rider.task ? `라이더 · ${G.rider.task.stage === 'pickup' ? '픽업 ' + G.rider.task.fromName : '전달 ' + G.rider.task.to}` : '라이더 · 호출 대기 중');
-    notes.slice(0, 5).forEach((s, i) => { RR(c, L, top + 188 + i * 40, Rr - L, 34, 11, 'rgba(255,255,255,0.08)'); T(c, s, L + 10, top + 205 + i * 40, 11, UIC.text, 500, 'left'); });
+    notes.slice(0, 4).forEach((s, i) => { RR(c, L, top + 242 + i * 39, Rr - L, 33, 10, 'rgba(255,255,255,0.08)'); T(c, fitLine(c, s, Rr - L - 18, 10.5, 500), L + 10, top + 258.5 + i * 39, 10.5, UIC.text, 500, 'left'); });
     foot = [[key('act'), '열기'], [key('phone'), '닫기']];
   } else if (U.app === 'stock') {
     head('초아 증권', mktOpen() ? '정규장 중' : '장 마감');
@@ -656,6 +728,60 @@ function drawPhone(c, G, U, now) {
       } else if (Rd.on) T(c, AREA.id === 'town' ? '호출을 기다리는 중…' : '초아동으로 가야 호출이 온다.', L, top + 136, 12, UIC.text, 500, 'left');
     }
     foot = [[key('act'), G.jobs.rider ? '전환' : '등록'], [key('cancel'), '뒤로']];
+  } else if (U.app === 'taxi') {
+    const td = callTaxiDests();
+    head('초아 콜택시', td.ok ? `호출비 +${fmtMoney(CALL_TAXI_SURCHARGE)}` : '호출 불가');
+    if (!td.ok) {
+      RR(c, sx + 8, top + 40, sw - 16, 70, 10, 'rgba(180,68,60,0.18)');
+      T(c, '택시 호출 불가 구역', L + 4, top + 56, 12, '#f09088', 700, 'left');
+      wrapText(c, td.reason, L + 4, top + 76, Rr - L - 8, 10.5, 15, UIC.text, 500);
+      foot = [[key('cancel'), '뒤로']];
+    } else {
+      const list = td.list, MAX_T = 7, tn = list.length;
+      if (U.tscroll == null) U.tscroll = 0;
+      U.i = clamp(U.i, 0, Math.max(0, tn - 1));
+      if (U.i < U.tscroll) U.tscroll = U.i;
+      if (U.i >= U.tscroll + MAX_T) U.tscroll = U.i - MAX_T + 1;
+      U.tscroll = clamp(U.tscroll, 0, Math.max(0, tn - MAX_T));
+      const rowW = sw - 24;
+      for (let k = 0; k < MAX_T && U.tscroll + k < tn; k++) {
+        const idx = U.tscroll + k, d = list[idx], ry = top + 36 + k * 48, sel = idx === U.i;
+        RR(c, sx + 8, ry, rowW, 42, 9, sel ? 'rgba(232,194,104,0.22)' : 'rgba(255,255,255,0.06)');
+        if (sel) { c.strokeStyle = 'rgba(232,194,104,0.72)'; c.lineWidth = 1.2; c.beginPath(); c.roundRect(sx + 8.5, ry + 0.5, rowW - 1, 41, 9); c.stroke(); }
+        uiHit(sx + 8, ry, rowW, 42, I => { if (U.i === idx) I.act = true; else U.i = idx; });
+        const re = sx + 8 + rowW - 8;
+        T(c, fitLine(c, d.name, rowW - 76, 11.5, 700), L + 4, ry + 14, 11.5, sel ? '#ffffff' : UIC.text, 700, 'left');
+        T(c, fmtMoney(d.fare), re, ry + 14, 11, G.money >= d.fare ? UIC.accent : UIC.bad, 700, 'right');
+        T(c, `약 ${d.mins}분 · ${d.intercity ? '시외 직행' : '시내 호출'} (탑승 후 E 스킵)`, L + 4, ry + 30, 9.5, UIC.dim, 500, 'left');
+      }
+      if (tn > MAX_T) {
+        const trackY = top + 36, trackH = MAX_T * 48 - 6;
+        const barH = Math.max(26, trackH * (MAX_T / tn)), barY = trackY + (trackH - barH) * (U.tscroll / (tn - MAX_T));
+        RR(c, sx + sw - 12, trackY, 4, trackH, 2, 'rgba(255,255,255,0.08)');
+        RR(c, sx + sw - 12, barY, 4, barH, 2, UIC.accent);
+      }
+      foot = [[key('act'), '호출'], [key('cancel'), '뒤로']];
+    }
+  } else if (U.app === 'guide') {
+    const gt = clamp(U.gtab || 0, 0, GUIDE_PAGES.length - 1), pg = GUIDE_PAGES[gt];
+    head('생활 가이드', `${gt + 1} / ${GUIDE_PAGES.length}`);
+    const tabs = ['초반', '이동', '성장', '만회'];
+    const tw = (Rr - L - 12) / tabs.length;
+    tabs.forEach((lb, idx) => {
+      const bx = L + idx * (tw + 4), on = idx === gt;
+      RR(c, bx, top + 34, tw, 24, 7, on ? 'rgba(134,197,255,0.28)' : 'rgba(255,255,255,0.07)');
+      T(c, lb, bx + tw / 2, top + 46.5, 10.5, on ? '#ffffff' : UIC.dim, 700);
+      uiHit(bx, top + 34, tw, 24, () => { U.gtab = idx; });
+    });
+    T(c, pg.title, L, top + 76, 13, UIC.accent, 700, 'left');
+    let gy = top + 92;
+    for (const [hd, body] of pg.rows) {
+      RR(c, sx + 8, gy, sw - 16, 94, 10, 'rgba(255,255,255,0.06)');
+      T(c, hd, L + 4, gy + 15, 11.5, '#ffffff', 700, 'left');
+      wrapText(c, body, L + 4, gy + 34, sw - 36, 10, 14.5, UIC.dim, 500);
+      gy += 102;
+    }
+    foot = [['←→', '페이지'], [key('cancel'), '뒤로']];
   }
   const fy = sy + sh - 22;
   R(c, L, fy - 18, Rr - L, 1, UIC.frame);

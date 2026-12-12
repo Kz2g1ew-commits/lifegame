@@ -281,11 +281,13 @@ function judgeMul(kind) { // timing windows of the minigames
   if (G.species === 'sp_cat' && (h >= 20 || h < 4)) m *= 1.1;
   if (hasTrait('quick')) m *= kind === 'study' ? 0.85 : 1.15;
   if (hasTrait('pw_timeslip')) m *= 1.22;
+  if (typeof hasUp === 'function' && hasUp('reflex')) m *= 1.18;
   if (typeof hasBuff === 'function' && hasBuff('focus')) m *= 1.25;
   return m;
 }
 const stressMul = () => (hasTrait('steady') ? 0.75 : 1)
   * (hasTrait('pw_zen') ? 0.55 : 1)
+  * (typeof hasUp === 'function' && hasUp('calm_clinic') ? 0.80 : 1)
   * (hasTrait('sensitive') ? 1.25 : 1)
   * (G.scenario === 'sc_hardcore' ? 1.20 : 1)
   * (typeof outfitStyleFx === 'function' ? outfitStyleFx().stressMul : 1)
@@ -686,7 +688,7 @@ function applySave(data) {
   delete G.poach; delete G.herbs; delete G.relax; delete G.lastDmgCause;
   delete G.rested; delete G.mealCalmDay; delete G.studyDay; delete G.gymDay; delete G.restDay;
   delete G.dailyCap; delete G.finXpDay; delete G.bmTrauma; delete G.bmDocDay; delete G.casinoDay;
-  delete G.homeDaily; delete G.buffs;
+  delete G.homeDaily; delete G.buffs; delete G.upgrades; delete G.foundMarket;
   Object.assign(G, data.G); Object.assign(player, data.player, { run: false, moving: false, actAnim: null, after: null });
   if (G.street && typeof G.street.cam !== 'number') G.street.cam = camFor(G.street.x || 0);
   G.ui = null; G.fade = null; G.action = null; G.msg = { text: '', until: 0 }; G.seg = null; G.cam = camFor(player.x);

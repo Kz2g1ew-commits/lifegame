@@ -54,6 +54,7 @@ AREAS.town = {
     { kind: 'vending', x: 12700 }, { kind: 'vending', x: 52800 },
     { kind: 'worklight', x: 58370 }, { kind: 'worklight', x: 60450 },
     { kind: 'onramp', x: 57430 }, // the only way onto the highway on foot (main.js PROP_ACT)
+    { kind: 'market_manhole', x: 38120 }, // secret shortcut to underground black market once discovered!
     { kind: 'npc_grey', x: 6280 },
     { kind: 'npc_white', x: 20920 },
   ],
@@ -776,6 +777,14 @@ BUILD_ART.casino = (c, b, st, x, cam, open) => {
   T(c, '24H OPEN', x + b.w / 2, GY - 114, 9.5, '#fff4dc', 800);
 };
 
+PROP_ART.market_manhole = (c, x, st) => {
+  const open = typeof G !== 'undefined' && !!G.foundMarket;
+  E(c, x, GY + 58, 28, 9, '#22262e');
+  E(c, x, GY + 57, 24, 7.5, open ? '#363c48' : '#2d313a');
+  c.strokeStyle = open ? 'rgba(232,194,104,0.55)' : 'rgba(255,255,255,0.12)'; c.lineWidth = 1.2;
+  c.beginPath(); c.ellipse(x, GY + 57, 20, 6, 0, 0, Math.PI * 2); c.stroke();
+  for (let dx = -12; dx <= 12; dx += 6) R(c, x + dx - 1, GY + 55, 2, 4, '#181b22');
+};
 PROP_ART.npc_grey = () => {};
 PROP_ART.npc_grey_alter = () => {};
 PROP_ART.npc_white = () => {};
