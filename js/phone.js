@@ -476,29 +476,28 @@ function phoneInput(U, I) {
 }
 
 function drawTaxiAppIcon(c, x, y) {
+  // Clean monochrome white minimalist icon matching the other 5 smartphone app icons
   c.save(); c.translate(x, y);
-  const ink = '#283141', ivory = '#fff5da';
-  for (const side of [10, 35]) RR(c, side, 33, 7, 10, 2.5, ink);
-  RR(c, 17, 7, 18, 10, 3, ink);
-  RR(c, 18, 8, 16, 8, 2, '#fff1ad');
-  T(c, 'TAXI', 26, 12, 5.8, ink, 900);
-  RR(c, 6, 22, 40, 4, 2, ink);
+  const w = '#f6f8fc', cut = '#c49a38';
+  // Roof TAXI cap
+  RR(c, 20, 11, 12, 4.5, 1.8, w);
+  // Sculpted front-facing sedan silhouette
   c.beginPath();
-  c.moveTo(8, 34); c.quadraticCurveTo(7, 28, 12, 24);
-  c.bezierCurveTo(15, 14, 15, 15, 26, 15);
-  c.bezierCurveTo(37, 15, 37, 14, 40, 24);
-  c.quadraticCurveTo(45, 28, 44, 34); c.quadraticCurveTo(44, 39, 39, 39);
-  c.lineTo(13, 39); c.quadraticCurveTo(8, 39, 8, 34);
-  c.fillStyle = ivory; c.fill();
-  c.beginPath(); c.moveTo(15, 24); c.lineTo(17, 19);
-  c.quadraticCurveTo(17.5, 17.5, 20, 17.5); c.lineTo(32, 17.5);
-  c.quadraticCurveTo(34.5, 17.5, 35, 19); c.lineTo(37, 24);
-  c.fillStyle = ink; c.fill();
-  PG(c, [21, 18, 25, 18, 21, 24, 17, 24], '#536274');
-  RR(c, 9, 27, 34, 10, 4, '#f4bb50');
-  RR(c, 19, 30, 14, 5, 2.5, ink);
-  RR(c, 21, 31, 10, 1, 0.5, '#9ca4aa');
-  for (const lamp of [11, 34]) RR(c, lamp, 29, 7, 4.5, 2.2, '#fffef2');
+  c.moveTo(11, 34); c.quadraticCurveTo(10, 27, 14, 24);
+  c.lineTo(17, 17); c.quadraticCurveTo(18, 15.5, 21, 15.5);
+  c.lineTo(31, 15.5); c.quadraticCurveTo(34, 15.5, 35, 17);
+  c.lineTo(38, 24); c.quadraticCurveTo(42, 27, 41, 34);
+  c.quadraticCurveTo(41, 36.5, 38.5, 36.5); c.lineTo(13.5, 36.5);
+  c.quadraticCurveTo(11, 36.5, 11, 34); c.closePath();
+  c.fillStyle = w; c.fill();
+  // Clean tire tabs underneath
+  RR(c, 13, 35.5, 5.5, 4.5, 1.8, w);
+  RR(c, 33.5, 35.5, 5.5, 4.5, 1.8, w);
+  // Windshield & headlight cutouts in icon tile color
+  PG(c, [17.5, 24, 19.5, 18.5, 32.5, 18.5, 34.5, 24], cut);
+  E(c, 16.5, 30, 2.3, 2.3, cut);
+  E(c, 35.5, 30, 2.3, 2.3, cut);
+  RR(c, 22, 29, 8, 2.4, 1.2, cut);
   c.restore();
 }
 
