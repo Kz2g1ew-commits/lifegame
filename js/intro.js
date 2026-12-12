@@ -808,7 +808,7 @@ function titleOpts() {
   const o = [['새로 시작', () => openUI('prologue', { t0: now })]];
   if (lastCode()) o.push(['이어하기', () => loadCode(lastCode(), ok => { if (!ok) flashUI('저장 코드가 깨져 있습니다.'); })]);
   o.push(['코드로 불러오기', () => { G.ui.load = true; }]);
-  o.push(['그래픽 · 성능 설정', () => openUI('menu', { tab: 5, sel: 0, col: 0, row: 0, returnTitle: true })]);
+  o.push(['그래픽 · 성능 설정', () => openUI('menu', { tab: 6, sel: 0, col: 0, row: 0, returnTitle: true })]);
   return o;
 }
 const flashUI = s => { if (G.ui) { G.ui.flash = s; G.ui.flashT = now; } };

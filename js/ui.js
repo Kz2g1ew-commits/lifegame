@@ -443,11 +443,11 @@ function drawMenu(c, G, U, player, now) {
   const x = 220, y = 104, w = 840, h = 500;
   panel(c, x, y, w, h, 1.12, 24);
   RR(c, x + 14, y + 12, w - 28, 48, 16, 'rgba(255,255,255,0.07)');
-  ['가방', '정보', '지도', '도감', '저장', '설정'].forEach((t, i) => {
-    const tx = x + 32 + i * 76, tw = textW(c, t, 14.5, 700), on = i === U.tab;
-    uiHit(tx - 12, y + 16, tw + 24, 40, () => { U.tab = i; U.sel = 0; });
-    if (on) RR(c, tx - 12, y + 18, tw + 24, 36, 12, 'rgba(134,197,255,0.22)');
-    T(c, t, tx, y + 36, 14.5, on ? '#ffffff' : UIC.dim, 700, 'left');
+  ['가방', '정보', '빌드', '지도', '도감', '저장', '설정'].forEach((t, i) => {
+    const tx = x + 30 + i * 68, tw = textW(c, t, 14, 700), on = i === U.tab;
+    uiHit(tx - 11, y + 16, tw + 22, 40, () => { U.tab = i; U.sel = 0; });
+    if (on) RR(c, tx - 11, y + 18, tw + 22, 36, 11, 'rgba(134,197,255,0.22)');
+    T(c, t, tx, y + 36, 14, on ? '#ffffff' : UIC.dim, 700, 'left');
   });
   T(c, fmtMoney(G.money), x + w - 34, y + 36, 15.5, '#ffffff', 700, 'right');
   const cx = x + 40, cy = y + 84;
@@ -514,12 +514,15 @@ function drawMenu(c, G, U, player, now) {
     drawInfoTab(c, G, U, player, cx, cy);
     foot = [[key('move'), '고르기'], [key('tabs'), '탭'], [key('cancel'), '닫기']];
   } else if (U.tab === 2) {
+    drawBuildTab(c, G, U, x + 32, y + 76, w - 64);
+    foot = [[key('move'), '선택지 보기'], [key('tabs'), '탭'], [key('cancel'), '닫기']];
+  } else if (U.tab === 3) {
     drawAreaMap(c, G, U, player, x + 24, y + 74, w - 48, h - 136, now);
     foot = [[key('move'), '구획 고르기'], [key('tabs'), '탭'], [key('cancel'), '닫기']];
-  } else if (U.tab === 3) {
+  } else if (U.tab === 4) {
     if (typeof drawCodexTab === 'function') drawCodexTab(c, G, U, x + 30, y + 78, w - 60, h - 142);
     foot = [[key('tabs'), '탭'], [key('cancel'), '닫기']];
-  } else if (U.tab === 4) {
+  } else if (U.tab === 5) {
     drawSaveTab(c, G, U, x + 40, y + 84, w - 80); // intro.js
     foot = [[key('tabs'), '탭'], [key('cancel'), '닫기']];
   } else {
@@ -530,6 +533,135 @@ function drawMenu(c, G, U, player, now) {
   R(c, x + 24, fy - 22, w - 48, 1, UIC.frame);
   if (now - U.flashT < 1.6) T(c, U.flash, x + 40, fy + 0.5, 13, UIC.text, 600, 'left');
   hintRowHit(c, x + w - 28, fy, foot, { '닫기': () => { G.ui = U.returnTitle ? { kind: 'title', sel: 0 } : null; }, '정리': () => { sortBag(); flash('가방을 정리했다.'); } });
+}
+
+function collectBuildEntries(G) {
+  const groups = [];
+  const pushG = (title, col, items) => { if (items.length) groups.push({ title, col, items }); };
+  const traits = G.traits || [];
+  const sa = G.selfAlt || {};
+
+  // 1. 기본 배경 & 목표
+  const base = [];
+  const sp = typeof SPECIES !== 'undefined' && SPECIES.find(s => s.id === G.species);
+  if (sp) base.push({ cat: '종족', name: sp.name, fx: sp.fx || [], desc: sp.desc || '', col: '#8ec0e8' });
+  const orig = typeof ORIGINS !== 'undefined' && ORIGINS.find(o => o.id === G.origin);
+  if (orig) base.push({ cat: '출신', name: orig.name, fx: orig.fx || [], desc: orig.desc || '', col: '#8ec0e8' });
+  const loc = typeof START_LOCS !== 'undefined' && START_LOCS.find(l => l.id === G.startLoc);
+  if (loc) base.push({ cat: '시작 거점', name: loc.name, fx: loc.fx || [], desc: loc.desc || '', col: '#78c4d8' });
+  const sc = typeof SCENARIOS !== 'undefined' && SCENARIOS.find(s => s.id === G.scenario);
+  if (sc) base.push({ cat: '목표', name: sc.name, fx: sc.fx || [], desc: sc.desc || '', col: '#e6c884' });
+  if (G.story && G.story.branch && typeof STORY_BRANCH_TITLES !== 'undefined') {
+    const bt = STORY_BRANCH_TITLES[G.story.branch];
+    if (bt) base.push({ cat: '스토리 분기', name: `★ ${bt}`, fx: ['14일차 정체성 선택 완료'], desc: '초아동에서의 삶과 정체성에 대해 스스로 내린 결론입니다.', col: '#e6a4c4' });
+  }
+  pushG('배경 · 목표', '#8ec0e8', base);
+
+  // 2. 자기 개변 · 식성 · 복장 취향
+  const alt = [];
+  const so = typeof SELF_ORIGINS !== 'undefined' && SELF_ORIGINS.find(o => o.id === sa.origin);
+  if (so) alt.push({ cat: '변화 계기', name: so.name, fx: so.fx || [], desc: so.desc || '', col: '#94c2ee' });
+  if (typeof SELF_QUIRKS !== 'undefined') {
+    for (const qid of (sa.quirks || [])) {
+      const q = SELF_QUIRKS.find(x => x.id === qid);
+      if (q) alt.push({ cat: '내면 감각', name: q.name, fx: q.fx || [], desc: q.desc || '', col: '#ee9cb8' });
+    }
+  }
+  const per = typeof PERCEPTIONS !== 'undefined' && PERCEPTIONS.find(p => p.id === sa.perception);
+  if (per) alt.push({ cat: '주변 인식', name: per.name, fx: per.fx || [], desc: per.desc || '', col: '#d4be78' });
+  const fq = typeof FOOD_QUIRKS !== 'undefined' && FOOD_QUIRKS.find(f => f.id === sa.food || traits.includes(f.id));
+  if (fq) alt.push({ cat: '식성', name: fq.name, fx: fq.fx || [], desc: fq.desc || '', col: '#f0a4bc' });
+  const sq = typeof STYLE_QUIRKS !== 'undefined' && STYLE_QUIRKS.find(s => s.id === sa.style || traits.includes(s.id));
+  if (sq) {
+    const liveFx = typeof outfitStyleFx === 'function' ? outfitStyleFx() : null;
+    const activeTxt = liveFx && (Object.values(liveFx.stats || {}).some(v => v > 0) || liveFx.speedMul > 1 || liveFx.stressMul < 1)
+      ? '현재 의상 보너스 발동 중 ✓' : '현재 의상과 불일치 (백화점 의상으로 조합 가능)';
+    alt.push({ cat: '복장 취향', name: sq.name, fx: [...(sq.fx || []), activeTxt], desc: sq.desc || '', col: '#8eb8e8' });
+  }
+  pushG('자기 개변 · 식성 · 복장', '#e6a4c4', alt);
+
+  // 3. 재능 · 시너지 · 지인 · 동반자
+  const spec = [];
+  if (typeof CY_SYNERGIES !== 'undefined') {
+    for (const sid of (G.synergies || [])) {
+      const sy = CY_SYNERGIES.find(x => x.id === sid);
+      if (sy) spec.push({ cat: '활성 시너지', name: `★ ${sy.name}`, fx: [sy.fxTxt], desc: `발동 조건: ${sy.reqTxt}`, col: '#7cd4a6' });
+    }
+  }
+  if (typeof POWERS !== 'undefined') {
+    for (const p of POWERS) if (traits.includes(p.id)) spec.push({ cat: '재능', name: p.name, fx: p.fx || [], desc: p.desc || '', col: '#86c5ff' });
+  }
+  if (typeof TIES !== 'undefined') {
+    for (const t of TIES) if (traits.includes(t.id)) spec.push({ cat: '지인', name: t.name, fx: t.fx || [], desc: t.desc || '', col: '#a8b8ff' });
+  }
+  if (typeof COMPANIONS !== 'undefined') {
+    for (const p of COMPANIONS) if (G.pet === p.id || traits.includes(p.id)) spec.push({ cat: '동반자', name: p.name.replace(/^동반자 · /, ''), fx: p.fx || [], desc: p.desc || '', col: '#f0be78' });
+  }
+  pushG('재능 · 시너지 · 인연', '#86c5ff', spec);
+
+  // 4. 장점 · 약점 · 맹세
+  const misc = [];
+  if (typeof PERKS !== 'undefined') {
+    for (const t of PERKS) if (traits.includes(t.id)) misc.push({ cat: '장점', name: t.name, fx: t.fx || [], desc: t.desc || '', col: '#68d4c8' });
+  }
+  if (typeof COMPLICATIONS !== 'undefined') {
+    for (const t of COMPLICATIONS) if (traits.includes(t.id)) misc.push({ cat: t.lp > 0 ? '라이벌' : '인연', name: t.name, fx: t.fx || [], desc: t.desc || '', col: t.lp > 0 ? '#f08278' : '#a8c4f0' });
+  }
+  if (typeof DRAWBACKS !== 'undefined') {
+    for (const t of DRAWBACKS) if (traits.includes(t.id)) misc.push({ cat: t.vow ? '맹세' : '약점', name: t.name, fx: t.fx || [], desc: t.desc || '', col: t.vow ? '#78cc9a' : '#e88888' });
+  }
+  pushG('장점 · 약점 · 맹세', '#68d4c8', misc);
+
+  const flat = [];
+  for (const g of groups) for (const it of g.items) flat.push(it);
+  return { groups, flat };
+}
+
+function drawBuildTab(c, G, U, X, Y, MW) {
+  const { groups, flat } = collectBuildEntries(G);
+  if (!flat.length) {
+    T(c, '선택된 CYOA 항목이 없습니다.', X + MW / 2, Y + 140, 14, UIC.dim, 600);
+    return;
+  }
+  U.buildSel = clamp(U.buildSel || 0, 0, flat.length - 1);
+  T(c, `${G.name || '나'}의 CYOA 선택지 · 총 ${flat.length}개 항목`, X, Y + 4, 13.5, '#e8edf5', 700, 'left');
+  T(c, '항목을 클릭하거나 방향키로 선택하면 상세 효과를 확인할 수 있습니다', X + MW, Y + 4, 11, UIC.dim, 500, 'right');
+
+  // Top chip area (compact 4-group flow, height ~254px)
+  let cy = Y + 22, idx = 0;
+  for (const g of groups) {
+    T(c, g.title, X, cy + 7, 11, g.col, 700, 'left');
+    cy += 17;
+    let cx = X;
+    const chipH = 24, gapX = 6, gapY = 5;
+    for (const it of g.items) {
+      const myIdx = idx++;
+      const label = it.name;
+      const cw = Math.min(220, textW(c, label, 11.5, 700) + 18);
+      if (cx + cw > X + MW && cx > X) { cx = X; cy += chipH + gapY; }
+      const on = U.buildSel === myIdx;
+      RR(c, cx, cy, cw, chipH, 6, on ? 'rgba(134,197,255,0.26)' : 'rgba(255,255,255,0.06)');
+      c.strokeStyle = on ? it.col : 'rgba(255,255,255,0.11)';
+      c.lineWidth = on ? 1.4 : 1;
+      c.beginPath(); c.roundRect(cx + 0.5, cy + 0.5, cw - 1, chipH - 1, 6); c.stroke();
+      T(c, label, cx + cw / 2, cy + chipH / 2 + 0.5, 11.5, on ? '#ffffff' : it.col, 700);
+      uiHit(cx, cy, cw, chipH, () => { U.buildSel = myIdx; });
+      cx += cw + gapX;
+    }
+    cy += chipH + 10;
+  }
+
+  // Bottom detail panel (pinned cleanly above footer!)
+  const cur = flat[U.buildSel];
+  const dy = Y + 280, dh = 86;
+  RR(c, X, dy, MW, dh, 8, UIC.surface);
+  c.strokeStyle = 'rgba(255,255,255,0.10)'; c.lineWidth = 1;
+  c.beginPath(); c.roundRect(X + 0.5, dy + 0.5, MW - 1, dh - 1, 8); c.stroke();
+  RR(c, X + 10, dy + 12, 3, dh - 24, 1.5, cur.col);
+  T(c, `[${cur.cat}]  ${cur.name}`, X + 22, dy + 18, 14, cur.col, 800, 'left');
+  const fxLine = (cur.fx || []).join('  ·  ');
+  if (fxLine) T(c, fxLine, X + 22, dy + 40, 12, '#dce8f6', 700, 'left');
+  if (cur.desc) wrapText(c, cur.desc, X + 22, dy + 60, MW - 36, 11.5, 16, UIC.dim);
 }
 
 function drawSettingsTab(c, G, U, X, Y, MW) {

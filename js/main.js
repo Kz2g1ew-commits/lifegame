@@ -1164,7 +1164,7 @@ const UI_INPUT = { ...WORK_UI, ...INTRO_UI, // work.js: minigames, intro.js: tit
     else if (!U.noCancel && (I.cancel || I.menu)) G.ui = null;
   },
   menu(U, I) {
-    const tabs = 6; if (I.tab) { U.tab = (U.tab + I.tab + tabs) % tabs; U.sel = 0; }
+    const tabs = 7; if (I.tab) { U.tab = (U.tab + I.tab + tabs) % tabs; U.sel = 0; }
     // In Bag tab (tab 0), keys 1~5 bind the selected weapon/consumable to Quickslots 1~5!
     if (U.tab === 0 && I.tabTo >= 0 && I.tabTo < 5) {
       const c0 = U.col ?? 0, r0 = U.row ?? 0;
@@ -1178,8 +1178,12 @@ const UI_INPUT = { ...WORK_UI, ...INTRO_UI, // work.js: minigames, intro.js: tit
     } else if (I.tabTo >= 0 && I.tabTo < tabs) {
       U.tab = I.tabTo;
     }
-    if (U.tab === 2 && (I.left || I.right)) { const i = SEGMENTS.findIndex(sg => sg.id === U.mapSel), j = i < 0 ? SEGMENTS.indexOf(segAt(mapX(G, player))) : i; U.mapSel = SEGMENTS[(j + (I.right ? 1 : -1) + SEGMENTS.length) % SEGMENTS.length].id; }
-    if (U.tab === 3 && (I.left || I.right) && typeof CODEX_CATS !== 'undefined') { U.codexCat = ((U.codexCat || 0) + (I.right ? 1 : -1) + CODEX_CATS.length) % CODEX_CATS.length; }
+    if (U.tab === 2 && (I.left || I.right || I.up || I.down) && typeof collectBuildEntries === 'function') {
+      const N = collectBuildEntries(G).flat.length;
+      if (N > 0) U.buildSel = ((U.buildSel || 0) + (I.right || I.down ? 1 : -1) + N) % N;
+    }
+    if (U.tab === 3 && (I.left || I.right)) { const i = SEGMENTS.findIndex(sg => sg.id === U.mapSel), j = i < 0 ? SEGMENTS.indexOf(segAt(mapX(G, player))) : i; U.mapSel = SEGMENTS[(j + (I.right ? 1 : -1) + SEGMENTS.length) % SEGMENTS.length].id; }
+    if (U.tab === 4 && (I.left || I.right) && typeof CODEX_CATS !== 'undefined') { U.codexCat = ((U.codexCat || 0) + (I.right ? 1 : -1) + CODEX_CATS.length) % CODEX_CATS.length; }
     if (U.tab === 1) { const N = STATS.length + SKILLS.length; U.info = ((U.info || 0) + (I.down || I.right ? 1 : 0) - (I.up || I.left ? 1 : 0) + N) % N; } // info: pick a stat or skill to read about
     if (U.tab === 0) {
       // cursor: col -1 = equipment column (rows 0..EQUIP_SLOTS-1), cols 0..5 = bag grid (rows 0..3)
