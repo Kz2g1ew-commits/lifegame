@@ -189,7 +189,7 @@ function marketTick(dt = 0) {
     if (_liveTickAcc >= 2.8) {
       _liveTickAcc = 0;
       G.minutes += MKT_STEP;
-      if (G.minutes >= 1440) { G.minutes -= 1440; G.day++; }
+      if (G.minutes >= 1440) { G.minutes -= 1440; G.day++; if (typeof onNewDay === 'function') onNewDay(); }
       const k2 = Math.floor(absMin() / MKT_STEP);
       M.t = k2;
       if (mktOpen()) for (const s of STOCKS) stepStock(s);

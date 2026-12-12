@@ -566,7 +566,7 @@ function finishTransit(skipped = false) {
   const rem = Math.max(0, T.totalMins - T.addedMins);
   fade(() => {
     G.minutes += rem;
-    while (G.minutes >= 1440) { G.minutes -= 1440; G.day++; }
+    while (G.minutes >= 1440) { G.minutes -= 1440; G.day++; onNewDay(); }
     if (T.destMetroIdx != null) G.metroStation = T.destMetroIdx;
     if (T.kind === 'bus') addStress(T.rush ? 4 : 1);
     G.transit = null; G.ui = null;
@@ -1421,7 +1421,7 @@ function update(dt) {
       const dm = targetAdded - T.addedMins;
       if (dm > 0) {
         G.minutes += dm; T.addedMins = targetAdded;
-        while (G.minutes >= 1440) { G.minutes -= 1440; G.day++; }
+        while (G.minutes >= 1440) { G.minutes -= 1440; G.day++; onNewDay(); }
       }
       marketTick(dt); ordersTick(); weekTick();
       if (!T.evDone && T.t >= T.dur * 0.44) {

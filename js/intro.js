@@ -684,6 +684,9 @@ async function decodeSave(code) {
 function applySave(data) {
   setArea(data.area);
   delete G.poach; delete G.herbs; delete G.relax; delete G.lastDmgCause;
+  delete G.rested; delete G.mealCalmDay; delete G.studyDay; delete G.gymDay; delete G.restDay;
+  delete G.dailyCap; delete G.finXpDay; delete G.bmTrauma; delete G.bmDocDay; delete G.casinoDay;
+  delete G.homeDaily; delete G.buffs;
   Object.assign(G, data.G); Object.assign(player, data.player, { run: false, moving: false, actAnim: null, after: null });
   if (G.street && typeof G.street.cam !== 'number') G.street.cam = camFor(G.street.x || 0);
   G.ui = null; G.fade = null; G.action = null; G.msg = { text: '', until: 0 }; G.seg = null; G.cam = camFor(player.x);
