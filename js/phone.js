@@ -476,28 +476,35 @@ function phoneInput(U, I) {
 }
 
 function drawTaxiAppIcon(c, x, y) {
-  // Clean monochrome white minimalist icon matching the other 5 smartphone app icons
-  c.save(); c.translate(x, y);
-  const w = '#f6f8fc', cut = '#c49a38';
-  // Roof TAXI cap
-  RR(c, 20, 11, 12, 4.5, 1.8, w);
-  // Sculpted front-facing sedan silhouette
+  // Exact same clean 2.3px #f2f2ee monochrome line-art icon style as the other 5 smartphone apps!
+  c.save();
+  c.translate(x, y);
+  c.strokeStyle = '#f2f2ee';
+  c.fillStyle = '#f2f2ee';
+  c.lineWidth = 2.2;
+  c.lineCap = 'round';
+  c.lineJoin = 'round';
+  // Sleek TAXI roof cap
   c.beginPath();
-  c.moveTo(11, 34); c.quadraticCurveTo(10, 27, 14, 24);
-  c.lineTo(17, 17); c.quadraticCurveTo(18, 15.5, 21, 15.5);
-  c.lineTo(31, 15.5); c.quadraticCurveTo(34, 15.5, 35, 17);
-  c.lineTo(38, 24); c.quadraticCurveTo(42, 27, 41, 34);
-  c.quadraticCurveTo(41, 36.5, 38.5, 36.5); c.lineTo(13.5, 36.5);
-  c.quadraticCurveTo(11, 36.5, 11, 34); c.closePath();
-  c.fillStyle = w; c.fill();
-  // Clean tire tabs underneath
-  RR(c, 13, 35.5, 5.5, 4.5, 1.8, w);
-  RR(c, 33.5, 35.5, 5.5, 4.5, 1.8, w);
-  // Windshield & headlight cutouts in icon tile color
-  PG(c, [17.5, 24, 19.5, 18.5, 32.5, 18.5, 34.5, 24], cut);
-  E(c, 16.5, 30, 2.3, 2.3, cut);
-  E(c, 35.5, 30, 2.3, 2.3, cut);
-  RR(c, 22, 29, 8, 2.4, 1.2, cut);
+  c.roundRect(20, 11.5, 12, 4.5, 1.5);
+  c.stroke();
+  // Clean curved front-view sedan cabin + lower hood body
+  c.beginPath();
+  c.moveTo(14.5, 24.5); c.lineTo(17.5, 17); c.quadraticCurveTo(18.5, 16, 21, 16);
+  c.lineTo(31, 16); c.quadraticCurveTo(33.5, 16, 34.5, 17); c.lineTo(37.5, 24.5);
+  c.stroke();
+  c.beginPath();
+  c.roundRect(11.5, 24.5, 29, 11.5, 4);
+  c.stroke();
+  // Neat wheel tabs underneath
+  c.beginPath();
+  c.moveTo(15.5, 36); c.lineTo(15.5, 39);
+  c.moveTo(36.5, 36); c.lineTo(36.5, 39);
+  c.stroke();
+  // Headlight dots + clean center grille bar
+  E(c, 16.5, 30.2, 1.7, 1.7, '#f2f2ee');
+  E(c, 35.5, 30.2, 1.7, 1.7, '#f2f2ee');
+  c.beginPath(); c.moveTo(22, 30.2); c.lineTo(30, 30.2); c.stroke();
   c.restore();
 }
 

@@ -1817,209 +1817,182 @@ function drawPlayer(c, x, y, P = null, lights = null, room = null) {
 
 const TRANSIT_WHEEL_RADIUS = { taxi: 39, bus: 34, subway: 20 };
 
-// Calm matte lineless tire & 5-spoke alloy wheel matching world.js drawCar style
+// Calm matte lineless tire & twin-5-spoke alloy wheel matching world.js CAR_SPECS.sedan
 function drawTransitWheel(c, wx, wy, r, angle) {
   c.save();
   c.translate(wx, wy);
   c.scale(r / 40, r / 40);
-  E(c, 0, 0, 40, 40, '#161a22');
-  E(c, 0, 0, 35, 35, '#222834');
-  E(c, 0, 0, 27, 27, '#8d98a8');
-  E(c, 0, 0, 23.5, 23.5, '#181d26');
-  E(c, 0, 0, 14, 14, '#2a3140');
+  E(c, 0, 0, 40, 40, '#12151d');
+  E(c, 0, 0, 34.5, 34.5, '#1d222c');
+  E(c, 0, 0, 27.5, 27.5, '#9ea8b8');
+  E(c, 0, 0, 24.5, 24.5, '#171c25');
+  E(c, 0, 0, 14.5, 14.5, '#262d3b');
   c.rotate(angle);
   for (let i = 0; i < 5; i++) {
-    PG(c, [5, -3.4, 24.5, -2.2, 24.5, 2.2, 5, 3.4], '#b6c0ce');
+    PG(c, [5, -4.4, 24.5, -3.2, 24.5, -1.1, 5, -1.4], '#c4cddb');
+    PG(c, [5, 1.4, 24.5, 1.1, 24.5, 3.2, 5, 4.4], '#c4cddb');
     c.rotate(Math.PI * 2 / 5);
   }
-  E(c, 0, 0, 7.5, 7.5, '#96a1b2');
-  E(c, 0, 0, 3.8, 3.8, '#28303e');
+  E(c, 0, 0, 7.2, 7.2, '#262b36');
+  E(c, 0, 0, 4.0, 4.0, '#9aa4b4');
   c.restore();
 }
 
 const TRANSIT_BASE_CFG = {
-  body: 'm', hair: 'short', hairColor: '#22222c', eyeStyle: 'cool', eyeColor: '#4a526e',
+  body: 'm', hair: 'short', hairColor: '#22222c', eyeStyle: 'shaded', eyeColor: '#4a526e',
   mouth: 'neutral', skinTint: '#ffffff', humanEar: true, kemoEars: 'none', kemoTail: 'none',
   headEquip: 'none', top: 'shirt', topColor: '#ffffff', outer: 'none', outerColor: '#ffffff',
   bottom: 'pants', botColor: '#b8c4d8', socks: true, shoes: true, shoeColor: '#a8b8c8', weapon: 'none',
 };
 const TAXI_DRIVER_CFG = {
-  ...TRANSIT_BASE_CFG, hair: 'part', hairColor: '#363348', mouth: 'smile', skinTint: '#fff2e8',
+  ...TRANSIT_BASE_CFG, hair: 'part', hairColor: '#363348', eyeStyle: 'shaded', skinTint: '#fff2e8',
   outer: 'vest', outerColor: '#74839f',
 };
 const BUS_DRIVER_CFG = {
-  ...TRANSIT_BASE_CFG, headEquip: 'cap', topColor: '#c8dcf0', outer: 'jacket', outerColor: '#7496ca',
+  ...TRANSIT_BASE_CFG, headEquip: 'cap', eyeStyle: 'shaded', topColor: '#c8dcf0', outer: 'jacket', outerColor: '#7496ca',
 };
 const TRANSIT_COMMUTERS = [
   { ...TRANSIT_BASE_CFG, body: 'f', hair: 'bob', hairColor: '#6e5046', eyeStyle: 'wide', mouth: 'smile',
     top: 'tshirt', topColor: '#f0d8c8', outer: 'cardigan', outerColor: '#c8a8b0', bottom: 'skirt' },
-  { ...TRANSIT_BASE_CFG, hair: 'part', hairColor: '#363348', eyeStyle: 'sharp', eyeColor: '#609278',
+  { ...TRANSIT_BASE_CFG, hair: 'part', hairColor: '#363348', eyeStyle: 'shaded',
     humanEar: false, kemoEars: 'cat', kemoTail: 'cat', top: 'hoodie', topColor: '#c8dcf0' },
-  { ...TRANSIT_BASE_CFG, body: 'f', hair: 'pony', hairColor: '#c89b6e', eyeColor: '#b88446', mouth: 'smile',
+  { ...TRANSIT_BASE_CFG, body: 'f', hair: 'pony', hairColor: '#c89b6e', eyeStyle: 'cool', eyeColor: '#b88446', mouth: 'smile',
     humanEar: false, kemoEars: 'fox', kemoTail: 'fox', top: 'sweater', topColor: '#c8e0ce' },
-  { ...TRANSIT_BASE_CFG, hairColor: '#bfc6d6', eyeColor: '#547aa8', skinTint: '#fff2e8',
+  { ...TRANSIT_BASE_CFG, hairColor: '#bfc6d6', eyeStyle: 'shaded', skinTint: '#fff2e8',
     topColor: '#d2d8e4', outer: 'jacket', outerColor: '#c8b8a4', botColor: '#a8b6c4' },
 ];
 
-// Clean lineless flat-cel Korean sedan taxi matching world.js CAR_SPECS.sedan aesthetic (roof y = 0 -> road y = 201)
-const TAXI_SHOULDER = new Path2D('M-246 92 C-130 92 58 116 234 108');
+// Sleek lineless flat-cel Korean fastback sedan taxi built directly on world.js CAR_SPECS.sedan geometry (roof y = 14 -> road y = 201)
 const TAXI_GLASS = new Path2D(`
-  M-179 79 C-153 57 -120 25 -81 16 C-44 8 11 8 44 15
-  C78 23 116 63 149 91 Q151 94 145 94 C37 93 -66 90 -176 83 Q-183 83 -179 79 Z`);
+  M-166 94 C-136 52 -96 24 -44 21 L40 21 C82 22 114 54 148 94 Z`);
 const TAXI_SHELL = new Path2D(`
-  M-273 78 Q-277 73 -272 70 L-245 69 C-213 67 -201 62 -181 51
-  C-141 29 -118 12 -81 5 C-48 -1 16 -2 47 6 C84 15 119 51 161 82
-  C205 88 249 97 267 113 Q279 123 278 139 L281 154 Q282 166 274 171
-  Q257 176 218 177 L-216 177 Q-251 174 -274 161 Q-282 156 -281 137
-  L-277 116 Q-280 98 -273 78 Z`);
+  M-266 168 L-272 116 L-256 88 C-212 80 -164 60 -122 30
+  C-94 14 -68 12 -32 12 L42 12 C84 12 118 40 162 84
+  C214 92 254 104 272 134 L268 168 Z`);
 // Even-odd fill cuts the cabin glass cleanly so the live scrolling street shows through.
 TAXI_SHELL.addPath(TAXI_GLASS);
 
 function drawTaxiSeat(c, x, y) {
-  c.save(); c.translate(x, y); c.rotate(-0.14);
-  R(c, -4, 16, 3, 12, '#626d7e');
-  RR(c, -12, -2, 22, 23, 6, '#2a3242');
-  RR(c, -13, 25, 25, 62, 8, '#262e3d');
-  RR(c, -8, 29, 15, 52, 5, '#333d50');
+  c.save(); c.translate(x, y); c.rotate(-0.12);
+  R(c, -4, 15, 3, 10, '#5a6475');
+  RR(c, -11, -1, 20, 20, 6, '#262d3b');
+  RR(c, -12, 22, 22, 58, 7, '#222936');
   c.restore();
 }
 
 function drawTaxiCabin(c, cfg, tr, t, night) {
   c.save();
   c.clip(TAXI_GLASS);
-  R(c, -184, 7, 340, 90, rgba('#1b2638', 0.22 + night * 0.14));
-  // Subtle interior headliner & rearview mirror
-  c.strokeStyle = '#262e3c'; c.lineWidth = 7; c.stroke(TAXI_GLASS);
-  RR(c, -46, 13, 20, 3, 1.5, night > 0.25 ? '#f5dfa6' : '#7c8696');
-  R(c, 85, 34, 2.5, 16, '#242b38');
-  RR(c, 75, 48, 19, 7, 3, '#1e2532');
+  R(c, -175, 18, 330, 82, rgba('#162032', 0.22 + night * 0.14));
+  // Minimal interior headliner & rearview mirror
+  R(c, -170, 18, 320, 6, '#1e2532');
+  RR(c, -36, 22, 18, 2.5, 1.2, night > 0.25 ? '#f5dfa6' : '#6c7688');
+  R(c, 84, 34, 2.5, 12, '#1e2532');
+  RR(c, 74, 45, 18, 6, 2.5, '#181f2b');
 
-  drawTaxiSeat(c, -106, 46);
-  drawTaxiSeat(c, 16, 42);
+  drawTaxiSeat(c, -104, 52);
+  drawTaxiSeat(c, 16, 48);
   const ears = cfg.kemoEars !== 'none';
-  CharRig.drawInScene(c, cfg, 'idle', t, -74, ears ? 198 : 202, ears ? 161 : 174, 1, {}, {}, true);
-  CharRig.drawInScene(c, TAXI_DRIVER_CFG, 'scooter', t + 0.8, 42, 180, 177, 1, {}, {}, true);
+  CharRig.drawInScene(c, cfg, 'idle', t, -74, ears ? 199 : 204, ears ? 154 : 168, 1, {}, {}, true);
+  CharRig.drawInScene(c, TAXI_DRIVER_CFG, 'scooter', t + 0.8, 42, 184, 170, 1, {}, {}, true);
 
-  // Calm flat-cel dashboard, subtle fare meter & steering wheel
-  c.fillStyle = '#212836';
-  c.beginPath(); c.moveTo(91, 99); c.bezierCurveTo(92, 74, 110, 77, 134, 84);
-  c.lineTo(156, 87); c.lineTo(156, 99); c.fill();
-  RR(c, 96, 67, 20, 11, 2.5, '#19202c');
-  RR(c, 99, 70, 14, 5, 1, night > 0.2 ? '#78b896' : '#4a6276');
-  PG(c, [88, 82, 110, 86, 112, 93, 87, 87], '#1b222e');
-  E(c, 87, 83, 4.5, 14.5, '#252d3c', -0.49);
+  // Clean flat-cel dashboard & angled steering wheel (matching world.js calm aesthetic)
+  PG(c, [88, 96, 94, 78, 148, 86, 152, 96], '#1d2432');
+  RR(c, 98, 71, 18, 8, 2, '#141a24');
+  R(c, 101, 73.5, 12, 3, night > 0.2 ? '#78b896' : '#4a6276');
+  PG(c, [86, 84, 108, 88, 110, 94, 85, 89], '#181f2b');
+  E(c, 85, 85, 4.2, 13.5, '#252d3c', -0.48);
 
   if (night > 0) {
-    const dome = c.createRadialGradient(-37, 14, 3, -37, 14, 120);
-    dome.addColorStop(0, rgba('#ffe2a8', 0.16 * night));
+    const dome = c.createRadialGradient(-28, 22, 3, -28, 22, 115);
+    dome.addColorStop(0, rgba('#ffe2a8', 0.15 * night));
     dome.addColorStop(1, 'rgba(255,226,168,0)');
-    R(c, -170, 9, 270, 90, dome);
+    R(c, -165, 18, 260, 82, dome);
   }
-  // Restrained flat-cel diagonal glass sheen (matching world.js drawCar)
-  PG(c, [-108, 6, -84, 6, -124, 97, -148, 97], 'rgba(204,224,255,0.08)');
-  PG(c, [-14, 6, 8, 6, -32, 97, -54, 97], 'rgba(204,224,255,0.06)');
-  // Clean matte window mullions (B-pillar & rear quarter trim)
-  PG(c, [-132, 21, -127, 21, -142, 91, -147, 91], '#202734');
-  PG(c, [-23, 8, -11, 8, -7, 93, -23, 93], '#1b222e');
+  // Subtle diagonal window sheen (matching world.js lines 611-612)
+  PG(c, [-96, 18, -74, 18, -110, 96, -132, 96], 'rgba(204,224,255,0.08)');
+  PG(c, [-8, 18, 10, 18, -26, 96, -44, 96], 'rgba(204,224,255,0.055)');
+  // Clean matte window mullions
+  PG(c, [-126, 28, -121, 28, -135, 95, -140, 95], '#1a202c');
+  R(c, -18, 20, 10, 76, '#141923');
   c.restore();
-  // Quiet subtle window arch trim (lineless feel matching world.js)
-  c.strokeStyle = 'rgba(219,228,242,0.26)'; c.lineWidth = 1.2; c.stroke(TAXI_GLASS);
-}
-
-function drawTaxiDoors(c) {
-  // Subtle matte shoulder crease (paired soft highlight + shadow matching world.js)
-  c.strokeStyle = 'rgba(255,255,255,0.16)'; c.lineWidth = 1.6; c.stroke(TAXI_SHOULDER);
-  c.save(); c.translate(0, 2);
-  c.strokeStyle = 'rgba(0,0,16,0.15)'; c.lineWidth = 1.4; c.stroke(TAXI_SHOULDER);
-  c.restore();
-
-  // Clean restrained two-row checkered waist stripe
-  c.save(); c.translate(-134, 114); c.rotate(0.032);
-  R(c, 0, 0, 248, 10, '#ead8b8');
-  for (let i = 0; i < 31; i++) R(c, i * 8, (i % 2) * 5, 8, 5, '#2b303c');
-  c.restore();
-
-  // Soft minimal door shut lines
-  c.beginPath();
-  c.moveTo(-148, 86); c.bezierCurveTo(-152, 116, -130, 118, -124, 156);
-  c.moveTo(-14, 91); c.quadraticCurveTo(-12, 124, -14, 160);
-  c.moveTo(124, 95); c.quadraticCurveTo(127, 124, 122, 156);
-  c.strokeStyle = 'rgba(32,18,12,0.22)'; c.lineWidth = 1.2; c.stroke();
-
-  // Flat matte door handles
-  for (const [x, y] of [[-114, 100], [10, 106]]) {
-    RR(c, x - 11, y - 1, 22, 4.5, 2, 'rgba(32,18,12,0.22)');
-    RR(c, x - 11, y - 2.5, 22, 4.5, 2, '#dce2ec');
-  }
-  // Simple flat-cel side mirror
-  PG(c, [132, 96, 118, 88, 115, 92, 124, 99], '#242a36');
-  RR(c, 107, 81, 24, 12, 5.5, '#cc7c40');
-  R(c, 109, 89, 20, 3, '#222834');
-}
-
-function drawTaxiLights(c, night) {
-  // Lineless clean flat-cel taillight (matching world.js sedan)
-  c.fillStyle = '#c23c36';
-  c.beginPath(); c.moveTo(-274, 81); c.quadraticCurveTo(-244, 82, -214, 90);
-  c.quadraticCurveTo(-228, 103, -276, 100); c.closePath(); c.fill();
-  R(c, -272, 86, 44, 3, night > 0.2 ? '#ff8b78' : '#e45c50');
-  R(c, -272, 93, 24, 3, '#e8a856');
-
-  // Lineless clean flat-cel headlight + crisp LED DRL strip (matching world.js sedan)
-  c.fillStyle = '#333d4e';
-  c.beginPath(); c.moveTo(216, 102); c.quadraticCurveTo(246, 105, 268, 117);
-  c.lineTo(273, 127); c.quadraticCurveTo(246, 127, 232, 118); c.closePath(); c.fill();
-  E(c, 253, 118, 7.5, 5, night > 0.2 ? '#fff4cc' : '#8ea2b8');
-  c.beginPath(); c.moveTo(220, 104); c.quadraticCurveTo(247, 108, 268, 119);
-  c.strokeStyle = '#eef7ff'; c.lineWidth = 2.4; c.stroke();
-  if (night > 0) {
-    const beam = lin(c, 267, 0, 520, 0, [[0, rgba('#fff2d4', night * 0.20)], [1, 'rgba(255,242,212,0)']]);
-    PG(c, [268, 118, 520, 100, 520, 206, 272, 129], beam);
-    E(c, 420, 201, 126, 7, rgba('#fff2d4', night * 0.08));
-  }
+  // Thin upper window chrome accent matching world.js drawCar
+  c.strokeStyle = 'rgba(219,228,242,0.32)'; c.lineWidth = 1.2; c.stroke(TAXI_GLASS);
 }
 
 function drawTransitTaxi(c, tr, cfg, t, night) {
   c.save(); c.translate(0, -201);
   c.lineJoin = 'round'; c.lineCap = 'round';
-  // Calm muted Seoul-taxi matte ochre-orange (exact 3-plane flat-cel shading grammar of world.js drawCar — NO dark outline!)
-  const bodyCol = '#cc7c40', bodyLt = '#df9a62', bodyMid = '#b86a32', bodyDk = '#8f4f24';
-  c.fillStyle = vg(c, 0, 177, [[0, bodyLt], [0.34, bodyCol], [0.74, bodyMid], [1, bodyDk]]);
+  // Calm matte Seoul-taxi ochre-orange (exact 3-plane flat-cel shading of world.js drawCar — 100% lineless!)
+  const col = '#cc7c40', lt = okMix(col, '#ffffff', 0.22), mid = okMix(col, '#000010', 0.16), dk = okMix(col, '#000010', 0.40);
+  c.fillStyle = vg(c, 12, 168, [[0, lt], [0.36, col], [0.74, mid], [1, dk]]);
   c.fill(TAXI_SHELL, 'evenodd');
 
   c.save(); c.clip(TAXI_SHELL, 'evenodd');
-  // Subtle flat-cel upper shoulder sheen
-  R(c, -285, 68, 570, 22, 'rgba(255,255,255,0.08)');
-  // Clean matte dark lower rocker skirt, rear valance & front intake (exact world.js #1c2028 grammar)
-  R(c, -285, 162, 570, 20, '#1c2028');
-  PG(c, [-282, 148, -222, 156, -214, 180, -282, 180], '#1c2028');
-  PG(c, [264, 134, 284, 132, 284, 168, 254, 168], '#191e28');
-  RR(c, 232, 144, 22, 10, 4, '#242a36');
-  RR(c, 238, 147, 10, 4, 2, night > 0.2 ? '#f5dfa6' : '#7b8798');
-  // Clean matte wheel arch cutouts (no double outline rings)
-  for (const x of [-177, 176]) {
-    c.beginPath(); c.arc(x, 162, 44, Math.PI, 2 * Math.PI);
-    c.lineTo(x + 44, 182); c.lineTo(x - 44, 182); c.closePath();
-    c.fillStyle = '#12161e'; c.fill();
+  // Upper shoulder highlight band + paired character crease (exact world.js lines 556-561!)
+  R(c, -275, 86, 550, 16, 'rgba(255,255,255,0.09)');
+  c.strokeStyle = 'rgba(255,255,255,0.20)'; c.lineWidth = 1.6;
+  c.beginPath(); c.moveTo(-244, 108); c.quadraticCurveTo(-10, 114, 232, 122); c.stroke();
+  c.strokeStyle = 'rgba(0,0,16,0.20)'; c.lineWidth = 1.4;
+  c.beginPath(); c.moveTo(-244, 111); c.quadraticCurveTo(-10, 117, 232, 125); c.stroke();
+
+  // Clean dark lower rocker skirt, rear diffuser & front chin splitter (exact world.js lines 568-571!)
+  R(c, -275, 150, 550, 22, '#161a22');
+  for (let f = 0; f < 3; f++) R(c, -262 + f * 12, 152, 4, 14, '#2a303e');
+  R(c, 206, 156, 70, 6, '#10131a');
+
+  // Subtle Korean taxi waist accent band (clean minimal flat stripe, no noisy checkerboard!)
+  R(c, -148, 126, 286, 6, '#ead8b8');
+  for (let i = 0; i < 18; i++) R(c, -148 + i * 16, 126, 8, 6, '#262b36');
+
+  // Exact world.js CAR_SPECS.sedan horizon LED DRL headlight + sleek wrap-around LED tail strip!
+  c.strokeStyle = '#eef8ff'; c.lineWidth = 3.2;
+  c.beginPath(); c.moveTo(212, 108); c.lineTo(268, 125); c.stroke();
+  RR(c, 234, 128, 34, 8, 3, '#1f2533');
+  c.strokeStyle = night > 0.2 ? '#ff6454' : '#e0362e'; c.lineWidth = 4.2;
+  c.beginPath(); c.moveTo(-270, 106); c.lineTo(-214, 100); c.stroke();
+
+  // Soft minimal door shut lines
+  c.strokeStyle = 'rgba(20,12,8,0.20)'; c.lineWidth = 1.1;
+  c.beginPath();
+  c.moveTo(-142, 94); c.lineTo(-124, 150);
+  c.moveTo(-14, 94); c.lineTo(-14, 150);
+  c.moveTo(122, 95); c.lineTo(120, 150);
+  c.stroke();
+
+  // Clean wheel-well cutouts
+  for (const x of [-174, 174]) {
+    c.beginPath(); c.arc(x, 162, 43, Math.PI, 2 * Math.PI);
+    c.lineTo(x + 43, 174); c.lineTo(x - 43, 174); c.closePath();
+    c.fillStyle = '#0f131a'; c.fill();
   }
-  if (night) R(c, -285, 0, 570, 180, rgba('#141c2e', 0.18 * night));
+  if (night) R(c, -275, 10, 550, 165, rgba('#141c2e', 0.16 * night));
   c.restore();
+
+  // Subtle flat door handles & sleek painted side mirror
+  for (const [x, y] of [[-110, 105], [14, 107]]) RR(c, x - 10, y - 2, 20, 3.8, 1.8, '#dbe2ec');
+  RR(c, 114, 86, 20, 9, 4.5, col);
+  R(c, 116, 92, 16, 2.5, '#1d2330');
+
+  // Night headlight road beam
+  if (night > 0) {
+    const beam = lin(c, 265, 0, 520, 0, [[0, rgba('#fff2d4', night * 0.20)], [1, 'rgba(255,242,212,0)']]);
+    PG(c, [266, 122, 520, 100, 520, 204, 269, 132], beam);
+    E(c, 420, 201, 122, 7, rgba('#fff2d4', night * 0.08));
+  }
 
   drawTaxiCabin(c, cfg, tr, t, night);
-  drawTaxiDoors(c);
-  drawTaxiLights(c, night);
-  for (const x of [-177, 176]) drawTransitWheel(c, x, 162, TRANSIT_WHEEL_RADIUS.taxi, tr.wheel);
+  for (const x of [-174, 174]) drawTransitWheel(c, x, 162, TRANSIT_WHEEL_RADIUS.taxi, tr.wheel);
 
-  // Clean upright door label & lineless matte TAXI roof lantern
-  c.save(); c.translate(48, 141); c.scale(tr.dir || 1, 1);
-  T(c, '초아택시', 0, 0, 11, 'rgba(38,24,18,0.72)', 700);
+  // Upright clean door text & sleek low-profile TAXI roof cap
+  c.save(); c.translate(46, 141); c.scale(tr.dir || 1, 1);
+  T(c, '초아택시', 0, 0, 10.5, 'rgba(34,22,16,0.72)', 700);
   c.restore();
   c.scale(tr.dir || 1, 1);
-  RR(c, -35, -4, 70, 5, 2.5, '#262c38');
-  RR(c, -30, -22, 60, 19, 5, night > 0.25 ? '#f8e6a2' : '#ecd07e');
-  R(c, -24, -20, 48, 2.5, 'rgba(255,255,255,0.45)');
-  T(c, 'TAXI', 0, -12, 12.5, '#252834', 800);
-  if (night > 0.2) Lights.glow(0, -12, 56, '#ffd870', 0.30 * night);
+  RR(c, -31, 8, 62, 4.5, 2, '#222834');
+  RR(c, -27, -8, 54, 17, 5, night > 0.25 ? '#f6e49e' : '#ebd07e');
+  T(c, 'TAXI', 0, 1, 11.5, '#232632', 800);
+  if (night > 0.2) Lights.glow(0, 0, 52, '#ffd870', 0.28 * night);
   c.restore();
 }
 
