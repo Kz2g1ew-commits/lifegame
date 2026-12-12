@@ -461,11 +461,8 @@ PLACE_ACT.prop.sbench = ['앉아서 쉬기', () => fade(() => { G.minutes += 30;
 // ---- actions, items, shops (merged into main.js tables) ----
 PLACE_ACT.build.beachroad = () => ['해수욕장으로 내려가기', () => fade(() => { goArea('beach', 240); say('솔숲 사이 길을 내려오니 바다 냄새가 확 풍긴다.', 3); })];
 PLACE_ACT.build.bshop = () => ['매점 들르기', () => openShop('beachshop')];
-PLACE_ACT.build.shower = () => G.startLoc === 'st_beach'
-  ? ['바닷가 민박 · 샤워장', () => choose('바람곶 해변 민박', [
-      { label: '민박방에서 잠자기', sub: '무료 숙박 · 파도 소리 들으며 취침', price: 0, run: () => sleepAt('파도 소리를 자장가 삼아 민박방에서 푹 잤다.', 35) },
-      { label: '발 씻기', sub: '10분 · 모래 털어내기', price: 0, run: () => fade(() => { G.minutes += 10; say('수돗가에서 모래 묻은 발을 씻었다.' + calmMsg(relax(1)), 2); }) },
-    ])]
+PLACE_ACT.build.shower = b => G.startLoc === 'st_beach'
+  ? ['바닷가 민박 들어가기', () => fade(() => { enterRoom({ inside: 'minbak', door: b ? b.door : 1210 }); say('바람곶 바닷가 민박방에 들어왔다.', 2); })]
   : ['발 씻기', () => fade(() => { G.minutes += 10; say('수돗가에서 모래 묻은 발을 씻었다.' + calmMsg(relax(1)), 2); })];
 PLACE_ACT.build.lguard = () => ['안전요원에게 묻기', () => {
   const h = G.minutes / 60, ok = h >= 9 && h < 18;

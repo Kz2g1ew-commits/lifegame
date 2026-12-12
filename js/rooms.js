@@ -35,6 +35,46 @@ const ROOMS = { // library: interiors.js
     blocks: [{ x0: 1056, x1: 1324, y1: 628 }],
     acts: [{ x: 275, id: 'exit', label: '나가기' }, { x: 580, id: 'tv', label: 'TV 보기' }, { x: 910, id: 'desk', label: '책상' }, { x: 1190, id: 'bed', label: '잠자기' }],
   },
+  rooftop: {
+    name: '달빛 상점가 옥탑방', w: 1460, side: 150, door: 270, refl: 0.05, tile: 48, paper: 'stripe',
+    ceil: ['#6f6458', '#a89986'], wall: ['#d4c8b6', '#bba992'], dado: ['#7a624c', '#5e4a38'], sideW: ['#8d7b68', '#b5a38c'],
+    floor: [[0, '#9c7858'], [0.3, '#806046'], [1, '#443022']],
+    lamps: [{ x: 730, kind: 'pendant' }], lampCol: '#ffe0b2',
+    blocks: [{ x0: 1030, x1: 1280, y1: 626 }],
+    acts: [
+      { x: 270, id: 'exit', label: '옥탑방 나가기' },
+      { x: 555, id: 'tv', label: 'TV 보기' },
+      { x: 715, id: 'terrace', label: '옥상 창가 바람 쐬기' },
+      { x: 885, id: 'desk', label: '책상' },
+      { x: 1155, id: 'bed', label: '잠자기' },
+    ],
+  },
+  farmhouse: {
+    name: '들녘 시골 농가', w: 1460, side: 150, door: 270, refl: 0.04, tile: 54, paper: 'hanji', planks: 84,
+    ceil: ['#6e5640', '#9c8062'], wall: ['#dfd3ba', '#c8b89b'], dado: ['#70523a', '#543c28'], sideW: ['#8e7356', '#b8a286'],
+    floor: [[0, '#b58d58'], [0.3, '#9a7446'], [1, '#523b22']],
+    lamps: [{ x: 730, kind: 'flush' }], lampCol: '#ffdfaa',
+    blocks: [{ x0: 742, x1: 898, y0: 540, y1: 586 }, { x0: 1035, x1: 1255, y1: 616 }],
+    acts: [
+      { x: 270, id: 'exit', label: '마당으로 나가기' },
+      { x: 535, id: 'tv', label: 'TV 보기' },
+      { x: 820, id: 'farmtea', label: '마루에서 보리차 마시기' },
+      { x: 1145, id: 'bed', label: '이불 펴고 잠자기' },
+    ],
+  },
+  minbak: {
+    name: '바람곶 바닷가 민박', w: 1380, side: 150, door: 270, refl: 0.05, tile: 50, planks: 80,
+    ceil: ['#7c7468', '#b8aa98'], wall: ['#dae4e6', '#c0cfd4'], dado: ['#866a50', '#664e3a'], sideW: ['#968c82', '#b9c6ca'],
+    floor: [[0, '#b49068'], [0.3, '#987654'], [1, '#523c28']],
+    lamps: [{ x: 690, kind: 'flush' }], lampCol: '#fff0d4',
+    blocks: [{ x0: 990, x1: 1210, y1: 620 }],
+    acts: [
+      { x: 270, id: 'exit', label: '해변으로 나가기' },
+      { x: 520, id: 'tv', label: 'TV 보기' },
+      { x: 795, id: 'washfeet', label: '수돗가에서 모래 씻기' },
+      { x: 1100, id: 'bed', label: '민박방에서 잠자기' },
+    ],
+  },
   market: { // basement of an empty building, reached by a ladder up from the sewer; upstairs door is locked
     name: '지하 암시장', w: 1950, side: 150, door: 290, refl: 0.05, tile: 90,
     ceil: ['#141416', '#2a2a2e'], wall: ['#5a5650', '#46423e'], dado: ['#2e2c2a', '#22201e'], sideW: ['#2a2826', '#4a4642'],
@@ -345,6 +385,173 @@ const ROOM_ART = {
       ];
     },
   },
+  rooftop: {
+    wall(c, RM, st, p, vx) {
+      // Exposed rooftop ceiling beam accent
+      R(c, RM.side, RT + 10, RM.w - 2 * RM.side, 9, '#5e4b3a'); R(c, RM.side, RT + 19, RM.w - 2 * RM.side, 2, 'rgba(0,0,16,0.22)');
+      // Steel rooftop entry door (with small frosted top pane)
+      panelDoor(c, 215, RF - 224, 108, 224, '#566474', { casing: '#3a424e', panels: 2, knob: 1 });
+      R(c, 232, RF - 208, 74, 42, '#9eb4c4'); R(c, 234, RF - 206, 70, 38, vg(c, RF - 206, RF - 168, [[0, '#c8dce8'], [1, '#8ba4b8']]));
+      // Compact shoe cabinet & umbrella stand
+      floorBox(c, p, vx, 344, 418, RF + 2, RF + 22, 0, 62, { front: '#6c5642', top: '#8c7258', side: '#4e3e2e' });
+      fronts(c, p, 346, 416, RF + 22, 4, 60, 2, 1, '#c8b890', 1);
+      // Wall clock
+      const m = st.minutes;
+      E(c, 456, 236, 22, 22, '#3e342c'); E(c, 456, 236, 18.5, 18.5, '#f2ead8');
+      for (const [a, len, wd] of [[(m / 720) * Math.PI * 2, 10, 2.5], [(m % 60) / 60 * Math.PI * 2, 15, 1.8]]) { c.save(); c.translate(456, 236); c.rotate(a); R(c, -wd / 2, -len, wd, len, '#2a2230'); c.restore(); }
+      // TV on low birch cabinet
+      floorBox(c, p, vx, 462, 646, RF + 2, RF + 28, 0, 46, { front: [[0, '#6a523e'], [1, '#4c3a2b']], top: '#8a6c52', side: '#463426' });
+      fronts(c, p, 464, 644, RF + 28, 4, 42, 3, 1, '#c8b890');
+      const tv = p(484, RF + 12, 46), tvw = 140 * tv[2], tvh = 88 * tv[2];
+      R(c, tv[0] + tvw / 2 - 16, tv[1] - 4, 32, 4, '#22202a'); R(c, tv[0] + tvw / 2 - 3, tv[1] - 9, 6, 7, '#22202a');
+      R(c, tv[0], tv[1] - tvh, tvw, tvh - 7, '#18161e');
+      R(c, tv[0] + 4, tv[1] - tvh + 4, tvw - 8, tvh - 15, st.tvOn ? vg(c, tv[1] - tvh, tv[1], [[0, '#8ab8d8'], [1, '#4a78a8']]) : vg(c, tv[1] - tvh, tv[1], [[0, '#2c303e'], [1, '#1a1c24']]));
+      if (st.tvOn) { R(c, tv[0] + 18, tv[1] - tvh + 16, 52, 34, rgba('#e8d0a0', 0.48)); Lights.glow(tv[0] + tvw / 2, tv[1] - tvh / 2, 170, '#a8c8f0', 0.16); }
+      // Wide panoramic rooftop window overlooking Dalbit shopping street
+      const wx = 678, wy = 198, ww = 310, wh = 178;
+      winHole(c, st, wx, wy, ww, wh, '#ece3d2', 7, true);
+      R(c, wx + ww / 2 - 3, wy, 6, wh, '#ece3d2');
+      // Rooftop terrace railing visible outside the lower window
+      R(c, wx, wy + wh - 34, ww, 3, 'rgba(60,68,78,0.65)');
+      for (let rx = wx + 22; rx < wx + ww; rx += 28) R(c, rx, wy + wh - 34, 2, 34, 'rgba(60,68,78,0.55)');
+      for (const x0 of [wx - 28, wx + ww + 4]) { R(c, x0, wy - 18, 24, wh + 34, vg(c, wy, wy + wh, [[0, '#5a6a7e'], [1, '#3b4858']])); R(c, x0 + 11, wy - 18, 1.5, wh + 34, 'rgba(0,0,20,0.2)'); }
+      R(c, wx - 34, wy - 22, ww + 68, 4, '#5a4636');
+      // Compact desk under right half of window + warm lamp
+      floorBox(c, p, vx, 796, 972, RF + 2, RF + 32, 0, 74, { front: [[0, '#86684c'], [1, '#664c36']], top: '#a2805d', side: '#543c2c' });
+      fronts(c, p, 906, 968, RF + 32, 4, 70, 1, 3, '#d8c8a0');
+      chairBack(c, p, vx, 842, RF + 36, '#3a3e4a', { cushion: '#78624e' });
+      floorBox(c, p, vx, 816, 858, RF + 8, RF + 22, 74, 7, { front: '#4a5a7a', top: '#5e7296' });
+      const lp = p(944, RF + 14, 74); R(c, lp[0] - 1.5, lp[1] - 38, 3, 38, '#2a2230'); PG(c, [lp[0] - 15, lp[1] - 38, lp[0] + 15, lp[1] - 38, lp[0] + 8, lp[1] - 53, lp[0] - 8, lp[1] - 53], '#e4be74'); Lights.glow(lp[0], lp[1] - 28, 68, '#ffd68c', 0.25);
+      // Cork memo board & hanging shelf above bed
+      plaque(c, 1086, 238, 134, 78, [[0, '#b6966e'], [1, '#987a56']], '#584434', 5);
+      R(c, 1102, 254, 34, 24, '#efe9dc'); R(c, 1148, 250, 44, 28, '#d4e0ec'); R(c, 1118, 286, 62, 18, '#e8d8b0');
+      R(c, 1044, 342, 224, 5, '#5e4836');
+    },
+    floor(c, RM, st, p, vx) {
+      return [
+        { y: 0, draw: () => {
+          quad(c, p(530, 524), p(845, 524), p(845, 598), p(530, 598), rgba('#5e6878', 0.48));
+          quad(c, p(542, 530), p(833, 530), p(833, 592), p(542, 592), rgba('#8694a8', 0.28));
+          pottedPlant(c, p, vx, 712, RF + 24, 0.78, '#b87654');
+        } },
+        { y: 620, draw: () => { // cozy rooftop single/queen bed
+          const m = p(1155, 620); softShadow(c, m[0], m[1], 158, 13, 0.34);
+          const wood = { front: [[0, '#6a503c'], [1, '#4a3626']], top: '#7e6048', side: '#463224' };
+          floorBox(c, p, vx, 1030, 1280, RF + 2, RF + 12, 0, 88, wood);
+          floorBox(c, p, vx, 1034, 1276, RF + 12, 620, 0, 28, wood);
+          floorBox(c, p, vx, 1040, 1270, RF + 12, 614, 28, 19, { front: '#dbd6dc', top: '#efebf0', side: '#c8c3cc' });
+          floorBox(c, p, vx, 1062, 1248, RF + 16, RF + 42, 47, 10, { front: '#e4dede', top: '#f6f2f0', side: '#d2ccc8' });
+          floorBox(c, p, vx, 1036, 1274, 534, 618, 28, 22, { front: [[0, '#4c665c'], [1, '#364a42']], top: '#5a786c', side: '#32443c' });
+        } },
+      ];
+    },
+  },
+  farmhouse: {
+    wall(c, RM, st, p, vx) {
+      // Exposed wooden rafters along ceiling line
+      R(c, RM.side, RT + 8, RM.w - 2 * RM.side, 12, '#5a402c'); R(c, RM.side, RT + 20, RM.w - 2 * RM.side, 2, 'rgba(0,0,16,0.22)');
+      // Wooden rural entrance door
+      panelDoor(c, 215, RF - 222, 110, 222, '#7d5b3e', { casing: '#523a26', panels: 2, knob: 1 });
+      // Low wooden shoe step
+      floorBox(c, p, vx, 344, 412, RF + 2, RF + 24, 0, 22, { front: '#6c4e34', top: '#8a6848', side: '#4c3624' });
+      // Wall clock + rural wall calendar
+      const m = st.minutes;
+      E(c, 456, 232, 22, 22, '#4a3524'); E(c, 456, 232, 18.5, 18.5, '#f4ecd8');
+      for (const [a, len, wd] of [[(m / 720) * Math.PI * 2, 10, 2.5], [(m % 60) / 60 * Math.PI * 2, 15, 1.8]]) { c.save(); c.translate(456, 232); c.rotate(a); R(c, -wd / 2, -len, wd, len, '#2a2230'); c.restore(); }
+      plaque(c, 504, 210, 74, 86, [[0, '#f4efe2'], [1, '#e4dcc8']], '#6c4e34', 3);
+      R(c, 504, 210, 74, 20, '#3a6e4a'); T(c, '들녘 농협', 541, 220, 9.5, '#f2eee4', 700);
+      T(c, String(G.day || 1), 541, 258, 22, '#2a3028', 800);
+      // Retro TV on wooden chest
+      floorBox(c, p, vx, 450, 616, RF + 2, RF + 28, 0, 52, { front: [[0, '#6e4f34'], [1, '#4f3824']], top: '#8c694a', side: '#44301e' });
+      fronts(c, p, 454, 612, RF + 28, 6, 48, 2, 2, '#c8b48a', 1);
+      const tv = p(480, RF + 12, 52), tvw = 108 * tv[2], tvh = 76 * tv[2];
+      RR(c, tv[0], tv[1] - tvh, tvw, tvh, 5, '#302c2a');
+      R(c, tv[0] + 6, tv[1] - tvh + 6, tvw - 22, tvh - 14, st.tvOn ? vg(c, tv[1] - tvh, tv[1], [[0, '#8cb8d0'], [1, '#4b769c']]) : '#1f2228');
+      E(c, tv[0] + tvw - 9, tv[1] - tvh + 20, 4, 4, '#6e6a64'); E(c, tv[0] + tvw - 9, tv[1] - tvh + 34, 4, 4, '#6e6a64');
+      if (st.tvOn) Lights.glow(tv[0] + tvw * 0.45, tv[1] - tvh / 2, 150, '#a8c8e8', 0.16);
+      // Wide Korean lattice window overlooking rural fields
+      const wx = 660, wy = 204, ww = 310, wh = 172;
+      winHole(c, st, wx, wy, ww, wh, '#684c34', 7, true);
+      R(c, wx + ww / 2 - 3, wy, 6, wh, '#684c34');
+      for (const gx of [wx + ww * 0.25, wx + ww * 0.75]) R(c, gx - 1, wy, 2, wh, 'rgba(104,76,52,0.72)');
+      for (const gy of [wy + wh * 0.34, wy + wh * 0.68]) R(c, wx, gy - 1, ww, 2, 'rgba(104,76,52,0.72)');
+      // Traditional dark-wood wardrobe (장롱) behind sleeping mat
+      floorBox(c, p, vx, 1044, 1254, RF + 2, RF + 26, 0, 178, { front: [[0, '#62422c'], [1, '#462e1e']], top: '#785238', side: '#3e281a' });
+      fronts(c, p, 1048, 1250, RF + 26, 12, 168, 3, 1, '#c8a862', 1);
+      // Framed mountain ink painting above window/wardrobe
+      plaque(c, 1084, 212, 130, 62, [[0, '#ece4d0'], [1, '#d8ceb6']], '#4e3826', 4);
+      PG(c, [1092, 266, 1126, 236, 1158, 256, 1188, 230, 1210, 266], 'rgba(60,72,62,0.52)');
+    },
+    floor(c, RM, st, p, vx) {
+      return [
+        { y: 0, draw: () => {
+          // Straw floor mat (돗자리) under low table
+          quad(c, p(695, 520), p(945, 520), p(945, 608), p(695, 608), rgba('#b89a64', 0.62));
+          quad(c, p(703, 525), p(937, 525), p(937, 603), p(703, 603), rgba('#d0b47c', 0.42));
+        } },
+        { y: 586, draw: () => { // low wooden Korean table (앉은뱅이 상) with barley tea kettle & cup
+          const m = p(820, 586); softShadow(c, m[0], m[1], 102, 10, 0.28);
+          floorBox(c, p, vx, 742, 898, 540, 586, 0, 26, { front: [[0, '#785236'], [1, '#583b26']], top: '#946a48', side: '#4c3220' });
+          const kt = p(796, 558, 26); RR(c, kt[0] - 11, kt[1] - 18, 22, 18, 5, '#c4a44a'); R(c, kt[0] - 6, kt[1] - 21, 12, 3, '#a48636');
+          const cp = p(844, 566, 26); RR(c, cp[0] - 5, cp[1] - 9, 10, 9, 2, '#e8e2d4');
+        } },
+        { y: 616, draw: () => { // Korean floor mattress & quilt (요와 이불)
+          const m = p(1145, 616); softShadow(c, m[0], m[1], 145, 11, 0.26);
+          floorBox(c, p, vx, 1035, 1255, RF + 28, 616, 0, 12, { front: '#d8ceb8', top: '#ebe2cf', side: '#bfb49c' }); // yo mat
+          floorBox(c, p, vx, 1066, 1224, RF + 32, RF + 56, 12, 10, { front: '#e2dac8', top: '#f4eee0', side: '#cdc4b0' }); // pillow
+          floorBox(c, p, vx, 1038, 1252, 536, 614, 10, 14, { front: [[0, '#8c4c42'], [1, '#68362e']], top: '#a45c50', side: '#5e2e28' }); // warm quilt
+        } },
+      ];
+    },
+  },
+  minbak: {
+    wall(c, RM, st, p, vx) {
+      panelDoor(c, 215, RF - 222, 108, 222, '#8a6c4e', { casing: '#5c4632', panels: 2, knob: 1 });
+      // Coastal towel rack & beach sandals shelf
+      R(c, 344, 314, 72, 4, '#5c4632');
+      R(c, 354, 318, 20, 46, '#e8eef2'); R(c, 354, 350, 20, 6, '#487ea6');
+      R(c, 384, 318, 20, 42, '#f0e4c8');
+      // Small retro TV & oscillating fan on cabinet
+      floorBox(c, p, vx, 444, 602, RF + 2, RF + 26, 0, 48, { front: [[0, '#785e46'], [1, '#584432']], top: '#94785c', side: '#4c3a2a' });
+      fronts(c, p, 446, 600, RF + 26, 4, 44, 2, 1, '#d4c8aa');
+      const tv = p(464, RF + 12, 48), tvw = 104 * tv[2], tvh = 68 * tv[2];
+      R(c, tv[0], tv[1] - tvh, tvw, tvh - 6, '#1a1e26');
+      R(c, tv[0] + 4, tv[1] - tvh + 4, tvw - 8, tvh - 14, st.tvOn ? vg(c, tv[1] - tvh, tv[1], [[0, '#8ac0dc'], [1, '#487ca8']]) : '#242a34');
+      if (st.tvOn) Lights.glow(tv[0] + tvw / 2, tv[1] - tvh / 2, 145, '#9ed0f0', 0.16);
+      // Electric fan next to TV
+      const fn = p(584, RF + 14, 48); R(c, fn[0] - 8, fn[1] - 4, 16, 4, '#cfd8de'); R(c, fn[0] - 1.5, fn[1] - 28, 3, 24, '#b8c4cc');
+      E(c, fn[0], fn[1] - 34, 13, 13, '#dce4ea'); E(c, fn[0], fn[1] - 34, 10, 10, '#6a9ab8'); E(c, fn[0], fn[1] - 34, 3, 3, '#eef4f8');
+      // Wide ocean-view window with light coastal curtains
+      const wx = 660, wy = 202, ww = 280, wh = 172;
+      winHole(c, st, wx, wy, ww, wh, '#eceae2', 7, true);
+      R(c, wx + ww / 2 - 2.5, wy, 5, wh, '#eceae2');
+      for (const x0 of [wx - 28, wx + ww + 4]) { R(c, x0, wy - 18, 24, wh + 32, vg(c, wy, wy + wh, [[0, '#72a4be'], [1, '#4e7d98']])); R(c, x0 + 11, wy - 18, 1.5, wh + 32, 'rgba(0,0,20,0.16)'); }
+      R(c, wx - 34, wy - 22, ww + 68, 4, '#7a624a');
+      // Small wooden desk / washbasin mirror area under window
+      floorBox(c, p, vx, 728, 864, RF + 2, RF + 28, 0, 68, { front: [[0, '#886c50'], [1, '#68503a']], top: '#a68868', side: '#56402e' });
+      const cup = p(768, RF + 12, 68); RR(c, cup[0] - 6, cup[1] - 12, 12, 12, 2, '#f0eee8');
+      // Seaside lighthouse framed picture above bed
+      plaque(c, 1044, 232, 110, 70, [[0, '#74a8c8'], [0.65, '#487ca0'], [1, '#e0d2b0']], '#5c4632', 5);
+      R(c, 1114, 252, 8, 30, '#d84a3e'); R(c, 1112, 250, 12, 4, '#f4f0e8');
+    },
+    floor(c, RM, st, p, vx) {
+      return [
+        { y: 0, draw: () => {
+          quad(c, p(530, 526), p(830, 526), p(830, 598), p(530, 598), rgba('#5688a4', 0.44));
+          quad(c, p(542, 532), p(818, 532), p(818, 592), p(542, 592), rgba('#c8dce6', 0.28));
+        } },
+        { y: 618, draw: () => {
+          const m = p(1100, 618); softShadow(c, m[0], m[1], 144, 13, 0.32);
+          const wood = { front: [[0, '#7c6044'], [1, '#58422e']], top: '#967658', side: '#523e2c' };
+          floorBox(c, p, vx, 990, 1210, RF + 2, RF + 12, 0, 86, wood);
+          floorBox(c, p, vx, 994, 1206, RF + 12, 618, 0, 28, wood);
+          floorBox(c, p, vx, 1000, 1200, RF + 12, 612, 28, 18, { front: '#dce2e6', top: '#f0f4f6', side: '#c6ced4' });
+          floorBox(c, p, vx, 1020, 1180, RF + 16, RF + 42, 46, 10, { front: '#e4e8ec', top: '#f6f8fa', side: '#d0d6dc' });
+          floorBox(c, p, vx, 996, 1204, 534, 616, 28, 22, { front: [[0, '#3a668c'], [1, '#284a68']], top: '#4a7ba4', side: '#24425e' });
+        } },
+      ];
+    },
+  },
   market: {
     wall(c, RM, st, p, vx) {
       const L = RM.side, w = RM.w - 2 * L;
@@ -463,7 +670,8 @@ const ROOM_ART = {
 // ---- per-frame: blit cached shell and wall, mirror the wall on the floor, depth-sort floor items with the player ----
 function drawRoom(c, rc, RM, cam, st, drawPlayer) {
   const shell = slot('room-shell:' + RM.id, 'static', RM.w, H, cc => roomShell(cc, RM));
-  const wall = slot('room-wall:' + RM.id, `${st.tvOn}|${Math.floor(st.minutes)}|${Math.round(st.k * K_STEPS)}`, RM.w, H, cc => roomWall(cc, RM, st));
+  const upKey = typeof G !== 'undefined' && G.homeUps ? G.homeUps.length : 0;
+  const wall = slot('room-wall:' + RM.id, `${st.tvOn}|${Math.floor(st.minutes)}|${Math.round(st.k * K_STEPS)}|${upKey}`, RM.w, H, cc => roomWall(cc, RM, st));
   blit(c, shell, 0, 0, cam, W);
   rc.setTransform(1, 0, 0, 1, 0, 0); rc.clearRect(0, 0, W / 4, H / 4);
   rc.drawImage(wall.cv, cam * wall.sc, 0, W * wall.sc, wall.cv.height, 0, 0, W / 4, H / 4);

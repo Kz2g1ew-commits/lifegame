@@ -201,11 +201,10 @@ PLACE_ACT.build.frealty = () => ['들녘 부동산 매물 보기', () => {
 }];
 PLACE_ACT.build.coop = () => ['농자재·씨앗 사기', () => openShop('coop')];
 PLACE_ACT.build.plot = () => ['내 밭 돌보기', openFarmPlotMenu];
-PLACE_ACT.build.farmhouse = () => {
+PLACE_ACT.build.farmhouse = b => {
   const F = ensureFarm();
   if (F.lands.includes('land_house') || G.startLoc === 'st_farm') {
-    const owned = F.lands.includes('land_house');
-    return ['들녘 농가에서 잠자기', () => sleepAt(owned ? '내 시골 농가에서 맑은 공기를 마시며 푹 잤다.' : '시골 빈집 마루에서 풀벌레 소리를 들으며 푹 잤다.', owned ? 45 : 34)];
+    return ['들녘 농가 들어가기', () => fade(() => { enterRoom({ inside: 'farmhouse', door: b ? b.door : 18190 }); say('들녘 시골 농가에 들어왔다.', 2); })];
   }
   return ['대문 두드리기', () => say('빈집이다. 들녘 부동산에서 매입하면 내 농가로 쓸 수 있다.', 3)];
 };

@@ -325,7 +325,8 @@ function useQuick(idx) {
 }
 autoFillQuick();
 initMarket();
-ROOMS.home.acts.push({ x: 400, id: 'parcel', label: '문 앞 배달 가져오기', when: () => G.orders.some(o => o.arrived) }); // delivery only ever comes here
+ROOMS.home.acts.push({ x: 400, id: 'parcel', label: '문 앞 배달 가져오기', when: () => hasArrivedOrderFor('home') });
+if (ROOMS.rooftop) ROOMS.rooftop.acts.push({ x: 392, id: 'parcel', label: '문 앞 배달 가져오기', when: () => hasArrivedOrderFor('rooftop') });
 // stress 0..100: work adds it, sleep, rest and a good meal take it off. Above 50 it eats into max HP.
 const addStress = v => { G.stress = clamp(G.stress + (v > 0 ? v * stressMul() : v), 0, 100); }; // traits: 강심장 / 예민함 (intro.js)
 // Unwinding (rests, food, swims, views) wears off within a day: each one counts for 0.7× the one before it, back to
@@ -433,7 +434,7 @@ const dialog = (name, lines, onDone) => openUI('dialog', { name, lines, i: 0, on
 const openShop = id => openUI('shop', SHOPS[id]);
 const openMenu = (tab = 0) => openUI('menu', { tab, col: 0, row: 0 });
 const choose = (title, opts, extra) => openUI('choice', { title, opts, ...extra }); // opts: [{ label, sub, price, run }]
-const flash = s => { G.ui.flash = s; G.ui.flashT = now; };
+const flash = s => { if (!G.ui) return say(s, 2.5); G.ui.flash = s; G.ui.flashT = now; };
 const cycle = (sel, n, I) => (sel + (I.down ? 1 : 0) - (I.up ? 1 : 0) + n) % n;
 const roomOf = id => ROOMS[id];
 const worldW = () => (G.inside ? roomOf(G.inside).w : WORLD_W);
@@ -700,6 +701,9 @@ const BUILD_ACT = {
     { label: '지하철 타러 내려가기', sub: '초아선 대합실', price: 0, run: () => fade(() => { G.metroStation = 0; G.metroPaid = false; goArea('metro', 240); say('초아역 지하 대합실로 내려왔다.', 2); }) },
   ])],
   fstation: () => ['기차표 사기', () => choose('들녘역 (무인역)', [TRAIN_TOWN])],
+  apt: b => (!G.startLoc || G.startLoc === 'st_apt' || (G.estate && G.estate.includes('home')))
+    ? ['들어가기', () => fade(() => { enterRoom(b); say('햇살맨션 101호에 들어왔다.', 2); })]
+    : ['초인종 누르기', () => say('잠겨 있다. (도심 원룸 출발 또는 초아 부동산에서 햇살맨션 101호 매입 시 입주 가능)', 3.5)],
   villa: () => ['초인종 누르기', () => say('아무도 나오지 않는다.')],
   frealty: () => ['매물 보기', () => dialog('들녘 부동산', ['어이구, 손님이네. 앉아요, 앉아.', '길가 밭 300평 · 200만 원. 물 대기 좋아.', '저수지 옆 논 600평 · 400만 원.', '빈 농가 · 1,000만 원. 지붕만 손보면 돼.', '돈 마련되면 다시 와요. 도장은 그때 찍지.'])],
   clubhouse: () => ['둘러보기', () => dialog('푸른언덕 CC', ['회원제 골프장입니다. 회원이 아니면 들어갈 수 없습니다.', '캐디·코스 관리 직원은 수시로 뽑고 있어요.'])],
@@ -841,7 +845,7 @@ const ROOM_ACT = {
   order: a => openShop(a.shop),
   shopOpen: a => openShop(a.shop),
   work: a => workAt(a.job),
-  parcel: () => pickupOrders(),
+  parcel: () => pickupOrders(G.inside || 'home'),
   treat: () => {
     const isStaff = !!(G.jobs.nurse || G.jobs.doctor);
     const treatPrice = isStaff ? 12500 : 25000;

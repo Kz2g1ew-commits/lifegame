@@ -236,8 +236,38 @@ function stockSignal(s) {
   return ['• 횡보 구간', UIC.dim];
 }
 
-// ---------- delivery orders (to the front door of home only) ----------
-const DELIVERY_FEE = 3000, HOME_ADDR = '햇살맨션 101호 (문 앞)';
+// ---------- delivery orders (urban town residences only: 햇살맨션 101호 or 달빛 상점가 옥탑방) ----------
+const DELIVERY_FEE = 3000;
+const HOME_ADDRS = {
+  home:    '햇살맨션 101호 (문 앞)',
+  rooftop: '달빛 상점가 옥탑방 (문 앞)',
+};
+function urbanHomes() {
+  const res = [];
+  const ownHome = !!(G.estate && G.estate.includes('home'));
+  const isApt = !G.startLoc || G.startLoc === 'st_apt';
+  if (isApt || ownHome) res.push('home');
+  if (G.startLoc === 'st_shop') res.push('rooftop');
+  return res;
+}
+function deliveryTarget() {
+  if (AREA.id !== 'town') {
+    return { ok: false, reason: '시골·외곽·특수 구역은 배달 불가 지역입니다. (초아동 도심 전용)' };
+  }
+  const homes = urbanHomes();
+  if (!homes.length) {
+    return { ok: false, reason: '초아동 도심 내 배달 받을 집이 없습니다. (햇살맨션 매입 시 이용 가능)' };
+  }
+  let roomId = homes[0];
+  if (G.inside && homes.includes(G.inside)) roomId = G.inside;
+  else if (homes.length > 1) {
+    roomId = wdist(player.x, 33470) <= wdist(player.x, 49100) ? 'rooftop' : 'home';
+  }
+  return { ok: true, roomId, addr: HOME_ADDRS[roomId] };
+}
+function hasArrivedOrderFor(roomId) {
+  return G.orders.some(o => o.arrived && (o.dest ? o.dest === roomId : roomId === 'home'));
+}
 const DELIVER_FROM = [
   { id: 'burger', name: '한입버거', open: [10, 24], items: ['bset', 'cheese', 'fries', 'cola'] },
   { id: 'korean', name: '들마루 식당', open: [7, 22], items: ['kimchi', 'doenjang', 'jeyuk', 'sundubu'] },
@@ -249,25 +279,32 @@ const DELIVER_FROM = [
 ];
 const cartTotal = cart => Object.entries(cart).reduce((t, [id, n]) => t + ITEMS[id].price * n, 0);
 function placeOrder(R0, cart) {
+  const tgt = deliveryTarget();
+  if (!tgt.ok) return flash(tgt.reason);
   const n = Object.values(cart).reduce((a, b) => a + b, 0);
   if (!n) return flash('메뉴를 먼저 담아야 한다.');
   const total = cartTotal(cart) + DELIVERY_FEE;
   if (G.money < total) return flash('잔액이 모자라다.');
   G.money -= total; const mins = 25 + Math.round(Math.random() * 20);
-  G.orders.push({ from: R0.name, list: Object.entries(cart).filter(([, k]) => k), eta: absMin() + mins, arrived: false });
+  G.orders.push({ from: R0.name, dest: tgt.roomId, addr: tgt.addr, list: Object.entries(cart).filter(([, k]) => k), eta: absMin() + mins, arrived: false });
   for (const k in cart) delete cart[k];
-  flash(`주문 완료 · 약 ${mins}분 뒤 도착`);
+  flash(`주문 완료 · ${tgt.roomId === 'rooftop' ? '옥탑방' : '101호'} 약 ${mins}분 뒤 도착`);
 }
 function ordersTick() {
-  for (const o of G.orders) if (!o.arrived && absMin() >= o.eta) { o.arrived = true; say(`배달 도착: ${o.from} · 햇살맨션 101호 문 앞에 두고 갔다.`, 4); }
+  for (const o of G.orders) if (!o.arrived && absMin() >= o.eta) {
+    o.arrived = true;
+    const addr = o.addr || HOME_ADDRS[o.dest || 'home'] || HOME_ADDRS.home;
+    say(`배달 도착: ${o.from} · ${addr}에 두고 갔다.`, 4);
+  }
 }
-function pickupOrders() {
+function pickupOrders(roomId = (G.inside || 'home')) {
   let got = 0, left = 0;
-  for (const o of G.orders.filter(q => q.arrived)) {
+  const match = o => o.arrived && (o.dest ? o.dest === roomId : roomId === 'home');
+  for (const o of G.orders.filter(match)) {
     for (const it of o.list) while (it[1] > 0 && bagRoom(it[0])) { addItem(it[0]); it[1]--; got++; }
     o.list = o.list.filter(it => it[1] > 0); left += o.list.length;
   }
-  G.orders = G.orders.filter(o => !o.arrived || o.list.length);
+  G.orders = G.orders.filter(o => !match(o) || o.list.length);
   say(got ? `문 앞 배달 음식을 들여왔다. (${got}개)${left ? ' 가방이 꽉 차서 일부는 그대로 두었다.' : ''}` : '가방이 꽉 찼다.', 3);
 }
 
@@ -343,7 +380,13 @@ function phoneInput(U, I) {
     if (back) U.app = 'home';
   } else if (U.app === 'order') {
     U.i = cycle(U.i, DELIVER_FROM.length, I);
-    if (I.act) { const R0 = DELIVER_FROM[U.i]; if (isOpen(R0, G.minutes / 60)) { U.app = 'menuD'; U.j = 0; U.cart = {}; } else flash(`${R0.name}: 지금은 영업 시간이 아니다.`); } else if (back) U.app = 'home';
+    if (I.act) {
+      const tgt = deliveryTarget();
+      if (!tgt.ok) return flash(tgt.reason);
+      const R0 = DELIVER_FROM[U.i];
+      if (isOpen(R0, G.minutes / 60)) { U.app = 'menuD'; U.j = 0; U.cart = {}; }
+      else flash(`${R0.name}: 지금은 영업 시간이 아니다.`);
+    } else if (back) U.app = 'home';
   } else if (U.app === 'menuD') {
     const R0 = DELIVER_FROM[U.i], n = R0.items.length + 1; U.j = cycle(U.j, n, I);
     const id = R0.items[U.j];
@@ -402,7 +445,10 @@ function drawPhone(c, G, U, now) {
     notes.push(mktOpen() ? '초아 증권 정규장 중 (09:00~15:30 · ±20% 제한)' : '초아 증권 장 마감 · 09:00 개장');
     if (G.mkt.news && absMin() - G.mkt.newsT < 180) notes.push(G.mkt.news);
     notes.push(`보유 자격증 ${(G.certs || []).length}개 · 취업 ${Object.keys(G.jobs).length}곳`);
-    for (const o of G.orders) notes.push(o.arrived ? `배달 도착: ${o.from} (문 앞)` : `배달 중: ${o.from} 약 ${Math.max(1, Math.round(o.eta - absMin()))}분`);
+    for (const o of G.orders) {
+      const tag = o.dest === 'rooftop' ? '옥탑방' : '101호';
+      notes.push(o.arrived ? `배달 도착: ${o.from} (${tag} 문 앞)` : `배달 중: ${o.from} 약 ${Math.max(1, Math.round(o.eta - absMin()))}분`);
+    }
     if (G.rider.on) notes.push(G.rider.task ? `라이더 · ${G.rider.task.stage === 'pickup' ? '픽업 ' + G.rider.task.fromName : '전달 ' + G.rider.task.to}` : '라이더 · 호출 대기 중');
     notes.slice(0, 5).forEach((s, i) => { RR(c, L, top + 188 + i * 40, Rr - L, 34, 11, 'rgba(255,255,255,0.08)'); T(c, s, L + 10, top + 205 + i * 40, 11, UIC.text, 500, 'left'); });
     foot = [[key('act'), '열기'], [key('phone'), '닫기']];
@@ -547,24 +593,41 @@ function drawPhone(c, G, U, now) {
       foot = [[key('pick'), '선택'], ['←→', '탭'], [key('cancel'), '뒤로']];
     }
   } else if (U.app === 'order') {
-    head('배달 주문'); T(c, '받는 곳: ' + HOME_ADDR, L, top + 40, 11, UIC.dim, 500, 'left');
-    DELIVER_FROM.forEach((R0, i) => {
-      const ry = top + 54 + i * 44, on = isOpen(R0, G.minutes / 60);
-      row(ry, 40, i === U.i, () => { U.i = i; if (on) { U.app = 'menuD'; U.j = 0; U.cart = {}; } else flash(`${R0.name}: 지금은 영업 시간이 아니다.`); });
-      T(c, R0.name, L + 6, ry + 20, 13.5, on ? UIC.text : UIC.faint, 600, 'left');
-      T(c, on ? '주문 가능' : `${R0.open[0]}시~${R0.open[1] % 24}시`, Rr - 4, ry + 20, 11, on ? UIC.good : UIC.faint, 600, 'right');
-    });
+    const tgt = deliveryTarget();
+    head('배달 주문', tgt.ok ? '초아동 도심' : '배달 불가');
+    if (tgt.ok) {
+      T(c, '받는 곳: ' + tgt.addr, L, top + 40, 11, UIC.dim, 500, 'left');
+      DELIVER_FROM.forEach((R0, i) => {
+        const ry = top + 54 + i * 44, on = isOpen(R0, G.minutes / 60);
+        row(ry, 40, i === U.i, () => { U.i = i; if (on) { U.app = 'menuD'; U.j = 0; U.cart = {}; } else flash(`${R0.name}: 지금은 영업 시간이 아니다.`); });
+        T(c, R0.name, L + 6, ry + 20, 13.5, on ? UIC.text : UIC.faint, 600, 'left');
+        T(c, on ? '주문 가능' : `${R0.open[0]}시~${R0.open[1] % 24}시`, Rr - 4, ry + 20, 11, on ? UIC.good : UIC.faint, 600, 'right');
+      });
+    } else {
+      RR(c, sx + 8, top + 38, sw - 16, 62, 10, 'rgba(180,68,60,0.18)');
+      c.strokeStyle = 'rgba(232,118,108,0.45)'; c.lineWidth = 1; c.beginPath(); c.roundRect(sx + 8.5, top + 38.5, sw - 17, 61, 10); c.stroke();
+      T(c, '배달 불가 구역', L + 4, top + 53, 12, '#f09088', 700, 'left');
+      wrapText(c, tgt.reason, L + 4, top + 71, Rr - L - 8, 10.5, 14, UIC.text, 500);
+      DELIVER_FROM.forEach((R0, i) => {
+        const ry = top + 110 + i * 38;
+        row(ry, 34, false, () => flash(tgt.reason));
+        T(c, R0.name, L + 6, ry + 17, 12.5, UIC.faint, 600, 'left');
+        T(c, '배달 불가', Rr - 4, ry + 17, 10.5, UIC.bad, 600, 'right');
+      });
+    }
   } else if (U.app === 'menuD') {
-    const R0 = DELIVER_FROM[U.i]; head(R0.name, `배달비 ${DELIVERY_FEE.toLocaleString('ko-KR')}원`);
+    const R0 = DELIVER_FROM[U.i], tgt = deliveryTarget();
+    head(R0.name, `배달비 ${DELIVERY_FEE.toLocaleString('ko-KR')}원`);
+    T(c, tgt.ok ? `받는 곳: ${tgt.addr}` : '배달 불가 지역', L, top + 37, 10, tgt.ok ? UIC.dim : UIC.bad, 600, 'left');
     R0.items.forEach((id, i) => {
-      const ry = top + 38 + i * 48, n = U.cart[id] || 0;
-      row(ry, 42, i === U.j, () => { U.j = i; U.cart[id] = Math.min(9, (U.cart[id] || 0) + 1); });
-      RR(c, L + 2, ry + 6, 30, 30, 8, 'rgba(255,255,255,0.10)'); itemIcon(c, id, L + 17, ry + 21, 26);
-      T(c, ITEMS[id].name, L + 42, ry + 15, 13, UIC.text, 600, 'left'); T(c, ITEMS[id].price.toLocaleString('ko-KR') + '원', L + 42, ry + 31, 11, UIC.dim, 500, 'left');
-      T(c, n ? `× ${n}` : '', Rr - 4, ry + 21, 14, UIC.accent, 700, 'right');
+      const ry = top + 50 + i * 46, n = U.cart[id] || 0;
+      row(ry, 40, i === U.j, () => { U.j = i; U.cart[id] = Math.min(9, (U.cart[id] || 0) + 1); });
+      RR(c, L + 2, ry + 5, 30, 30, 8, 'rgba(255,255,255,0.10)'); itemIcon(c, id, L + 17, ry + 20, 26);
+      T(c, ITEMS[id].name, L + 42, ry + 14, 13, UIC.text, 600, 'left'); T(c, ITEMS[id].price.toLocaleString('ko-KR') + '원', L + 42, ry + 30, 11, UIC.dim, 500, 'left');
+      T(c, n ? `× ${n}` : '', Rr - 4, ry + 20, 14, UIC.accent, 700, 'right');
     });
-    const oy = top + 38 + R0.items.length * 48 + 6, tot = cartTotal(U.cart);
-    row(oy, 44, U.j === R0.items.length, () => placeOrder(R0, U.cart)); T(c, '주문하기', L + 6, oy + 22, 15, UIC.accent, 700, 'left'); T(c, tot ? fmtMoney(tot + DELIVERY_FEE) : '', Rr - 4, oy + 22, 14, G.money >= tot + DELIVERY_FEE ? UIC.text : UIC.bad, 700, 'right');
+    const oy = top + 50 + R0.items.length * 46 + 6, tot = cartTotal(U.cart);
+    row(oy, 42, U.j === R0.items.length, () => placeOrder(R0, U.cart)); T(c, '주문하기', L + 6, oy + 21, 15, tgt.ok ? UIC.accent : UIC.faint, 700, 'left'); T(c, tot ? fmtMoney(tot + DELIVERY_FEE) : '', Rr - 4, oy + 21, 14, G.money >= tot + DELIVERY_FEE ? UIC.text : UIC.bad, 700, 'right');
     foot = [['← →', '수량'], [key('act'), '담기'], [key('cancel'), '뒤로']];
   } else if (U.app === 'rider') {
     head('라이더', G.jobs.rider ? (G.rider.on ? '운행 중' : '쉬는 중') : '미등록');

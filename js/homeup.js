@@ -15,52 +15,59 @@ const HOME_UPS = [
 
 const hasHomeUp = id => !!(typeof G !== 'undefined' && G.homeUps && G.homeUps.includes(id));
 
-// Visually render purchased furniture right inside 햇살맨션 101호!
+// Visually render purchased furniture right inside 햇살맨션 101호 & 달빛 상점가 옥탑방!
+function drawHomeUpgradesWall(c, RM, st, p, vx, cfg) {
+  if (typeof G === 'undefined' || !G.homeUps || !G.homeUps.length) return;
+  // 1. Luxury Espresso Machine on the shoe cabinet
+  if (hasHomeUp('home_espresso')) {
+    const q = p(cfg.espX, RF + 12, cfg.espZ);
+    RR(c, q[0] - 14, q[1] - 32, 28, 32, 4, '#2a303c');
+    R(c, q[0] - 10, q[1] - 28, 20, 10, '#c8d0dc');
+    E(c, q[0] - 4, q[1] - 23, 2.5, 2.5, '#5ad0a0');
+    RR(c, q[0] - 5, q[1] - 10, 10, 9, 2, '#f2eee4');
+  }
+  // 2. Home Gym Power Rack + Barbell
+  if (hasHomeUp('home_rack')) {
+    const q = p(cfg.rackX, RF + 14, 0);
+    R(c, q[0] - 34, q[1] - 156, 6, 156, '#282e3a');
+    R(c, q[0] + 28, q[1] - 156, 6, 156, '#282e3a');
+    R(c, q[0] - 34, q[1] - 156, 68, 6, '#282e3a');
+    R(c, q[0] - 46, q[1] - 96, 92, 3.5, '#c4ccd6');
+    RR(c, q[0] - 44, q[1] - 112, 8, 34, 2, '#3a4252');
+    RR(c, q[0] + 36, q[1] - 112, 8, 34, 2, '#3a4252');
+    R(c, q[0] - 26, q[1] - 22, 52, 8, '#384664');
+  }
+  // 3. Dual-Monitor High-End Workstation PC on the desk
+  if (hasHomeUp('home_pc')) {
+    const q = p(cfg.pcX, RF + 14, cfg.pcZ);
+    RR(c, q[0] - 38, q[1] - 46, 44, 30, 3, '#161c26');
+    R(c, q[0] - 35, q[1] - 43, 38, 24, '#244268');
+    RR(c, q[0] + 9, q[1] - 44, 34, 28, 3, '#161c26');
+    R(c, q[0] + 12, q[1] - 41, 28, 22, '#1f3854');
+    R(c, q[0] - 18, q[1] - 16, 4, 16, '#262e3c');
+    R(c, q[0] + 24, q[1] - 16, 4, 16, '#262e3c');
+    R(c, q[0] - 18, q[1] - 4, 36, 3, '#58c8f0');
+    Lights.glow(q[0], q[1] - 30, 90, '#78b8f8', 0.22);
+  }
+  // 4. Premium Bed Accent Plaque above headboard
+  if (hasHomeUp('home_bed')) {
+    RR(c, cfg.bedX - 86, cfg.bedY, 172, 16, 4, '#262030');
+    T(c, '★ PREMIUM SUITE', cfg.bedX, cfg.bedY + 8.5, 9.5, '#f0cc68', 800);
+  }
+}
 {
   const origHomeWall = ROOM_ART.home.wall;
   ROOM_ART.home.wall = (c, RM, st, p, vx) => {
     origHomeWall(c, RM, st, p, vx);
-    if (typeof G === 'undefined' || !G.homeUps || !G.homeUps.length) return;
-    // 1. Luxury Espresso Machine on the shoe cabinet (x=395)
-    if (hasHomeUp('home_espresso')) {
-      const q = p(392, RF + 12, 66);
-      RR(c, q[0] - 14, q[1] - 32, 28, 32, 4, '#2a303c');
-      R(c, q[0] - 10, q[1] - 28, 20, 10, '#c8d0dc');
-      E(c, q[0] - 4, q[1] - 23, 2.5, 2.5, '#5ad0a0');
-      RR(c, q[0] - 5, q[1] - 10, 10, 9, 2, '#f2eee4');
-    }
-    // 2. Home Gym Power Rack + Barbell between TV & Desk (x=735)
-    if (hasHomeUp('home_rack')) {
-      const q = p(736, RF + 14, 0);
-      R(c, q[0] - 34, q[1] - 156, 6, 156, '#282e3a');
-      R(c, q[0] + 28, q[1] - 156, 6, 156, '#282e3a');
-      R(c, q[0] - 34, q[1] - 156, 68, 6, '#282e3a');
-      // Barbell loaded with plates
-      R(c, q[0] - 46, q[1] - 96, 92, 3.5, '#c4ccd6');
-      RR(c, q[0] - 44, q[1] - 112, 8, 34, 2, '#3a4252');
-      RR(c, q[0] + 36, q[1] - 112, 8, 34, 2, '#3a4252');
-      R(c, q[0] - 26, q[1] - 22, 52, 8, '#384664'); // weight bench
-    }
-    // 3. Dual-Monitor High-End Workstation PC on the desk (x=905)
-    if (hasHomeUp('home_pc')) {
-      const q = p(896, RF + 14, 76);
-      // Dual ultrawide glowing monitors
-      RR(c, q[0] - 38, q[1] - 46, 44, 30, 3, '#161c26');
-      R(c, q[0] - 35, q[1] - 43, 38, 24, '#244268');
-      RR(c, q[0] + 9, q[1] - 44, 34, 28, 3, '#161c26');
-      R(c, q[0] + 12, q[1] - 41, 28, 22, '#1f3854');
-      R(c, q[0] - 18, q[1] - 16, 4, 16, '#262e3c');
-      R(c, q[0] + 24, q[1] - 16, 4, 16, '#262e3c');
-      // RGB keyboard glow + PC tower under desk
-      R(c, q[0] - 18, q[1] - 4, 36, 3, '#58c8f0');
-      Lights.glow(q[0], q[1] - 30, 90, '#78b8f8', 0.22);
-    }
-    // 4. Premium Bed Accent Plaque above headboard
-    if (hasHomeUp('home_bed')) {
-      RR(c, 1134, 212, 172, 16, 4, '#262030');
-      T(c, '★ PREMIUM SUITE', 1220, 220.5, 9.5, '#f0cc68', 800);
-    }
+    drawHomeUpgradesWall(c, RM, st, p, vx, { espX: 392, espZ: 66, rackX: 736, pcX: 896, pcZ: 76, bedX: 1220, bedY: 212 });
   };
+  if (ROOM_ART.rooftop) {
+    const origRoofWall = ROOM_ART.rooftop.wall;
+    ROOM_ART.rooftop.wall = (c, RM, st, p, vx) => {
+      origRoofWall(c, RM, st, p, vx);
+      drawHomeUpgradesWall(c, RM, st, p, vx, { espX: 382, espZ: 62, rackX: 702, pcX: 874, pcZ: 74, bedX: 1155, bedY: 210 });
+    };
+  }
 }
 
 function openHomeDeskMenu() {
@@ -138,13 +145,14 @@ function openHomeDeskMenu() {
       },
     });
   }
+  const roomTitle = G.inside === 'rooftop' ? '달빛 상점가 옥탑방' : '햇살맨션 101호';
   opts.push({
     label: '🛋️ 홈 인테리어 · 가구 업그레이드 구매',
     sub: `보유 가구 ${(G.homeUps || []).length}/${HOME_UPS.length} · 침대·파워랙·하이엔드 PC·커피머신`,
     price: 0,
     run: () => {
       G.homeUps ||= [];
-      choose('햇살맨션 101호 · 홈 업그레이드 카탈로그', HOME_UPS.map(u => {
+      choose(`${roomTitle} · 홈 업그레이드 카탈로그`, HOME_UPS.map(u => {
         const own = G.homeUps.includes(u.id);
         return {
           label: own ? `${u.name} · 설치 완료` : u.name,
@@ -166,20 +174,41 @@ function openHomeDeskMenu() {
     price: 0,
     run: () => dialog('', ['책상 위 가계부를 슬쩍 훑어봤다.', `현재 수중에 ${fmtMoney(G.money)}. ${G.money >= rentDue() ? '일단 이번 주 방세 걱정은 덜었다.' : '방세 날 전까지 좀 더 벌어야겠다.'}`]),
   });
-  choose('햇살맨션 101호 · 책상 & 홈 허브', opts);
+  choose(`${roomTitle} · 책상 & 홈 허브`, opts);
 }
 
-// Wire into ROOM_ACT.desk and enhance ROOM_ACT.bed!
+// Wire into ROOM_ACT.desk and enhance ROOM_ACT.bed + residence room actions!
 PLACE_ACT.room.desk = openHomeDeskMenu;
 PLACE_ACT.room.bed = () => {
-  const ownHome = G.estate && G.estate.includes('home');
   const premBed = hasHomeUp('home_bed');
+  if (G.inside === 'rooftop') {
+    const drop = premBed ? 55 : 36;
+    return sleepAt(premBed ? '옥탑방 메모리폼 침대에서 구름 위처럼 푹 잤다! 피로가 싹 사라졌다.' : '상점가 네온 불빛 너머로 야경을 보며 옥탑방에서 푹 잤다.', drop);
+  }
+  if (G.inside === 'farmhouse') {
+    const owned = !!(G.farm && G.farm.lands && G.farm.lands.includes('land_house'));
+    return sleepAt(owned ? '내 시골 농가 방에서 맑은 공기를 마시며 푹 잤다.' : '시골 빈집 방바닥에 이불을 펴고 풀벌레 소리를 들으며 푹 잤다.', owned ? 45 : 34);
+  }
+  if (G.inside === 'minbak') {
+    return sleepAt('파도 소리를 자장가 삼아 바닷가 민박방에서 푹 잤다.', 35);
+  }
+  const ownHome = G.estate && G.estate.includes('home');
   const drop = premBed ? 55 : ownHome ? 45 : 30;
   sleepAt(premBed ? '프리미엄 메모리폼 침대에서 구름 위처럼 푹 잤다! 피로가 싹 사라졌다.' : ownHome ? '내 집에서 마음 편히 푹 잤다. 피로와 스트레스가 싹 풀렸다.' : '기절하듯 푹 잤다. 몸이 한결 가볍다.', drop);
 };
+PLACE_ACT.room.terrace = () => fade(() => {
+  G.minutes += 20;
+  say('옥탑방 창문을 열고 달빛 상점가 바람을 쐬며 숨을 돌렸다.' + calmMsg(relax(5)), 3);
+});
+PLACE_ACT.room.farmtea = () => fade(() => {
+  G.minutes += 15;
+  G.sta = Math.min(staMaxOf(), G.sta + 14);
+  say('앉은뱅이 상 앞에서 구수한 보리차를 한 잔 마셨다. 스태미나 +14' + calmMsg(relax(4)), 3);
+});
+PLACE_ACT.room.washfeet = () => fade(() => {
+  G.minutes += 10;
+  say('민박방 수돗가에서 모래 묻은 발을 시원하게 씻었다.' + calmMsg(relax(2)), 2.5);
+});
 PLACE_ACT.prop.rooftop_door = () => G.startLoc === 'st_shop'
-  ? ['상점가 옥탑방 들어가기', () => choose('달빛 상점가 옥탑방', [
-      { label: '옥탑방에서 잠자기', sub: '무료 숙박 · 체력·스태미나 완쾌 + 스트레스 -36', price: 0, run: () => sleepAt('상점가 네온 불빛 너머로 야경을 보며 옥탑방에서 푹 잤다.', 36) },
-      { label: '옥상 바람 쐬기 (20분)', sub: '무료 · 스트레스 완화', price: 0, run: () => fade(() => { G.minutes += 20; say('옥탑방 평상에서 밤바람을 쐬며 숨을 돌렸다.' + calmMsg(relax(5)), 3); }) },
-    ])]
+  ? ['상점가 옥탑방 들어가기', () => fade(() => { enterRoom({ inside: 'rooftop', door: 33470 }); say('달빛 상점가 옥탑방에 들어왔다.', 2); })]
   : null;
