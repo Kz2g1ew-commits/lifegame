@@ -752,6 +752,197 @@ const MINI = {
       T(c, `정확 마킹 ${perfN} · 정답 ${okN} / 총 ${U.qs.length}문항`, gx, y + 200, 12, UIC.dim, 600);
     },
   },
+  code: {
+    // 달빛게임즈 개발·QA 전용: 코드 디버깅 · 핫픽스 패치 (도서관 공부 노트 제거!)
+    title: '코드 디버깅 · 패치', roundLabel: '스프린트',
+    how: '디버거 브레이크포인트가 오류 라인의 패치 구간에 걸릴 때 눌러 버그를 수정하세요.', rough: '대충 하기 · ×0.5',
+    info: U => `지능 ${statOf('int')} · 개발 ${Math.floor(typeof skillOf === 'function' ? skillOf('coding') : (G.skill.coding || 0))}  ·  릴리즈 전 크리티컬 버그 3건 수정 (${U.rounds}스프린트)`,
+    key: () => '핫픽스 적용',
+    BUGS: [
+      ['NullRef 예외 수정', 'render.js:214', 'ERR_NULL_PTR'],
+      ['메모리 누수 패치', 'cache.js:88', 'MEM_LEAK'],
+      ['동시성 락 경합 해결', 'sync.js:142', 'RACE_COND'],
+      ['SQL 쿼리 인덱스 최적화', 'db.js:309', 'SLOW_QUERY'],
+      ['프레임 드랍 병목 제거', 'loop.js:64', 'FPS_SPIKE'],
+      ['패킷 재전송 로직 보정', 'net.js:195', 'PKT_DROP'],
+    ],
+    init(U) {
+      const pool = MINI.code.BUGS, o = Math.floor(Math.random() * pool.length);
+      U.bugs = [0, 1, 2].map(i => {
+        const b0 = pool[(o + i) % pool.length];
+        return { name: b0[0], file: b0[1], tag: b0[2], tgt: 0.22 + Math.random() * 0.56, spd: 0.78 + i * 0.16, pos: i % 2 ? 0.96 : 0.04, dir: i % 2 ? -1 : 1, done: false, sc: 0, line: 2 + ((o + i * 2) % 5) };
+      });
+      Object.assign(U, { i: 0, el: 0, wait: 0, pop: null, acc: 0 });
+    },
+    win() {
+      const cSk = typeof skillOf === 'function' ? skillOf('coding') : (G.skill.coding || 0);
+      const k = judgeMul('code');
+      const perf = clamp((0.042 + statOf('int') * 0.0014 + cSk * 0.0003) * k, 0.032, 0.085);
+      return [perf, clamp(perf * 2.1, 0.078, 0.17), clamp(perf * 3.2, 0.12, 0.25)];
+    },
+    step(U, dt, hit) {
+      U.el += dt;
+      if (U.wait > 0) { U.wait -= dt; return U.wait <= 0 && U.i >= U.bugs.length; }
+      const b = U.bugs[U.i];
+      b.pos += b.dir * b.spd * dt;
+      if (b.pos >= 1) { b.pos = 1; b.dir = -1; }
+      else if (b.pos <= 0) { b.pos = 0; b.dir = 1; }
+      U.say = `티켓 ${U.i + 1}/3 · ${b.name} (${b.file}) — 패치 구간에서 적용`;
+      if (hit) {
+        const d = Math.abs(b.pos - b.tgt), [wp, wg, wo] = MINI.code.win();
+        let sc, txt, col;
+        if (d <= wp) { sc = 1; txt = 'HOTFIX!'; col = UIC.good; U.shakeT = now; }
+        else if (d <= wg) { sc = 0.78; txt = 'PATCHED'; col = '#86c5ff'; }
+        else if (d <= wo) { sc = 0.45; txt = '임시우회'; col = UIC.accent; }
+        else { sc = 0.12; txt = '빌드 실패'; col = UIC.bad; }
+        b.sc = sc; b.done = true;
+        U.pop = { txt, col, t: U.el };
+        U.i++; U.wait = 0.34;
+        U.acc = U.bugs.reduce((n, q) => n + q.sc, 0) / U.bugs.length;
+      }
+      return false;
+    },
+    draw(c, U, x, y, w, h) {
+      const cur = U.bugs[Math.min(U.i, U.bugs.length - 1)];
+      // Left: Matte IDE code editor window
+      const ex = x + 12, ey = y + 18, ew = 242, eh = 148;
+      RR(c, ex, ey, ew, eh, 6, '#141822');
+      R(c, ex, ey, ew, 22, '#202636');
+      T(c, `IDE · ${cur.file}`, ex + 10, ey + 11.5, 10, '#a8c8f0', 700, 'left');
+      T(c, cur.tag, ex + ew - 10, ey + 11.5, 9.5, '#e87870', 700, 'right');
+      for (let ln = 0; ln < 7; ln++) {
+        const ly = ey + 34 + ln * 15;
+        const isBug = ln === cur.line && U.phase !== 'end';
+        if (isBug) R(c, ex + 2, ly - 6, ew - 4, 13, 'rgba(220,82,76,0.22)');
+        T(c, String(ln + 1).padStart(2, '0'), ex + 10, ly, 9, isBug ? '#f09088' : '#586278', 600, 'left');
+        const indent = ((ln * 3 + cur.line) % 3) * 10;
+        const lw1 = 26 + hash01(ln * 17 + cur.line) * 44;
+        const lw2 = 34 + hash01(ln * 31 + 5) * 64;
+        R(c, ex + 28 + indent, ly - 2, lw1, 3, isBug ? '#f0867e' : '#7ea8e0');
+        R(c, ex + 34 + indent + lw1, ly - 2, Math.min(lw2, ew - 42 - indent - lw1), 3, isBug ? '#f2d088' : '#8aa09a');
+      }
+      // Right: QA ticket queue (active play only)
+      const rx = ex + ew + 16, rw = w - (rx - x) - 10;
+      if (U.phase !== 'end') {
+        U.bugs.forEach((b, idx) => {
+          const cy = ey + idx * 34;
+          const act = idx === U.i;
+          RR(c, rx, cy, rw, 28, 5, act ? 'rgba(134,197,255,0.18)' : 'rgba(255,255,255,0.05)');
+          if (act) { c.strokeStyle = '#86c5ff'; c.lineWidth = 1.2; c.beginPath(); c.roundRect(rx + 0.5, cy + 0.5, rw - 1, 27, 5); c.stroke(); }
+          T(c, `#${idx + 1} ${b.name}`, rx + 10, cy + 14.5, 11, b.done ? UIC.dim : act ? '#ffffff' : UIC.dim, 600, 'left');
+          if (b.done) T(c, `${Math.round(b.sc * 100)}%`, rx + rw - 10, cy + 14.5, 11, b.sc >= 0.75 ? UIC.good : UIC.accent, 700, 'right');
+        });
+      }
+      // Breakpoint patch bar
+      const bx = x + 16, bw = U.phase === 'end' ? ew : (w - 32), by = y + h - 40, bh = 24;
+      RR(c, bx, by, bw, bh, 6, '#141822');
+      const [wp, wg] = MINI.code.win();
+      const gx0 = bx + clamp(cur.tgt - wg, 0, 1) * bw, gx1 = bx + clamp(cur.tgt + wg, 0, 1) * bw;
+      const px0 = bx + clamp(cur.tgt - wp, 0, 1) * bw, px1 = bx + clamp(cur.tgt + wp, 0, 1) * bw;
+      RR(c, gx0, by + 2, Math.max(4, gx1 - gx0), bh - 4, 3, 'rgba(134,197,255,0.30)');
+      RR(c, px0, by + 2, Math.max(4, px1 - px0), bh - 4, 3, 'rgba(98,212,154,0.74)');
+      const cx0 = bx + cur.pos * bw;
+      RR(c, cx0 - 3, by - 4, 6, bh + 8, 2, '#f4f7fb');
+      miniPop(c, U, rx + rw / 2, ey + 132);
+    },
+  },
+  reactor: {
+    // 바람곶 원전 제어실 전용: 원자로 제어봉 · 출력 안정화 (도서관 공부 노트 제거!)
+    title: '원자로 제어실 운전', roundLabel: '교대',
+    how: '원자로 출력 지침이 안전 운전 구간(녹색/황금)에 들어올 때 제어봉을 고정해 출력을 안정시키세요.', rough: '대충 하기 · ×0.5',
+    info: U => `지능 ${statOf('int')} · 체질 ${statOf('con')} · 개발 ${Math.floor(typeof skillOf === 'function' ? skillOf('coding') : (G.skill.coding || 0))}  ·  제어실 핵심 계통 3건 제어 (${U.rounds}교대)`,
+    key: () => '제어봉 고정',
+    STEPS: [
+      ['제어봉 인출 보정', '1,000 MW', '312℃', '15.4 MPa'],
+      ['1차 냉각수 유량 제어', '998 MW', '308℃', '15.5 MPa'],
+      ['증기발생기 압력 안정', '1,004 MW', '315℃', '15.6 MPa'],
+      ['터빈 발전기 동기화', '1,002 MW', '310℃', '15.5 MPa'],
+      ['비상 냉각 계통 점검', '996 MW', '305℃', '15.3 MPa'],
+    ],
+    init(U) {
+      const pool = MINI.reactor.STEPS, o = Math.floor(Math.random() * pool.length);
+      U.ops = [0, 1, 2].map(i => {
+        const s0 = pool[(o + i) % pool.length];
+        return { name: s0[0], mw: s0[1], temp: s0[2], bar: s0[3], tgt: 0.24 + Math.random() * 0.52, spd: 0.86 + i * 0.17, pos: i % 2 ? 0.96 : 0.04, dir: i % 2 ? -1 : 1, done: false, sc: 0 };
+      });
+      Object.assign(U, { i: 0, el: 0, wait: 0, pop: null, acc: 0 });
+    },
+    win() {
+      const cSk = typeof skillOf === 'function' ? skillOf('coding') : (G.skill.coding || 0);
+      const k = judgeMul('reactor');
+      const perf = clamp((0.038 + statOf('int') * 0.0012 + statOf('con') * 0.0008 + cSk * 0.00025) * k, 0.030, 0.080);
+      return [perf, clamp(perf * 2.05, 0.072, 0.16), clamp(perf * 3.1, 0.11, 0.24)];
+    },
+    step(U, dt, hit) {
+      U.el += dt;
+      if (U.wait > 0) { U.wait -= dt; return U.wait <= 0 && U.i >= U.ops.length; }
+      const op = U.ops[U.i];
+      op.pos += op.dir * op.spd * dt;
+      if (op.pos >= 1) { op.pos = 1; op.dir = -1; }
+      else if (op.pos <= 0) { op.pos = 0; op.dir = 1; }
+      U.say = `계통 ${U.i + 1}/3 · ${op.name} — 안전 출력 구간에서 고정`;
+      if (hit) {
+        const d = Math.abs(op.pos - op.tgt), [wp, wg, wo] = MINI.reactor.win();
+        let sc, txt, col;
+        if (d <= wp) { sc = 1; txt = 'NOMINAL!'; col = UIC.good; U.shakeT = now; }
+        else if (d <= wg) { sc = 0.78; txt = 'STABLE'; col = '#e8c268'; }
+        else if (d <= wo) { sc = 0.45; txt = '보정 완료'; col = UIC.accent; }
+        else { sc = 0.12; txt = '출력 편차!'; col = UIC.bad; }
+        op.sc = sc; op.done = true;
+        U.pop = { txt, col, t: U.el };
+        U.i++; U.wait = 0.36;
+        U.acc = U.ops.reduce((n, q) => n + q.sc, 0) / U.ops.length;
+      }
+      return false;
+    },
+    draw(c, U, x, y, w, h) {
+      const cur = U.ops[Math.min(U.i, U.ops.length - 1)];
+      // Left: Matte Nuclear Control Room Console + Control Rods Schematic
+      const cx = x + 12, cy = y + 18, cw = 236, ch = 148;
+      RR(c, cx, cy, cw, ch, 6, '#15191e');
+      c.strokeStyle = 'rgba(232,194,104,0.38)'; c.lineWidth = 1.2;
+      c.beginPath(); c.roundRect(cx + 0.5, cy + 0.5, cw - 1, ch - 1, 6); c.stroke();
+      T(c, 'UNIT-1 · CONTROL CONSOLE', cx + 12, cy + 16, 10, '#e8c268', 700, 'left');
+      T(c, `${Math.min(3, U.i + 1)} / 3`, cx + cw - 12, cy + 16, 10.5, UIC.dim, 700, 'right');
+      // 4 animated control rod columns
+      for (let r = 0; r < 4; r++) {
+        const rx0 = cx + 22 + r * 52, ry0 = cy + 30, rh = 62;
+        RR(c, rx0, ry0, 32, rh, 3, '#1e2630');
+        const rodFrac = clamp(0.28 + 0.45 * (r % 2 ? cur.pos : 1 - cur.pos), 0.15, 0.88);
+        RR(c, rx0 + 8, ry0 + 4, 16, Math.round((rh - 8) * rodFrac), 2, Math.abs(cur.pos - cur.tgt) < 0.12 ? '#62d49a' : '#d8a848');
+        T(c, `R${r + 1}`, rx0 + 16, ry0 + rh - 8, 8.5, UIC.dim, 700);
+      }
+      R(c, cx + 10, cy + 102, cw - 20, 1, 'rgba(255,255,255,0.10)');
+      T(c, cur.mw, cx + 14, cy + 119, 11, '#78e0a8', 700, 'left');
+      T(c, cur.temp, cx + cw / 2, cy + 119, 11, '#e8c268', 700);
+      T(c, cur.bar, cx + cw - 14, cy + 119, 11, '#86c5ff', 700, 'right');
+      T(c, cur.name, cx + 14, cy + 138, 11, UIC.text, 600, 'left');
+
+      // Right: Control procedure checklist
+      const rx = cx + cw + 18, rw = w - (rx - x) - 10;
+      if (U.phase !== 'end') {
+        U.ops.forEach((op, idx) => {
+          const oy = cy + idx * 34;
+          const act = idx === U.i;
+          RR(c, rx, oy, rw, 28, 5, act ? 'rgba(232,194,104,0.18)' : 'rgba(255,255,255,0.05)');
+          if (act) { c.strokeStyle = '#e8c268'; c.lineWidth = 1.2; c.beginPath(); c.roundRect(rx + 0.5, oy + 0.5, rw - 1, 27, 5); c.stroke(); }
+          T(c, `${idx + 1}. ${op.name}`, rx + 10, oy + 14.5, 11, op.done ? UIC.dim : act ? '#ffffff' : UIC.dim, 600, 'left');
+          if (op.done) T(c, `${Math.round(op.sc * 100)}%`, rx + rw - 10, oy + 14.5, 11, op.sc >= 0.75 ? UIC.good : UIC.accent, 700, 'right');
+        });
+      }
+      // Reactor balance gauge
+      const bx = x + 16, bw = U.phase === 'end' ? cw : (w - 32), by = y + h - 40, bh = 24;
+      RR(c, bx, by, bw, bh, 6, '#15191e');
+      const [wp, wg] = MINI.reactor.win();
+      const gx0 = bx + clamp(cur.tgt - wg, 0, 1) * bw, gx1 = bx + clamp(cur.tgt + wg, 0, 1) * bw;
+      const px0 = bx + clamp(cur.tgt - wp, 0, 1) * bw, px1 = bx + clamp(cur.tgt + wp, 0, 1) * bw;
+      RR(c, gx0, by + 2, Math.max(4, gx1 - gx0), bh - 4, 3, 'rgba(232,194,104,0.30)');
+      RR(c, px0, by + 2, Math.max(4, px1 - px0), bh - 4, 3, 'rgba(98,212,154,0.76)');
+      const cx0 = bx + cur.pos * bw;
+      RR(c, cx0 - 3, by - 4, 6, bh + 8, 2, '#f4f7fb');
+      miniPop(c, U, rx + rw / 2, cy + 132);
+    },
+  },
 };
 // a judgement word that jumps out and settles (PERFECT bigger), drawn by each game where it happened
 function miniPop(c, U, x, y) {
