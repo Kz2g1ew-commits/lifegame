@@ -271,16 +271,18 @@ function drawHUD(c, G, player, P, now) {
         T(c, String(i + 1), sx + 6, sy + 9, 9.5, isEq ? UIC.accent : UIC.dim, 800, 'left');
       }
     }
-    // controls pill
-    const hx0 = W - 34, hy = H - 42, pairs = [[key('act'), '상호작용'], [key('run'), G.driving ? '가속' : '달리기'], [key('menu'), '메뉴']];
-    if (!G.inside && !G.driving && (G.equip.weapon || ['sewer', 'base', 'mount', 'huntground', 'plant', 'ringarena', 'deepsea', 'prison'].includes(AREA.id))) {
-      pairs.splice(1, 0, ['F', '공격'], [key('dodge'), '회피']);
+    // controls pill (hidden in mobile touch mode since dedicated touch pad provides interactive controls)
+    if (!(typeof TouchUI !== 'undefined' && TouchUI.isActive())) {
+      const hx0 = W - 34, hy = H - 42, pairs = [[key('act'), '상호작용'], [key('run'), G.driving ? '가속' : '달리기'], [key('menu'), '메뉴']];
+      if (!G.inside && !G.driving && (G.equip.weapon || ['sewer', 'base', 'mount', 'huntground', 'plant', 'ringarena', 'deepsea', 'prison'].includes(AREA.id))) {
+        pairs.splice(1, 0, ['F', '공격'], [key('dodge'), '회피']);
+      }
+      if (G.cars.length && !G.inside && !AREA.under && !AREA.noCar) pairs.splice(pairs.length - 1, 0, [key('car'), G.driving ? '내리기' : '탈 것']);
+      pairs.splice(pairs.length - 1, 0, [key('phone'), '휴대전화']);
+      let tw = 0; for (const [k, l] of pairs) tw += capW(c, k) + 6 + textW(c, l, 12, 600) + 16;
+      panel(c, W - 22 - tw - 6, hy - 20, tw + 6, 40, 0.88, 16);
+      hintRow(c, hx0, hy, pairs, UIC.text);
     }
-    if (G.cars.length && !G.inside && !AREA.under && !AREA.noCar) pairs.splice(pairs.length - 1, 0, [key('car'), G.driving ? '내리기' : '탈 것']);
-    pairs.splice(pairs.length - 1, 0, [key('phone'), '휴대전화']);
-    let tw = 0; for (const [k, l] of pairs) tw += capW(c, k) + 6 + textW(c, l, 12, 600) + 16;
-    panel(c, W - 22 - tw - 6, hy - 20, tw + 6, 40, 0.88, 16);
-    hintRow(c, hx0, hy, pairs, UIC.text);
   }
   // message toast
   if (G.msg.until > now && G.msg.text && !G.ui) {
@@ -336,12 +338,12 @@ function drawDialog(c, U, now) {
   if (n >= line.length && Math.sin(now * 6) > -0.4) PG(c, [end - 34, y + h - 26, end - 20, y + h - 26, end - 27, y + h - 18], UIC.accent);
   if (portrait) {
     Portraits.draw(c, portrait, W - TALK_MARGIN - TALK_ART_WIDTH / 2, y + h, now);
-    uiHit(x, y, w, h, I => { I.act = true; });
-    const act = n < line.length ? '표시' : U.i + 1 < U.lines.length ? '다음' : '완료';
-    hintRowHit(c, x + 158, y + h - 23, [[key('act'), act], [key('cancel'), '닫기']], {
-      [act]: I => { I.act = true; }, '닫기': I => { I.cancel = true; },
-    });
   }
+  uiHit(x, y, w, h, I => { I.act = true; });
+  const act = n < line.length ? '표시' : U.i + 1 < U.lines.length ? '다음' : '완료';
+  hintRowHit(c, x + 158, y + h - 23, [[key('act'), act], [key('cancel'), '닫기']], {
+    [act]: I => { I.act = true; }, '닫기': I => { I.cancel = true; },
+  });
 }
 
 // ---- item icons: flat matte silhouettes, s = box size ----
@@ -443,7 +445,8 @@ function drawShop(c, G, U, now) {
   R(c, x + 18, fy - 20, w - 36, 1, UIC.border);
   const fl = now - U.flashT < 1.6;
   T(c, fl ? U.flash : fmtMoney(G.money), x + 22, fy + 0.5, 13, fl ? UIC.accent : UIC.text, 700, 'left');
-  hintRow(c, x + w - 18, fy, [[key('act'), U.eat ? '먹기' : '사기'], [key('cancel'), '닫기']], UIC.dim);
+  const buyLbl = U.eat ? '먹기' : '사기';
+  hintRowHit(c, x + w - 18, fy, [[key('act'), buyLbl], [key('cancel'), '닫기']], { [buyLbl]: I => { I.act = true; }, '닫기': I => { I.cancel = true; } });
 }
 
 // pick one of a few paid options (tickets, taxi)
@@ -470,7 +473,7 @@ function drawChoice(c, G, U, now) {
   U.opts.forEach((o, i) => {
     if (i < first || i >= first + visible) return;
     const ry = y + 60 + (i - first) * 54, sel = i === U.sel;
-    if (portrait) uiHit(x + 14, ry, w - 28, 48, I => { if (sel) I.act = true; else U.sel = i; });
+    uiHit(x + 14, ry, w - 28, 48, I => { if (sel) I.act = true; else U.sel = i; });
     if (sel) { RR(c, x + 14, ry, w - 28, 48, 12, 'rgba(134,197,255,0.16)'); RR(c, x + 16, ry + 10, 3.5, 28, 2, UIC.accent); }
     T(c, o.label, x + 32, ry + 17, 14, UIC.text, 700, 'left'); T(c, o.sub, x + 32, ry + 35, 11, UIC.dim, 500, 'left');
     if (o.price) T(c, fmtMoney(o.price), x + w - 28, ry + 25, 14, G.money >= o.price ? UIC.text : UIC.bad, 700, 'right');
@@ -483,10 +486,10 @@ function drawChoice(c, G, U, now) {
   if (!U.noCancel) hints.push([key('cancel'), '닫기']);
   if (portrait) {
     Portraits.draw(c, portrait, W - TALK_MARGIN - TALK_ART_WIDTH / 2, y + h, now);
-    hintRowHit(c, x + w - 18, fy, hints, {
-      [hints[0][1]]: I => { I.act = true; }, '닫기': I => { I.cancel = true; },
-    });
-  } else hintRow(c, x + w - 18, fy, hints, UIC.dim);
+  }
+  hintRowHit(c, x + w - 18, fy, hints, {
+    [hints[0][1]]: I => { I.act = true; }, '닫기': I => { I.cancel = true; },
+  });
 }
 
 function drawMenu(c, G, U, player, now) {
@@ -780,22 +783,29 @@ function drawSettingsTab(c, G, U, X, Y, MW) {
       val: GFX.fpsCap,
       set: v => { GFX.fpsCap = v; saveGfx(); },
     },
+    {
+      label: '모바일 전용 레이아웃 · 터치패드',
+      desc: '자동(터치 기기 감지) · PC에서도 미리보기/전환 가능',
+      opts: [['auto', '자동'], ['on', '항상 켜기'], ['off', '끄기']],
+      val: GFX.touch || 'auto',
+      set: v => { GFX.touch = v; saveGfx(); if (typeof TouchUI !== 'undefined') TouchUI.refreshMode(); },
+    },
   ];
   rows.forEach((row, idx) => {
-    const ry = Y + 112 + idx * 52;
-    RR(c, X, ry, MW, 44, 8, 'rgba(255,255,255,0.045)');
-    T(c, row.label, X + 14, ry + 15, 13, '#e8edf5', 700, 'left');
-    T(c, row.desc, X + 14, ry + 32, 10.8, UIC.dim, 500, 'left');
+    const ry = Y + 98 + idx * 43;
+    RR(c, X, ry, MW, 38, 8, 'rgba(255,255,255,0.045)');
+    T(c, row.label, X + 14, ry + 12, 12.2, '#e8edf5', 700, 'left');
+    T(c, row.desc, X + 14, ry + 27, 10.0, UIC.dim, 500, 'left');
     let bx = X + MW - 10;
     for (let j = row.opts.length - 1; j >= 0; j--) {
       const [v, txt] = row.opts[j];
-      const bw = Math.max(76, textW(c, txt, 11.5, 700) + 20);
+      const bw = Math.max(70, textW(c, txt, 11.0, 700) + 18);
       bx -= bw;
       const on = row.val === v;
-      RR(c, bx, ry + 8, bw, 28, 6, on ? 'rgba(122,176,224,0.32)' : 'rgba(255,255,255,0.07)');
-      if (on) { c.strokeStyle = '#7ab0e0'; c.lineWidth = 1.2; c.beginPath(); c.roundRect(bx + 0.5, ry + 8.5, bw - 1, 27, 6); c.stroke(); }
-      T(c, txt, bx + bw / 2, ry + 22.5, 11.5, on ? '#ffffff' : UIC.dim, 700);
-      uiHit(bx, ry + 8, bw, 28, () => { row.set(v); flash(`${row.label}: ${txt}`); });
+      RR(c, bx, ry + 6, bw, 26, 6, on ? 'rgba(122,176,224,0.32)' : 'rgba(255,255,255,0.07)');
+      if (on) { c.strokeStyle = '#7ab0e0'; c.lineWidth = 1.2; c.beginPath(); c.roundRect(bx + 0.5, ry + 6.5, bw - 1, 25, 6); c.stroke(); }
+      T(c, txt, bx + bw / 2, ry + 19.5, 11.0, on ? '#ffffff' : UIC.dim, 700);
+      uiHit(bx, ry + 6, bw, 26, () => { row.set(v); flash(`${row.label}: ${txt}`); });
       bx -= 6;
     }
   });

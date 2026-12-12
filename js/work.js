@@ -403,8 +403,11 @@ function drawMini(c, G, U, now) {
       const ry = y + 160 + i * 56, sel = i === U.sel;
       if (sel) { RR(c, x + 120, ry, w - 240, 44, 5, rgba(UIC.frame, 0.75)); R(c, x + 120, ry + 10, 3, 24, UIC.accent); }
       T(c, s, x + w / 2, ry + 22, 16, sel ? UIC.text : UIC.dim, 600);
+      uiHit(x + 120, ry, w - 240, 44, I => { U.sel = i; I.act = true; });
     });
-    hintRow(c, x + w - 20, fy, [[key('pick'), '고르기'], [key('act'), '확인'], [key('cancel'), '그만두기']]);
+    hintRowHit(c, x + w - 20, fy, [[key('pick'), '고르기'], [key('act'), '확인'], [key('cancel'), '그만두기']], {
+      '확인': I => { I.act = true; }, '그만두기': I => { I.cancel = true; },
+    });
     return;
   }
   M.draw(c, U, x + 20, y + 60, w - 40, h - 140);
@@ -414,13 +417,16 @@ function drawMini(c, G, U, now) {
     T(c, GRADES[U.grade][0], gx, y + 130, 56, U.grade === 'S' || U.grade === 'A' ? UIC.good : U.grade === 'B' ? UIC.accent : UIC.bad, 700);
     T(c, U.game === 'study' ? `깨달음 ${U.hits}/${U.tries}` : `정확도 ${Math.round(U.acc * 100)}%`, gx, y + 176, 13, UIC.text, 500);
     if (U.rounds > 1) T(c, U.accs.map(a => Math.round(a * 100)).join(' · '), gx, y + 198, 11, UIC.dim, 500); }
-    hintRow(c, x + w - 20, fy, [[key('act'), '계속']]);
+    uiHit(x, y, w, h, I => { I.act = true; });
+    hintRowHit(c, x + w - 20, fy, [[key('act'), '계속']], { '계속': I => { I.act = true; } });
   } else {
+    uiHit(x + 16, y + 56, w - 32, h - 108, I => { I.act = true; });
     T(c, U.gap > 0 ? `${U.accs.length}판 끝 · 정확도 ${Math.round(U.accs[U.accs.length - 1] * 100)}% · 다음 주문` : U.say || '', x + 24, fy + 0.5, 14, UIC.text, 600, 'left');
     if (U.rounds > 1) T(c, `주문 ${Math.min(U.rounds, U.accs.length + (U.gap > 0 ? 0 : 1))} / ${U.rounds}`, x + w - 24, y + 72, 12, UIC.dim, 600, 'right');
-    const hints = [[key('act'), M.key ? M.key(U) : U.game === 'study' ? '깨달음' : U.game === 'burger' ? '내려놓기' : '멈추기']];
+    const actLbl = M.key ? M.key(U) : U.game === 'study' ? '깨달음' : U.game === 'burger' ? '내려놓기' : '멈추기';
+    const hints = [[key('act'), actLbl]];
     if (M.canCancel && M.canCancel(U)) hints.push([key('cancel'), '그만두기']);
-    hintRow(c, x + w - 20, fy, hints);
+    hintRowHit(c, x + w - 20, fy, hints, { [actLbl]: I => { I.act = true; }, '그만두기': I => { I.cancel = true; } });
   }
 }
 

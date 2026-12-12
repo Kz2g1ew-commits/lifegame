@@ -10,6 +10,7 @@ const reflC = canvas(W / 4, H / 4), rctx = reflC.getContext('2d'); // quarter si
 // Graphics / GPU performance settings (persisted in localStorage; Firefox defaults to fast single-canvas direct mode!)
 const GFX_KEY = 'lifegame_gfx_v1';
 const IS_FIREFOX = typeof navigator !== 'undefined' && /firefox/i.test(navigator.userAgent || '');
+const IS_MOBILE = typeof navigator !== 'undefined' && (/(android|iphone|ipad|ipod|mobile)/i.test(navigator.userAgent || '') || (typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches));
 const GFX_PRESETS = {
   high: { res: 1.5,  offscreenFx: true,  charLight: true,  citizens: 2, fpsCap: 60 },
   mid:  { res: 1.0,  offscreenFx: true,  charLight: false, citizens: 1, fpsCap: 60 },
@@ -17,7 +18,7 @@ const GFX_PRESETS = {
   low:  { res: 0.75, offscreenFx: false, charLight: false, citizens: 0, fpsCap: 30 },
 };
 const GFX = (() => {
-  const def = { ...(IS_FIREFOX ? GFX_PRESETS.fast : GFX_PRESETS.high) };
+  const def = { ...((IS_FIREFOX || IS_MOBILE) ? GFX_PRESETS.fast : GFX_PRESETS.high), touch: 'auto' };
   try {
     const s = JSON.parse(localStorage.getItem(GFX_KEY) || 'null');
     if (s && typeof s === 'object') Object.assign(def, s);
@@ -37,8 +38,10 @@ let _fpsVal = 60, _fpsAcc = 0, _fpsCnt = 0;
 
 let pxScale = 1, lightScale = 0.5;
 function resize() {
-  const s = Math.min(innerWidth / W, innerHeight / H), dpr = Math.min(2, devicePixelRatio || 1);
-  cv.style.width = W * s + 'px'; cv.style.height = H * s + 'px';
+  const isPort = typeof TouchUI !== 'undefined' && TouchUI.isPortrait && TouchUI.isPortrait();
+  const availH = isPort ? Math.max(200, innerHeight - 250) : innerHeight;
+  const s = Math.min(innerWidth / W, availH / H), dpr = Math.min(2, devicePixelRatio || 1);
+  cv.style.width = Math.floor(W * s) + 'px'; cv.style.height = Math.floor(H * s) + 'px';
   const maxRes = GFX.res || 1.5;
   const sc = clamp(s * dpr, 0.75, maxRes);
   cv.width = Math.round(W * sc); cv.height = Math.round(H * sc);
@@ -377,7 +380,6 @@ function hospitalize(cause = null) { // fainted: outer areas evacuate to rural �
     dialog(outer ? '들녘 보건지소 의사' : '간호사', [opener, outer ? '외곽이라 일단 가까운 들녘 보건지소에서 급한 처치부터 했습니다.' : '일단 급한 처치는 다 해 뒀으니까 며칠은 좀 사리면서 다니세요.', feeLine]);
   });
 }
-if (Q.has('give')) for (const id of Q.get('give') === 'all' ? Object.keys(ITEMS).filter(k => k !== 'hoodie') : Q.get('give').split(',')) addItem(id, stacks(id) ? 3 : 1); // test hook
 
 function onNewDay() {
   if (typeof hasTrait === 'function' && hasTrait('vow_gambler')) {
@@ -1246,6 +1248,7 @@ function update(dt) {
   now += dt;
   Input.update();
   const I = Input.state;
+  if (typeof TouchUI !== 'undefined') TouchUI.sync(now);
   if (G.fade) { const f = G.fade; f.t += dt; if (!f.done && f.t >= 0.35) { f.fn(); f.done = true; } if (f.t >= 0.7) G.fade = null; }
   if (!G.ui) { G.minutes += dt * TIME_RATE; if (G.minutes >= 1440) { G.minutes -= 1440; G.day++; onNewDay(); } }
   const locked = !!G.ui || !!G.fade || player.actAnim === 'pull'; // crouched over a plant: stand still until it's out
@@ -1826,6 +1829,7 @@ function render() {
 }
 
 // ---- test hooks for screenshots: ?area=town|highway|farm  ?inside=store|gym|home|library|market (with area=sewer)  ?give=all|id,id  ?ui=shop|fridge|menu|menu1|menu2|dialog|train  ?demo=walk|run ----
+if (Q.has('give')) for (const id of Q.get('give') === 'all' ? Object.keys(ITEMS).filter(k => k !== 'hoodie') : Q.get('give').split(',')) addItem(id, stacks(id) ? 3 : 1); // test hook
 if (Q.has('inside') && ROOMS[Q.get('inside')]) enterRoom(BUILDINGS.find(b => b.inside === Q.get('inside')), Q.has('x') ? +Q.get('x') : undefined);
 if (Q.has('ui')) {
   const u = Q.get('ui');

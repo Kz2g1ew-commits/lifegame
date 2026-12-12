@@ -11,15 +11,62 @@ const Input = (() => {
   addEventListener('keyup', e => keys.delete(e.code));
   addEventListener('blur', () => keys.clear());
 
-  // mouse, in canvas coordinates (the canvas is scaled to the window): hover for the map, clicks & wheel for menus/CYOA
+  // mouse + touch, in canvas coordinates (the canvas is scaled to the window): hover for the map, clicks & wheel/swipe for menus/CYOA
   const mouse = { x: -1, y: -1, on: false, down: false };
-  let clickQ = false, wheelQ = 0;
-  const toCanvas = e => { const cv = document.getElementById('game'); if (!cv) return; const r = cv.getBoundingClientRect(); mouse.x = (e.clientX - r.left) * W / r.width; mouse.y = (e.clientY - r.top) * H / r.height; mouse.on = mouse.x >= 0 && mouse.y >= 0 && mouse.x <= W && mouse.y <= H; };
-  addEventListener('mousemove', toCanvas);
-  addEventListener('mousedown', e => { if (e.button === 0) { toCanvas(e); clickQ = true; mouse.down = true; } });
+  let clickQ = false, wheelQ = 0, lastTouchTime = 0;
+  const toCanvasXY = (clientX, clientY) => {
+    const cv = document.getElementById('game'); if (!cv) return;
+    const r = cv.getBoundingClientRect(); if (!r.width || !r.height) return;
+    mouse.x = (clientX - r.left) * W / r.width;
+    mouse.y = (clientY - r.top) * H / r.height;
+    mouse.on = mouse.x >= 0 && mouse.y >= 0 && mouse.x <= W && mouse.y <= H;
+  };
+  const toCanvas = e => toCanvasXY(e.clientX, e.clientY);
+  addEventListener('mousemove', e => { if (performance.now() - lastTouchTime < 500) return; toCanvas(e); });
+  addEventListener('mousedown', e => { if (performance.now() - lastTouchTime < 500) return; if (e.button === 0) { toCanvas(e); clickQ = true; mouse.down = true; } });
   addEventListener('mouseup', e => { if (e.button === 0) mouse.down = false; });
   addEventListener('mouseleave', () => { mouse.on = false; mouse.down = false; });
   addEventListener('wheel', e => { if (typing(e)) return; wheelQ += e.deltaY; }, { passive: true });
+
+  // Direct single-finger tap & vertical swipe-scroll on the game canvas (ignores touches on DOM touch-UI / inputs)
+  let cTouch = null;
+  const onCanvasTarget = e => e.target && e.target.id === 'game';
+  addEventListener('touchstart', e => {
+    lastTouchTime = performance.now();
+    if (!onCanvasTarget(e) || e.changedTouches.length === 0) return;
+    const t = e.changedTouches[0];
+    toCanvasXY(t.clientX, t.clientY);
+    mouse.down = true;
+    cTouch = { id: t.identifier, sx: t.clientX, sy: t.clientY, ly: t.clientY, moved: false, t0: lastTouchTime };
+  }, { passive: true });
+  addEventListener('touchmove', e => {
+    if (!cTouch) return;
+    for (const t of e.changedTouches) {
+      if (t.identifier !== cTouch.id) continue;
+      const dx = t.clientX - cTouch.sx, dy = t.clientY - cTouch.sy;
+      if (Math.hypot(dx, dy) > 10) cTouch.moved = true;
+      const stepY = cTouch.ly - t.clientY;
+      cTouch.ly = t.clientY;
+      if (cTouch.moved) wheelQ += stepY * 1.45;
+      toCanvasXY(t.clientX, t.clientY);
+    }
+  }, { passive: true });
+  addEventListener('touchend', e => {
+    lastTouchTime = performance.now();
+    if (!cTouch) return;
+    for (const t of e.changedTouches) {
+      if (t.identifier !== cTouch.id) continue;
+      toCanvasXY(t.clientX, t.clientY);
+      if (!cTouch.moved && lastTouchTime - cTouch.t0 < 420) clickQ = true;
+      mouse.down = false;
+      cTouch = null;
+    }
+  }, { passive: true });
+  addEventListener('touchcancel', () => { mouse.down = false; cTouch = null; });
+
+  // Virtual touchpad state injected by touch.js
+  const virt = { x: 0, y: 0, run: false };
+  const virtEdges = {};
   let padPrev = {}, axPrev = { x: 0, y: 0 };
   const s = { x: 0, y: 0, run: false, act: false, punch: false, dodge: false, cancel: false, menu: false, up: false, down: false, left: false, right: false, pad: false };
   let demo = null, queued = [];
@@ -35,6 +82,23 @@ const Input = (() => {
     let tab = anyHit('BracketLeft', 'PageUp') ? -1 : anyHit('BracketRight', 'PageDown') ? 1 : 0, tabTo = ['Digit1', 'Digit2', 'Digit3', 'Digit4', 'Digit5'].findIndex(k => hit.has(k)), sort = anyHit('KeyR'), car = anyHit('KeyC'), phone = anyHit('KeyP');
     let up = anyHit('ArrowUp', 'KeyW'), down = anyHit('ArrowDown', 'KeyS'), left = anyHit('ArrowLeft', 'KeyA'), right = anyHit('ArrowRight', 'KeyD');
     if (x || y || run || act || punch || cancel || menu) s.pad = false;
+
+    // Merge virtual touchpad axes & one-frame taps
+    if (Math.abs(virt.x) > 0.05) x = virt.x;
+    if (Math.abs(virt.y) > 0.05) y = virt.y;
+    if (virt.run) run = true;
+    if (virtEdges.act) act = true;
+    if (virtEdges.punch) punch = true;
+    if (virtEdges.dodge) dodge = true;
+    if (virtEdges.cancel) cancel = true;
+    if (virtEdges.menu) menu = true;
+    if (virtEdges.car) car = true;
+    if (virtEdges.phone) phone = true;
+    if (virtEdges.up) up = true;
+    if (virtEdges.down) down = true;
+    if (virtEdges.left) left = true;
+    if (virtEdges.right) right = true;
+    for (const k in virtEdges) delete virtEdges[k];
 
     const pads = navigator.getGamepads ? navigator.getGamepads() : [];
     for (const p of pads) {
@@ -64,5 +128,12 @@ const Input = (() => {
     hit.clear();
   }
   // tests: push one-frame inputs, e.g. Input.push({act: true})
-  return { state: s, mouse, update, setDemo(d) { demo = d; }, push(q) { queued.push(q); } };
+  return {
+    state: s, mouse, update,
+    setDemo(d) { demo = d; },
+    push(q) { queued.push(q); },
+    setVirt(ax, ay, run) { virt.x = ax; virt.y = ay; if (run !== undefined) virt.run = !!run; },
+    setVirtRun(run) { virt.run = !!run; },
+    tapVirt(name) { virtEdges[name] = true; },
+  };
 })();

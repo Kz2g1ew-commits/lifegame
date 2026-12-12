@@ -653,6 +653,9 @@ function drawPhone(c, G, U, now) {
   const fy = sy + sh - 22;
   R(c, L, fy - 18, Rr - L, 1, UIC.frame);
   if (now - U.flashT < 2.2) T(c, fitLine(c, U.flash, Rr - L, 11, 700), L, fy - 30, 11, UIC.accent, 700, 'left');
-  hintRow(c, Rr, fy, foot);
+  hintRowHit(c, Rr, fy, foot, {
+    '뒤로': I => { I.cancel = true; },
+    '닫기': I => { I.cancel = true; },
+  });
   c.restore();
 }
