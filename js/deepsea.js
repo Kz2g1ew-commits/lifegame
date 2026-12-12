@@ -11,8 +11,11 @@ const DEEP_LOOT = {
   wet_contrab: { name: '방수 밀수 화물',  price: 210000,  icon: 'pack',  color: '#5a687a', desc: '침몰선에서 건진 밀봉 방수 케이스. 값나가는 전자 부품이 들었다.' },
   wreck_relic: { name: '침몰선 골동품',   price: 340000,  icon: 'pouch', color: '#c8a45c', desc: '오래된 상선의 청동 나침반과 도자기 유물.' },
   captain_box: { name: '선장실 금고 유물', price: 580000, icon: 'pack',  color: '#e2be58', desc: '침몰 화물선 선장실 금고에서 회수한 귀금속 상자.' },
-  glow_coral:  { name: '심해 발광 산호',  price: 460000,  icon: 'herb',  color: '#4ce2d0', desc: '빛이 닿지 않는 심해에서 푸르게 빛나는 희귀 산호.' },
-  abyss_ore:   { name: '심해 열수 광물',  price: 780000,  icon: 'pouch', color: '#7898ff', desc: '열수구 주변에서만 채취되는 희귀 금속 결정.' },
+  glow_coral:     { name: '심해 발광 산호',  price: 460000,  icon: 'herb',  color: '#4ce2d0', desc: '빛이 닿지 않는 심해에서 푸르게 빛나는 희귀 산호.' },
+  abyss_ore:      { name: '심해 열수 광물',  price: 780000,  icon: 'pouch', color: '#7898ff', desc: '열수구 주변에서만 채취되는 희귀 금속 결정.' },
+  jelly_gel:      { name: '발광 해파리 젤',  price: 18000,   icon: 'herb',  color: '#7cc8e8', desc: '맹독 해파리에서 채취한 희귀 콜라겐 젤. 선장이 사 들인다.' },
+  shark_fin:      { name: '상어 지느러미',   price: 55000,   icon: 'fish',  color: '#6e7c8c', desc: '심해 상어를 제압하고 얻은 고급 지느러미. 선장에게 위판 가능.' },
+  squid_tentacle: { name: '대왕오징어 촉수', price: 130000,  icon: 'squid', color: '#a84e5e', desc: '심해 대왕오징어를 쓰러뜨린 전리품. 위판장에서 고가에 팔린다.' },
 };
 const MAX_DIVES_PER_DAY = 2;
 function divesUsedToday() {
@@ -449,12 +452,18 @@ function startDeepDive() {
       Combat.resetArea('deepsea', G.minutes, true);
       // Hostile patrolling & tracking marine predators across ALL 3 depth zones (선공몹)!
       // 1) Shallow Reef: 2x Box Jellyfish + 1x Agile Reef Shark
+      const marineDrop = (itemId, prob, label) => () => {
+        if (Math.random() < prob && typeof addItem === 'function' && addItem(itemId)) {
+          if (typeof say === 'function') say(`${label} 처치! ${DEEP_LOOT[itemId].name} 획득!`, 2.8);
+        }
+      };
       for (const jx of [960, 1860]) {
         Combat.spawnActor({
           id: 'enemy_jelly', x: jx, y: 598, minX: 520, maxX: 2320,
           hp: 210, bossAtk: 20, aggro: true, startPatrol: true, patrol: 170, patrolSpd: 0.72, noRespawn: true,
           customName: '맹독 해파리', customDraw: drawJellyfish,
           customSpec: { hp: 210, atk: 20, armor: 6, unarmedMul: 0.35, kbRes: 0.50, speed: 145, aggro: 440, leash: 1200, range: 92, windup: 0.32, attackDur: 0.30, cd: 0.88, lunge: 80, hostile: true, cause: 'animal' },
+          onKill: marineDrop('jelly_gel', 0.50, '맹독 해파리'),
         });
       }
       Combat.spawnActor({
@@ -462,6 +471,7 @@ function startDeepDive() {
         hp: 340, bossAtk: 25, scale: 0.80, aggro: true, startPatrol: true, patrol: 260, patrolSpd: 0.85, noRespawn: true,
         customName: '암초상어', customDraw: drawShark,
         customSpec: { hp: 340, atk: 25, armor: 12, unarmedMul: 0.25, kbRes: 0.70, speed: 218, aggro: 540, leash: 1400, range: 104, windup: 0.30, attackDur: 0.28, cd: 0.86, lunge: 138, hostile: true, cause: 'animal' },
+        onKill: marineDrop('shark_fin', 0.60, '암초상어'),
       });
       // 2) Sunken Wreck: 3x Relentless Great White Sharks
       for (const sx of [2820, 3660, 4480]) {
@@ -470,6 +480,7 @@ function startDeepDive() {
           hp: 580, bossAtk: 34, scale: 1.04, aggro: true, startPatrol: true, patrol: 320, patrolSpd: 0.78, noRespawn: true,
           customName: '백상아리', customDraw: drawShark,
           customSpec: { hp: 580, atk: 34, armor: 18, unarmedMul: 0.15, kbRes: 0.82, speed: 230, aggro: 640, leash: 1650, range: 114, windup: 0.32, attackDur: 0.30, cd: 0.88, lunge: 158, hostile: true, cause: 'animal' },
+          onKill: marineDrop('shark_fin', 0.65, '백상아리'),
         });
       }
       // 3) Abyssal Vents: 1x Deep Mako Shark + 2x Giant Abyssal Squid
@@ -478,6 +489,7 @@ function startDeepDive() {
         hp: 720, bossAtk: 40, scale: 1.12, aggro: true, startPatrol: true, patrol: 280, patrolSpd: 0.82, noRespawn: true,
         customName: '심해 청상아리', customDraw: drawShark,
         customSpec: { hp: 720, atk: 40, armor: 22, unarmedMul: 0.12, kbRes: 0.85, speed: 240, aggro: 660, leash: 1700, range: 118, windup: 0.30, attackDur: 0.30, cd: 0.84, lunge: 168, hostile: true, cause: 'animal' },
+        onKill: marineDrop('shark_fin', 0.75, '심해 청상아리'),
       });
       for (const qx of [6040, 6700]) {
         Combat.spawnActor({
@@ -485,6 +497,7 @@ function startDeepDive() {
           hp: 1050, bossAtk: 46, aggro: true, startPatrol: true, patrol: 250, patrolSpd: 0.68, noRespawn: true,
           customName: '심해 대왕오징어', customDraw: drawGiantSquid,
           customSpec: { hp: 1050, atk: 46, armor: 26, unarmedMul: 0.12, kbRes: 0.90, speed: 198, aggro: 680, leash: 1700, range: 145, windup: 0.36, attackDur: 0.34, cd: 0.95, swipe: true, lunge: 108, hostile: true, boss: true, cause: 'animal' },
+          onKill: marineDrop('squid_tentacle', 0.80, '심해 대왕오징어'),
         });
       }
     }

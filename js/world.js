@@ -178,8 +178,10 @@ function drawSky(c, P, cam, t) {
 }
 function drawGround(c, P, cam) {
   R(c, 0, GY, W, H - GY, vg(c, GY, H, okStops(P.ground, 24)));
-  // soft mirror of everything above the horizon (reflC is filled by main.js), fading out within 170px
-  c.save(); c.beginPath(); c.rect(0, GY, W, 170); c.clip(); c.translate(0, GY * 2); c.scale(1, -1); c.globalAlpha = AREA.refl ?? 0.11; c.drawImage(reflC, 0, 0, W, H); c.restore();
+  // soft mirror of everything above the horizon (reflC is filled by main.js), skipped when offscreenFx is OFF
+  if (typeof GFX === 'undefined' || GFX.offscreenFx) {
+    c.save(); c.beginPath(); c.rect(0, GY, W, 170); c.clip(); c.translate(0, GY * 2); c.scale(1, -1); c.globalAlpha = AREA.refl ?? 0.11; c.drawImage(reflC, 0, 0, W, H); c.restore();
+  }
   R(c, 0, GY, W, 170, vg(c, GY, GY + 170, [[0, rgba(P.ground[1][1], 0)], [1, rgba(P.ground[2][1], 0.8)]]));
   R(c, 0, GY, W, H - GY, vg(c, GY, H, [[0, rgba(P.groundTint[0], P.groundTint[1])], [1, rgba(P.groundTint[2], P.groundTint[3])]]));
 }

@@ -443,11 +443,11 @@ function drawMenu(c, G, U, player, now) {
   const x = 220, y = 104, w = 840, h = 500;
   panel(c, x, y, w, h, 1.12, 24);
   RR(c, x + 14, y + 12, w - 28, 48, 16, 'rgba(255,255,255,0.07)');
-  ['가방', '정보', '지도', '도감', '저장'].forEach((t, i) => {
-    const tx = x + 36 + i * 86, tw = textW(c, t, 15, 700), on = i === U.tab;
-    uiHit(tx - 14, y + 16, tw + 28, 40, () => { U.tab = i; U.sel = 0; });
-    if (on) RR(c, tx - 14, y + 18, tw + 28, 36, 12, 'rgba(134,197,255,0.22)');
-    T(c, t, tx, y + 36, 15, on ? '#ffffff' : UIC.dim, 700, 'left');
+  ['가방', '정보', '지도', '도감', '저장', '설정'].forEach((t, i) => {
+    const tx = x + 32 + i * 76, tw = textW(c, t, 14.5, 700), on = i === U.tab;
+    uiHit(tx - 12, y + 16, tw + 24, 40, () => { U.tab = i; U.sel = 0; });
+    if (on) RR(c, tx - 12, y + 18, tw + 24, 36, 12, 'rgba(134,197,255,0.22)');
+    T(c, t, tx, y + 36, 14.5, on ? '#ffffff' : UIC.dim, 700, 'left');
   });
   T(c, fmtMoney(G.money), x + w - 34, y + 36, 15.5, '#ffffff', 700, 'right');
   const cx = x + 40, cy = y + 84;
@@ -519,14 +519,103 @@ function drawMenu(c, G, U, player, now) {
   } else if (U.tab === 3) {
     if (typeof drawCodexTab === 'function') drawCodexTab(c, G, U, x + 30, y + 78, w - 60, h - 142);
     foot = [[key('tabs'), '탭'], [key('cancel'), '닫기']];
-  } else {
+  } else if (U.tab === 4) {
     drawSaveTab(c, G, U, x + 40, y + 84, w - 80); // intro.js
+    foot = [[key('tabs'), '탭'], [key('cancel'), '닫기']];
+  } else {
+    drawSettingsTab(c, G, U, x + 40, y + 80, w - 80);
     foot = [[key('tabs'), '탭'], [key('cancel'), '닫기']];
   }
   const fy = y + h - 30;
   R(c, x + 24, fy - 22, w - 48, 1, UIC.frame);
   if (now - U.flashT < 1.6) T(c, U.flash, x + 40, fy + 0.5, 13, UIC.text, 600, 'left');
-  hintRowHit(c, x + w - 28, fy, foot, { '닫기': () => { G.ui = null; }, '정리': () => { sortBag(); flash('가방을 정리했다.'); } });
+  hintRowHit(c, x + w - 28, fy, foot, { '닫기': () => { G.ui = U.returnTitle ? { kind: 'title', sel: 0 } : null; }, '정리': () => { sortBag(); flash('가방을 정리했다.'); } });
+}
+
+function drawSettingsTab(c, G, U, X, Y, MW) {
+  if (typeof GFX === 'undefined') return;
+  const fps = typeof _fpsVal === 'number' ? _fpsVal : 60;
+  const isFF = typeof IS_FIREFOX !== 'undefined' && IS_FIREFOX;
+  T(c, '그래픽 · GPU 성능 설정', X, Y + 6, 15.5, '#eef3fa', 700, 'left');
+  T(c, `현재 ${fps} FPS · 해상도 ${cv.width}×${cv.height}${isFF ? ' · Firefox 감지됨 (직접 렌더 권장)' : ''}`, X + MW, Y + 6, 12, fps < 35 ? '#f08878' : '#7cd4a6', 700, 'right');
+  T(c, '파이어폭스 등 브라우저에서 랙이 느껴지면 오프스크린 GPU 합성과 해상도를 끄거나 낮추세요. (자동 저장)', X, Y + 28, 12, UIC.dim, 500, 'left');
+
+  // 4 quick presets
+  const presets = [
+    ['high', '고화질 (기본)', '1.5× · GPU 합성 ON'],
+    ['mid',  '균형 (1×)',    '720p · 캐릭터 직렌더'],
+    ['fast', '파이어폭스 · 저사양', '720p · 오프스크린 OFF'],
+    ['low',  '초경량 (30fps)', '0.75× · 시민 OFF'],
+  ];
+  const pg = 10, pw = (MW - pg * 3) / 4;
+  presets.forEach(([id, label, sub], i) => {
+    const px = X + i * (pw + pg), py = Y + 48;
+    const pr = GFX_PRESETS[id];
+    const active = pr && GFX.res === pr.res && GFX.offscreenFx === pr.offscreenFx && GFX.charLight === pr.charLight && GFX.citizens === pr.citizens && GFX.fpsCap === pr.fpsCap;
+    RR(c, px, py, pw, 48, 8, active ? 'rgba(122,176,224,0.24)' : 'rgba(255,255,255,0.06)');
+    c.strokeStyle = active ? '#7ab0e0' : 'rgba(255,255,255,0.12)'; c.lineWidth = active ? 1.4 : 1;
+    c.beginPath(); c.roundRect(px + 0.5, py + 0.5, pw - 1, 47, 8); c.stroke();
+    T(c, label, px + pw / 2, py + 17, 12.5, active ? '#ffffff' : UIC.text, 700);
+    T(c, sub, px + pw / 2, py + 34, 10.5, active ? '#a8d0f4' : UIC.dim, 500);
+    uiHit(px, py, pw, 48, () => { applyGfxPreset(id); flash(`[${label}] 프리셋을 적용했습니다.`); });
+  });
+
+  // 5 individual GPU / compositing toggles
+  const rows = [
+    {
+      label: '내부 렌더 해상도',
+      desc: '낮출수록 GPU/CPU 픽셀 채우기 부하가 제곱으로 감소 (720p 추천)',
+      opts: [[0.75, '0.75×'], [1.0, '1.0× (720p)'], [1.5, '1.5× (1080p)']],
+      val: GFX.res,
+      set: v => { GFX.res = v; saveGfx(); },
+    },
+    {
+      label: '오프스크린 조명 · 반사 합성 (GPU)',
+      desc: '끄면 단일 캔버스 직접 렌더링 (파이어폭스 프레임 4~6배 향상)',
+      opts: [[false, 'OFF (직접 렌더)'], [true, 'ON (고급 야경)']],
+      val: GFX.offscreenFx,
+      set: v => { GFX.offscreenFx = v; saveGfx(); },
+    },
+    {
+      label: '주인공 림라이트 · 바닥 반사 (오프스크린)',
+      desc: '끄면 주인공 오프스크린 버퍼 합성 생략',
+      opts: [[false, 'OFF (직접 렌더)'], [true, 'ON']],
+      val: GFX.charLight,
+      set: v => { GFX.charLight = v; saveGfx(); },
+    },
+    {
+      label: '거리 보행 시민 밀도',
+      desc: '도심·해변·들녘 보행 시민 수 조절',
+      opts: [[0, '끄기'], [1, '보통 (50%)'], [2, '전체 (100%)']],
+      val: GFX.citizens,
+      set: v => { GFX.citizens = v; saveGfx(); },
+    },
+    {
+      label: '최대 프레임 (FPS 상한)',
+      desc: '저사양·배터리 절약 시 30 FPS로 CPU 부하 절반 감축',
+      opts: [[30, '30 FPS'], [60, '60 FPS']],
+      val: GFX.fpsCap,
+      set: v => { GFX.fpsCap = v; saveGfx(); },
+    },
+  ];
+  rows.forEach((row, idx) => {
+    const ry = Y + 112 + idx * 52;
+    RR(c, X, ry, MW, 44, 8, 'rgba(255,255,255,0.045)');
+    T(c, row.label, X + 14, ry + 15, 13, '#e8edf5', 700, 'left');
+    T(c, row.desc, X + 14, ry + 32, 10.8, UIC.dim, 500, 'left');
+    let bx = X + MW - 10;
+    for (let j = row.opts.length - 1; j >= 0; j--) {
+      const [v, txt] = row.opts[j];
+      const bw = Math.max(76, textW(c, txt, 11.5, 700) + 20);
+      bx -= bw;
+      const on = row.val === v;
+      RR(c, bx, ry + 8, bw, 28, 6, on ? 'rgba(122,176,224,0.32)' : 'rgba(255,255,255,0.07)');
+      if (on) { c.strokeStyle = '#7ab0e0'; c.lineWidth = 1.2; c.beginPath(); c.roundRect(bx + 0.5, ry + 8.5, bw - 1, 27, 6); c.stroke(); }
+      T(c, txt, bx + bw / 2, ry + 22.5, 11.5, on ? '#ffffff' : UIC.dim, 700);
+      uiHit(bx, ry + 8, bw, 28, () => { row.set(v); flash(`${row.label}: ${txt}`); });
+      bx -= 6;
+    }
+  });
 }
 
 // ---- info tab (menu tab 2): three columns, then one description line set for whatever is picked.

@@ -1345,13 +1345,17 @@ function rangerCheck(extra = 0) {
   ], { noCancel: true });
   return true;
 }
-// selling: the shack buys meat, the fence in the black market buys bile and musk
+// selling: the shack buys meat, the fence in the black market buys bile, musk, and sewer rat pelts!
+const FENCE_EXTRA = { rat_pelt: 6000, rat_boss_pelt: 120000 };
 function sellLoot(title, col, refuse) {
-  const ids = Object.keys(POACH_LOOT).filter(id => countItem(id) && POACH_LOOT[id][col] > 0);
+  const poachIds = Object.keys(POACH_LOOT).filter(id => countItem(id) && POACH_LOOT[id][col] > 0);
+  const extraIds = col === 1 ? Object.keys(FENCE_EXTRA).filter(id => countItem(id)) : [];
+  const ids = [...poachIds, ...extraIds];
   if (!ids.length) return say(refuse || '팔 만한 게 없다.', 3);
   const priceMul = (typeof hasTrait === 'function' && hasTrait('pw_goldeye') ? 1.25 : 1) * (G.origin === 'orig_herbalist' ? 1.12 : 1) * (G.species === 'sp_fox' ? 1.10 : 1) * (typeof hasTrait === 'function' && hasTrait('pet_hound') ? 1.15 : 1) * (typeof hasAffPassive === 'function' && hasAffPassive('rat') ? 1.10 : 1) * (typeof hasAffPassive === 'function' && hasAffPassive('broker') ? 1.10 : 1);
   choose(title, ids.map(id => {
-    const unit = Math.round(POACH_LOOT[id][col] * priceMul / 100) * 100;
+    const baseP = POACH_LOOT[id] ? POACH_LOOT[id][col] : FENCE_EXTRA[id];
+    const unit = Math.round(baseP * priceMul / 100) * 100;
     return { label: `${ITEMS[id].name} ×${countItem(id)}`, sub: `개당 ${fmtMoney(unit)}`, price: 0, run: () => { const n = countItem(id), v = n * unit; takeItem(id, n); G.money += v; say(`${ITEMS[id].name} ${n}개를 넘기고 ${fmtMoney(v)}을 받았다.`, 3); } };
   }));
 }

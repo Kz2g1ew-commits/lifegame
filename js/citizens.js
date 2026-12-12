@@ -233,6 +233,8 @@ function drawCitizenSnap(c, p, anim, sx, y, light, ambKey, noShadow) {
 
 function drawCitizens(c, cam, P, layer, playerY) {
   if (typeof AREA === 'undefined' || !AREA || AREA.under || typeof CharRig === 'undefined') return;
+  const citMode = typeof GFX !== 'undefined' ? GFX.citizens : 2;
+  if (citMode === 0) return;
   if (CITIZEN_STATE.areaId !== AREA.id) rebuildCitizens(AREA.id);
   const src = CITIZEN_STATE.list;
   if (!src.length) return;
@@ -244,6 +246,7 @@ function drawCitizens(c, cam, P, layer, playerY) {
   _citVisBuf.length = 0;
   for (let i = 0; i < src.length; i++) {
     const p = src[i];
+    if (citMode === 1 && (p.i & 1) === 1) continue;
     if (late && !p.nightOk) continue;
     if (isBack ? p.y > playerY : p.y <= playerY) continue;
     const sx = scr(p.x, cam);

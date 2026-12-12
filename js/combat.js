@@ -424,6 +424,31 @@ const Combat = (() => {
           P.heat = Math.min(10, P.heat + addH);
           if (typeof rangerCheck === 'function' && addH >= 1.0) rangerCheck(0.03);
         }
+      } else if (a.id === 'enemy_rat' && typeof addItem === 'function') {
+        if (a.cdKey === 'sewer:ratboss') {
+          addItem('rat_boss_pelt'); addItem('bandage');
+          if (hooks.say) hooks.say('거대 쥐 우두머리 처치! 거대 쥐 모피 · 응급 구급 키트 획득!', 3.5);
+        } else if (Math.random() < 0.65 && addItem('rat_pelt')) {
+          if (hooks.say) hooks.say('하수구 시궁쥐 처치! 시궁쥐 가죽 획득 (암시장 판매 가능)', 2.8);
+        } else if (hooks.say) {
+          hooks.say('하수구 시궁쥐 처치!', 2.2);
+        }
+      } else if (a.id === 'enemy_soldier' && typeof addItem === 'function') {
+        const drops = [];
+        if (Math.random() < 0.70) {
+          const nAmmo = 3 + Math.floor(Math.random() * 3);
+          if (addItem('ammo_rifle', nAmmo)) drops.push(`5.56mm 소총탄 ×${nAmmo}`);
+        }
+        const rMed = Math.random();
+        if (rMed < 0.25 && addItem('ration')) drops.push('전투식량');
+        else if (rMed < 0.40 && addItem('painkiller')) drops.push('강력 진통제');
+        if (hooks.say) hooks.say(drops.length ? `무장 군인 제압! ${drops.join(' · ')} 노획` : '무장 군인 제압!', 3);
+      } else if (a.id === 'enemy_ranger' && typeof addItem === 'function') {
+        const r = Math.random();
+        let drop = null;
+        if (r < 0.20 && addItem('painkiller')) drop = '강력 진통제';
+        else if (r < 0.35 && addItem('drink')) drop = '이온음료';
+        if (hooks.say) hooks.say(drop ? `${a.customName || meta.name} 제압! ${drop} 획득` : `${a.customName || meta.name} 제압!`, 2.6);
       } else if (meta && hooks.say) {
         hooks.say(`${a.customName || meta.name} 처치!`, 2.5);
       }

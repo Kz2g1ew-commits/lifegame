@@ -6,12 +6,41 @@ const nearC = document.createElement('canvas'), nctx = nearC.getContext('2d');
 const propC = document.createElement('canvas'), pctx = propC.getContext('2d'); // props alone: they hide building lights behind them
 const lightC = document.createElement('canvas'), lctx = lightC.getContext('2d');
 const reflC = canvas(W / 4, H / 4), rctx = reflC.getContext('2d'); // quarter size: upscaling it back is the blur
+
+// Graphics / GPU performance settings (persisted in localStorage; Firefox defaults to fast single-canvas direct mode!)
+const GFX_KEY = 'lifegame_gfx_v1';
+const IS_FIREFOX = typeof navigator !== 'undefined' && /firefox/i.test(navigator.userAgent || '');
+const GFX_PRESETS = {
+  high: { res: 1.5,  offscreenFx: true,  charLight: true,  citizens: 2, fpsCap: 60 },
+  mid:  { res: 1.0,  offscreenFx: true,  charLight: false, citizens: 1, fpsCap: 60 },
+  fast: { res: 1.0,  offscreenFx: false, charLight: false, citizens: 1, fpsCap: 60 },
+  low:  { res: 0.75, offscreenFx: false, charLight: false, citizens: 0, fpsCap: 30 },
+};
+const GFX = (() => {
+  const def = { ...(IS_FIREFOX ? GFX_PRESETS.fast : GFX_PRESETS.high) };
+  try {
+    const s = JSON.parse(localStorage.getItem(GFX_KEY) || 'null');
+    if (s && typeof s === 'object') Object.assign(def, s);
+  } catch (_) {}
+  return def;
+})();
+function saveGfx() {
+  try { localStorage.setItem(GFX_KEY, JSON.stringify(GFX)); } catch (_) {}
+  resize();
+}
+function applyGfxPreset(name) {
+  if (!GFX_PRESETS[name]) return;
+  Object.assign(GFX, GFX_PRESETS[name]);
+  saveGfx();
+}
+let _fpsVal = 60, _fpsAcc = 0, _fpsCnt = 0;
+
 let pxScale = 1, lightScale = 0.5;
 function resize() {
   const s = Math.min(innerWidth / W, innerHeight / H), dpr = Math.min(2, devicePixelRatio || 1);
   cv.style.width = W * s + 'px'; cv.style.height = H * s + 'px';
-  // Cap internal backing store at 1.5x (1920x1080) & half-res lightC for locked 60fps on Firefox & high-DPI displays!
-  const sc = clamp(s * dpr, 1, 1.5);
+  const maxRes = GFX.res || 1.5;
+  const sc = clamp(s * dpr, 0.75, maxRes);
   cv.width = Math.round(W * sc); cv.height = Math.round(H * sc);
   nearC.width = propC.width = cv.width; nearC.height = propC.height = cv.height;
   lightC.width = Math.max(1, Math.round(cv.width * 0.5)); lightC.height = Math.max(1, Math.round(cv.height * 0.5));
@@ -92,6 +121,8 @@ const ITEMS = {
   stim_speed: { cat: 'use', icon: 'pill', name: '아드레날린 주사', price: 28000, sta: 50, med: true, buff: { id: 'speed', dur: 90, label: '초고속 이동' }, addict: 24, color: '#56c2a8', desc: '90초간 이동속도 +28% · 달리기 스태미나 소모 절반 · STA +50. 중독(+24)!' },
   stim_focus: { cat: 'use', icon: 'pill', name: '각성 집중제', price: 30000, sta: 25, med: true, buff: { id: 'focus', dur: 120, label: '초집중 상태' }, addict: 22, color: '#6ca4e8', desc: '120초간 미니게임 판정 +25% · 공부/숙련 효율 +30%. 중독(+22)!' },
   smuggle_crate: { cat: 'misc', icon: 'pack', name: '밀수 의료·전자 화물', price: 0, color: '#7a5c44', desc: '하수구 펌프실에서 되찾은 밀수 화물 상자. 지하 쥐 수인에게 전달하자.' },
+  rat_pelt:      { cat: 'misc', icon: 'pouch', name: '시궁쥐 가죽', price: 6000, color: '#786c66', desc: '하수구 시궁쥐에게서 벗긴 튼튼한 가죽. 암시장 장물아비가 사 들인다.' },
+  rat_boss_pelt: { cat: 'misc', icon: 'pouch', name: '거대 쥐 모피', price: 120000, color: '#584a54', desc: '하수구 거대 쥐 우두머리의 두꺼운 특수 모피. 암시장에서 비싸게 팔린다.' },
   // firearm ammunition (stackable up to 60 in bag; bought at black market or looted at military armory)
   ammo_pistol:  { cat: 'misc', icon: 'pack', name: '9mm 권총탄',   price: 600,  ammo: 'pistol',  stackMax: 60, color: '#c8b26a', desc: '권총용 탄약. 뒷골목 총포상에서 12발 묶음으로 구매 가능.' },
   ammo_shotgun: { cat: 'misc', icon: 'pack', name: '12G 산탄',     price: 1500, ammo: 'shotgun', stackMax: 60, color: '#c85848', desc: '산탄총용 12게이지 탄약. 근접 화력이 압도적이다.' },
@@ -714,7 +745,7 @@ const ROOM_ACT = {
   dealer: () => openShop('guns'),
   stairs: () => say('위층 철문은 밖에서 단단히 잠겨 있다. 폐건물 쪽으로 이어지나 보다.', 3),
   fence: () => choose('장물아비', [
-    { label: '산짐승 부산물 팔기', sub: '웅담 · 사향 · 고기', price: 0, run: () => sellLoot('장물아비에게 넘기기', 1, '"산에서 귀한 거 구해 왔으면 보여 줘 봐. 쓸개나 향낭이면 두말 안 하고 현금 쳐 줄게."') },
+    { label: '사냥감·전리품 팔기', sub: '웅담 · 사향 · 고기 · 하수구 가죽', price: 0, run: () => sellLoot('장물아비에게 넘기기', 1, '"산짐승 부산물이나 하수구 가죽 구해 왔으면 보여 줘 봐. 두말 안 하고 현금 쳐 줄게."') },
     { label: '이야기', sub: '장물아비', price: 0, run: () => dialog('장물아비', ['뭐 팔 거 있어? 어디서 났는진 안 물어봐.', '대신 눈탱이 칠 생각은 마. 시세 반값이면 양심적인 편이거든.']) },
   ]),
   broker: () => {
@@ -1050,7 +1081,7 @@ const UI_INPUT = { ...WORK_UI, ...INTRO_UI, // work.js: minigames, intro.js: tit
         else flash(`${it.name}${josa(it.name, '을', '를')} 샀다.`);
       }
     }
-    if (I.cancel || I.menu) G.ui = null;
+    if (I.cancel || I.menu) G.ui = U.returnTitle ? { kind: 'title', sel: 0 } : null;
   },
   choice(U, I) {
     U.sel = cycle(U.sel, U.opts.length, I);
@@ -1058,7 +1089,7 @@ const UI_INPUT = { ...WORK_UI, ...INTRO_UI, // work.js: minigames, intro.js: tit
     else if (!U.noCancel && (I.cancel || I.menu)) G.ui = null;
   },
   menu(U, I) {
-    const tabs = 5; if (I.tab) { U.tab = (U.tab + I.tab + tabs) % tabs; U.sel = 0; }
+    const tabs = 6; if (I.tab) { U.tab = (U.tab + I.tab + tabs) % tabs; U.sel = 0; }
     // In Bag tab (tab 0), keys 1~5 bind the selected weapon/consumable to Quickslots 1~5!
     if (U.tab === 0 && I.tabTo >= 0 && I.tabTo < 5) {
       const c0 = U.col ?? 0, r0 = U.row ?? 0;
@@ -1120,7 +1151,7 @@ const UI_INPUT = { ...WORK_UI, ...INTRO_UI, // work.js: minigames, intro.js: tit
         }
       }
     }
-    if (I.cancel || I.menu) G.ui = null;
+    if (I.cancel || I.menu) G.ui = U.returnTitle ? { kind: 'title', sel: 0 } : null;
   },
 };
 
@@ -1310,7 +1341,7 @@ function drawPlayer(c, x, y, P = null, lights = null, room = null) {
   }
   const t = (anim === 'walk' || anim === 'run') ? player.t : now;
   const targetH = G.inside ? 182 : 154;
-  const light = CharRig.sceneLight(P, lights, x, y, !!G.inside, room, G.cam);
+  const light = GFX.charLight ? CharRig.sceneLight(P, lights, x, y, !!G.inside, room, G.cam) : {};
   const inv = typeof Combat !== 'undefined' && Combat.isPlayerInvuln();
   if (player.dodgeT > 0) {
     anim = 'roll';
@@ -1571,6 +1602,43 @@ function getSortedProps() {
 }
 function renderStreet(P, st, cam) {
   getSortedProps();
+  const fcam = cam + G.wrapOff; // sky/far layers never jump when the loop wraps
+
+  // Fast single-canvas direct render path (skips nearC/propC/lightC/reflC multi-canvas GPU compositing — massive Firefox speedup!)
+  if (!GFX.offscreenFx) {
+    Lights.list = [];
+    if (AREA.under) AREA.backdrop(ctx, cam);
+    else { drawSky(ctx, P, fcam, now); drawFar(ctx, fcam, P.k); }
+    drawGround(ctx, P, cam);
+    drawSegmentBacks(ctx, cam, st, P);
+    drawSeam(ctx, P);
+    for (const b of BUILDINGS) { const x = scr(b.x, cam); if (!b.flat && x < W && x + b.w > 0) R(ctx, x - 6, GY, b.w + 12, 9, vg(ctx, GY, GY + 9, [[0, 'rgba(0,6,12,0.45)'], [1, 'rgba(0,6,12,0)']])); }
+    Lights.list = [];
+    for (let i = 0; i < _propsBehind.length; i++) drawProp(ctx, _propsBehind[i], cam, st);
+    drawBuildings(ctx, cam, st);
+    for (let i = 0; i < _propsFront.length; i++) drawProp(ctx, _propsFront[i], cam, st);
+    const directLights = Lights.list; Lights.list = [];
+    if (P.lights > 0.01 && directLights.length) {
+      const pools = directLights.filter(l => l.k === 'pool');
+      if (pools.length) { Lights.list = pools; Lights.draw(ctx, P.lights * 0.75); Lights.list = []; }
+    }
+    if (P.near[1] > 0.01) R(ctx, 0, 0, W, GY + 8, rgba(P.near[0], P.near[1] * 0.55));
+    _streetLights = [];
+    AREA.fore?.(ctx, cam, null, 'back', player.y);
+    if (typeof Entities !== 'undefined') Entities.drawAreaEntities(ctx, AREA.id, cam, P, now, player.x, player.y, 'back', G.minutes);
+    if (typeof drawCitizens === 'function') drawCitizens(ctx, cam, P, 'back', player.y);
+    if (typeof drawCompanion === 'function') drawCompanion(ctx, cam);
+    if (typeof Combat !== 'undefined') Combat.draw(ctx, cam, P, now, player.y, 'back');
+    if (G.transit) drawTransitVehicle(ctx, G.transit, P, now);
+    else if (G.driving) drawCar(ctx, G.car, player.x - cam, player.y, player.face, G.wheel * player.face, P.lights);
+    else { if (G.site.carrying) drawCarry(ctx, player.x - cam, player.y, player.face); if (G.barn && G.barn.carrying && typeof drawBarnCarry === 'function') drawBarnCarry(ctx, player.x - cam, player.y, player.face); drawPlayer(ctx, player.x - cam, player.y, P, _streetLights, null); }
+    if (typeof Entities !== 'undefined') Entities.drawAreaEntities(ctx, AREA.id, cam, P, now, player.x, player.y, 'front', G.minutes);
+    if (typeof drawCitizens === 'function') drawCitizens(ctx, cam, P, 'front', player.y);
+    if (typeof Combat !== 'undefined') Combat.draw(ctx, cam, P, now, player.y, 'front');
+    AREA.fore?.(ctx, cam, null, 'front', player.y);
+    return;
+  }
+
   nctx.setTransform(1, 0, 0, 1, 0, 0); nctx.clearRect(0, 0, nearC.width, nearC.height);
   nctx.setTransform(pxScale, 0, 0, pxScale, 0, 0);
   const bRec = []; Lights.list = [];
@@ -1592,7 +1660,6 @@ function renderStreet(P, st, cam) {
     nctx.restore();
   }
   rctx.setTransform(1, 0, 0, 1, 0, 0); rctx.clearRect(0, 0, W / 4, H / 4);
-  const fcam = cam + G.wrapOff; // sky/far layers never jump when the loop wraps
   rctx.setTransform(0.25, 0, 0, 0.25, 0, 0); if (AREA.under) AREA.backdrop(rctx, cam); else drawFar(rctx, fcam, P.k);
   rctx.setTransform(1, 0, 0, 1, 0, 0); rctx.drawImage(nearC, 0, 0, W / 4, H / 4);
 
@@ -1724,8 +1791,12 @@ if (Q.has('steps')) for (let i = 0; i < +Q.get('steps'); i++) update(0.05); // h
 let last = performance.now();
 function frame(ts) {
   requestAnimationFrame(frame);
-  const dt = Math.min(0.05, (ts - last) / 1000);
+  const elapsed = ts - last;
+  if (GFX.fpsCap <= 30 && elapsed < 31) return;
+  const dt = Math.min(0.05, elapsed / 1000);
   last = ts;
+  _fpsAcc += elapsed; _fpsCnt++;
+  if (_fpsAcc >= 450) { _fpsVal = Math.round((_fpsCnt * 1000) / _fpsAcc); _fpsAcc = 0; _fpsCnt = 0; }
   update(dt);
   render();
 }
