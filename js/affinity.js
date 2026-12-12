@@ -35,7 +35,8 @@ function gainAff(id, amt, kind) {
   if (prev < 40 && G.aff[id] >= 40) {
     say(`💖 [${AFF_NPCS[id].name}] 호감도 40 달성! 패시브 해금: ${AFF_NPCS[id].passive}`, 4.5);
   } else if (prev < 60 && G.aff[id] >= 60) {
-    say(`✨ [${AFF_NPCS[id].name}] 호감도 60 달성! 특별 2차 심화 의뢰가 해금됐습니다!`, 4.5);
+    const hasT2 = ['white', 'bunny', 'nurse', 'rat'].includes(id);
+    say(hasT2 ? `✨ [${AFF_NPCS[id].name}] 호감도 60 달성! 특별 2차 심화 의뢰가 해금됐습니다!` : `✨ [${AFF_NPCS[id].name}] 호감도 60 달성! 최고의 단골 사이가 되었습니다!`, 4.5);
   }
   return true;
 }

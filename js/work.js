@@ -14,20 +14,20 @@ const CERTS = [
   { id: 'barista',   name: '서비스·바리스타 2급', fee: 80000,  req: { stats: { cha: 10, dex: 9 }, skills: { serve: 28 }, study: 6 },
     exam: { q: 6, pass: 65, diff: 1, sec: 28, subjects: ['추출이론', '고객응대', '위생관리', '원두배전', '서비스매너', '매장운영'] },
     desc: '카페 시급 +15% · 초아 백화점 지원 필수 자격 (합격 65점)' },
-  { id: 'office',    name: '컴퓨터활용능력 1급',   fee: 120000, req: { stats: { int: 12, dex: 10 }, study: 16 },
+  { id: 'office',    name: '컴퓨터활용능력 1급',   fee: 120000, req: { stats: { int: 12 }, study: 16 },
     exam: { q: 7, pass: 68, diff: 2, sec: 30, subjects: ['스프레드시트', '데이터베이스', '함수실무', '매크로', '문서자동화', '시스템기초', '전산실무'] },
     desc: '달빛게임즈 · 사무직 취업 필수 자격 (합격 68점)' },
-  { id: 'devcert',   name: '정보처리기사',         fee: 220000, req: { stats: { int: 17 }, study: 34, skills: { coding: 35 }, cert: 'office' },
-    exam: { q: 8, pass: 72, diff: 3, sec: 32, subjects: ['자료구조', '운영체제', '네트워크', 'SQL최적화', '소프트웨어공학', '정보보안', '알고리즘', '시스템설계'] },
+  { id: 'devcert',   name: '정보처리기사',         fee: 220000, req: { stats: { int: 17, dex: 11 }, study: 34, skills: { coding: 35 }, cert: 'office' },
+    exam: { q: 8, pass: 72, diff: 3, sec: 34, subjects: ['자료구조', '운영체제', '네트워크', 'SQL최적화', '소프트웨어공학', '정보보안', '알고리즘', '시스템설계'] },
     desc: '달빛게임즈 시니어 승급 (시급 +30% · 합격 72점)' },
-  { id: 'nurse_lic', name: '간호사 면허',          fee: 260000, req: { stats: { int: 16, con: 13, dex: 11 }, study: 34 },
-    exam: { q: 8, pass: 72, diff: 3, sec: 32, subjects: ['성인간호학', '기본간호학', '응급처치', '약리학', '감염관리', '해부생리', '병동실무', '의료법규'] },
+  { id: 'nurse_lic', name: '간호사 면허',          fee: 260000, req: { stats: { int: 16, con: 13 }, study: 34 },
+    exam: { q: 8, pass: 72, diff: 3, sec: 34, subjects: ['성인간호학', '기본간호학', '응급처치', '약리학', '감염관리', '해부생리', '병동실무', '의료법규'] },
     desc: '초아 연합병원 간호사 취업 · 진료/해독 50% 할인 (합격 72점)' },
   { id: 'nuc',       name: '원전안전기사',         fee: 350000, req: { stats: { int: 19, con: 15 }, study: 48, skills: { coding: 30 }, cert: 'office' },
-    exam: { q: 10, pass: 76, diff: 4, sec: 36, subjects: ['원자로이론', '방사선방호', '열수력학', '비상제어', '계측공학', '원자력법규', '냉각계통', '사고대응', '노심관리', '안전평가'] },
+    exam: { q: 10, pass: 76, diff: 4, sec: 40, subjects: ['원자로이론', '방사선방호', '열수력학', '비상제어', '계측공학', '원자력법규', '냉각계통', '사고대응', '노심관리', '안전평가'] },
     desc: '바람곶 원자력발전소 제어실 취업 필수 자격 (합격 76점)' },
-  { id: 'doc_lic',   name: '의사 면허 (전문의)',   fee: 750000, req: { stats: { int: 23, con: 16, dex: 14 }, study: 68, skills: { medical: 55 }, cert: 'nurse_lic' },
-    exam: { q: 12, pass: 80, diff: 5, sec: 42, subjects: ['내과학', '외과학', '응급의학', '임상약리', '영상판독', '중환자의학', '신경학', '병리학', '감염내과', '심장내과', '수술실무', '의료윤리'] },
+  { id: 'doc_lic',   name: '의사 면허 (전문의)',   fee: 750000, req: { stats: { int: 22, con: 16 }, study: 64, skills: { medical: 55 }, cert: 'nurse_lic' },
+    exam: { q: 12, pass: 80, diff: 5, sec: 48, subjects: ['내과학', '외과학', '응급의학', '임상약리', '영상판독', '중환자의학', '신경학', '병리학', '감염내과', '심장내과', '수술실무', '의료윤리'] },
     desc: '초아 연합병원 전문의 (최고 시급 ₩95,000/h · 합격 80점)' },
 ];
 const hasCert = id => !!(G.certs && G.certs.includes(id));
@@ -463,7 +463,7 @@ const MINI = {
       U.cases = [0, 1, 2].map(i => {
         const c0 = pool[(o + i) % pool.length];
         const tgt = 0.22 + Math.random() * 0.56;
-        const baseSpd = (U.trauma ? (U.isDoctor ? 1.06 : 0.94) : (U.isDoctor ? 0.92 : 0.72)) + i * 0.14;
+        const baseSpd = (U.trauma ? (U.isDoctor ? 1.04 : 0.94) : (U.isDoctor ? 0.88 : 0.72)) + i * 0.14;
         return { name: c0[0], hr: c0[1], spo2: c0[2], bp: c0[3], tgt, spd: baseSpd, pos: Math.random() < 0.5 ? 0.05 : 0.95, dir: 1, done: false, sc: 0 };
       });
       U.cases.forEach(cs => { cs.dir = cs.pos < 0.5 ? 1 : -1; });
@@ -471,7 +471,7 @@ const MINI = {
     },
     win(U) {
       const mSk = typeof skillOf === 'function' ? skillOf('medical') : (G.skill.medical || 0);
-      const k = judgeMul('medical') * (U.isDoctor ? 0.90 : 1.0);
+      const k = judgeMul('medical') * (U.isDoctor ? 0.94 : 1.0);
       const perf = clamp((0.042 + statOf('int') * 0.0014 + mSk * 0.0003) * k, 0.032, 0.085);
       const good = clamp(perf * 2.1, 0.075, 0.17);
       const ok = clamp(perf * 3.2, 0.12, 0.25);
@@ -659,8 +659,8 @@ const MINI = {
     win(U) {
       const d = U.cert.exam.diff;
       const intBonus = Math.max(0, statOf('int') - 10) * 0.0014;
-      const base = clamp(0.056 - d * 0.0045 + intBonus, 0.028, 0.072) * judgeMul('study');
-      return [base, clamp(base * 2.0, 0.062, 0.145), clamp(base * 3.0, 0.095, 0.21)];
+      const base = clamp(0.064 - d * 0.0045 + intBonus, 0.035, 0.082) * judgeMul('study');
+      return [base, clamp(base * 2.0, 0.074, 0.165), clamp(base * 3.0, 0.11, 0.24)];
     },
     step(U, dt, hit) {
       U.el += dt;
@@ -679,8 +679,8 @@ const MINI = {
         const dist = Math.abs(q.pos - q.tgt), [wp, wg, wo] = MINI.exam.win(U);
         let sc, txt, col, mk;
         if (dist <= wp) { sc = 1; txt = '정확 마킹!'; col = UIC.good; mk = 'P'; U.shakeT = now; }
-        else if (dist <= wg) { sc = 0.78; txt = '정답'; col = '#86c5ff'; mk = 'G'; }
-        else if (dist <= wo) { sc = 0.48; txt = '부분점수'; col = UIC.accent; mk = 'O'; }
+        else if (dist <= wg) { sc = 0.82; txt = '정답'; col = '#86c5ff'; mk = 'G'; }
+        else if (dist <= wo) { sc = 0.52; txt = '부분점수'; col = UIC.accent; mk = 'O'; }
         else { sc = 0; txt = '오답'; col = UIC.bad; mk = 'X'; }
         q.sc = sc; q.done = true; q.mark = mk;
         U.pop = { txt, col, t: U.el };

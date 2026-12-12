@@ -501,7 +501,7 @@ PLACE_ACT.prop.white_alter = ['하얀 치어에게 말 걸기', () => {
 }];
 const PLACE_ITEMS = {
   icecream: { cat: 'use', icon: 'cup', name: '아이스크림', price: 1500, hp: 5, sta: 12, color: '#f0d8e0', desc: '딸기 맛 콘. 녹기 전에 먹자.' },
-  clamgrill: { cat: 'use', icon: 'plate', name: '조개구이 한 판', price: 30000, hp: 70, color: '#c8a070', desc: '가리비, 키조개, 백합. 치즈를 올려 굽는다.' },
+  clamgrill: { cat: 'use', icon: 'plate', name: '조개구이 한 판', price: 30000, hp: 70, sta: 45, color: '#c8a070', desc: '가리비, 키조개, 백합. 치즈를 올려 굽는다.' },
 };
 const PLACE_SHOPS = {
   beachshop: { title: '바닷가 매점', items: ['icecream', 'drink', 'ramen'] },

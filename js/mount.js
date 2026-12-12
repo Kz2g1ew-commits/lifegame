@@ -1290,9 +1290,9 @@ Object.assign(PLACE_ITEMS, {
 });
 Object.assign(PLACE_SHOPS, { sanchae: { title: '매봉 산채식당', items: ['sanchae', 'dotori', 'pajeon'], eat: true } });
 Object.assign(PLACE_ITEMS, {
-  sanchae: { cat: 'use', icon: 'bowl', name: '산채비빔밥', price: 10000, hp: 30, color: '#6a8a4a', desc: '산나물 여섯 가지에 고추장.' },
-  dotori: { cat: 'use', icon: 'plate', name: '도토리묵', price: 10000, hp: 18, sta: 10, color: '#6a4a3a', desc: '양념장을 끼얹은 도토리묵 한 접시.' },
-  pajeon: { cat: 'use', icon: 'plate', name: '해물파전', price: 15000, hp: 26, color: '#c8a060', desc: '막걸리가 당기는 맛.' },
+  sanchae: { cat: 'use', icon: 'bowl', name: '산채비빔밥', price: 10000, hp: 30, sta: 28, color: '#6a8a4a', desc: '산나물 여섯 가지에 고추장.' },
+  dotori: { cat: 'use', icon: 'plate', name: '도토리묵', price: 10000, hp: 18, sta: 20, color: '#6a4a3a', desc: '양념장을 끼얹은 도토리묵 한 접시.' },
+  pajeon: { cat: 'use', icon: 'plate', name: '해물파전', price: 15000, hp: 26, sta: 26, color: '#c8a060', desc: '막걸리가 당기는 맛.' },
 });
 const pickW = tbl => { let n = Math.random() * tbl.reduce((s, [, w]) => s + w, 0); for (const [id, w] of tbl) if ((n -= w) < 0) return id; return tbl[tbl.length - 1][0]; };
 const takeItem = (id, n = 1) => { for (let i = 0; i < G.bag.slots.length && n; i++) { const s = G.bag.slots[i]; if (s && s.id === id) { const k = Math.min(n, s.n); s.n -= k; n -= k; if (!s.n) G.bag.slots[i] = null; } } };

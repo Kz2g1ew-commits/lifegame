@@ -61,12 +61,12 @@ const WALK = 250, RUN = 480;
 // cat: use (consumable, stacks) | weapon | gear. icon: shape drawn in bag slots (ui.js itemIcon).
 // Weapons and gear go to G.equip[slot]; atk/def/bonus feed the info screen (ui.js).
 const ITEMS = {
-  gimbap: { cat: 'use', icon: 'tri', name: '삼각김밥', price: 1000, hp: 15, color: '#e8e0d0', desc: '참치마요. 한 끼로는 조금 부족하다.' },
-  ramen: { cat: 'use', icon: 'cup', name: '컵라면', price: 1500, hp: 22, color: '#d86a4a', desc: '뜨거운 물만 있으면 어디서든.' },
+  gimbap: { cat: 'use', icon: 'tri', name: '삼각김밥', price: 1000, hp: 15, sta: 8, color: '#e8e0d0', desc: '참치마요. 한 끼로는 조금 부족하다.' },
+  ramen: { cat: 'use', icon: 'cup', name: '컵라면', price: 1500, hp: 22, sta: 10, color: '#d86a4a', desc: '뜨거운 물만 있으면 어디서든.' },
   drink: { cat: 'use', icon: 'bottle', name: '이온음료', price: 1000, hp: 8, sta: 30, color: '#6ab0d8', desc: '뛰고 난 뒤에 마시면 좋다.' },
   coffee: { cat: 'use', icon: 'can', name: '캔커피', price: 1500, hp: 6, sta: 20, color: '#8a5a3a', desc: '달다. 정신이 조금 든다.' },
-  udon: { cat: 'use', icon: 'bowl', name: '휴게소 우동', price: 5000, hp: 35, color: '#e8d8b0', desc: '국물이 진하다. 오래 걸은 몸에 딱이다.' },
-  walnut: { cat: 'use', icon: 'pack', name: '호두과자', price: 5000, hp: 18, color: '#b0784a', desc: '한 봉지에 열두 개. 따뜻할 때 먹어야 한다.' },
+  udon: { cat: 'use', icon: 'bowl', name: '휴게소 우동', price: 5000, hp: 35, sta: 20, color: '#e8d8b0', desc: '국물이 진하다. 오래 걸은 몸에 딱이다.' },
+  walnut: { cat: 'use', icon: 'pack', name: '호두과자', price: 5000, hp: 18, sta: 14, color: '#b0784a', desc: '한 봉지에 열두 개. 따뜻할 때 먹어야 한다.' },
   hoodie: { cat: 'gear', slot: 'body', icon: 'shirt', name: '후드티', price: 25000, def: 1, color: '#5a6a8a', desc: '오래 입어서 목이 늘어났다. 기본으로 입기 편하다.' },
   jeans: { cat: 'gear', slot: 'bottom', icon: 'pants', name: '데님 청바지', price: 35000, def: 1, color: '#3b4f74', desc: '어디에나 받쳐 입기 좋은 기본 청바지.' },
   skirt: { cat: 'gear', slot: 'bottom', icon: 'skirt', name: '플리츠 치마', price: 42000, def: 1, bonus: { cha: 1 }, skillBonus: { serve: 6 }, color: '#3a3e54', desc: '단정하고 활동적인 주름 치마. 접객 인상이 좋아진다.' },
@@ -83,27 +83,27 @@ const ITEMS = {
   gloves: { cat: 'gear', slot: 'acc', icon: 'glove', name: '전술 장갑', price: 100000, def: 2, bonus: { str: 1 }, color: '#2e3036', desc: '손등에 보호대가 들어 있다.' },
   cap: { cat: 'gear', slot: 'head', icon: 'cap', name: '검은 모자', price: 30000, def: 1, bonus: { cha: 1 }, color: '#24262e', desc: '눌러 쓰면 얼굴이 잘 안 보인다.' },
   // eat-in and delivery food (eat.js rooms, phone.js delivery)
-  bset: { cat: 'use', icon: 'burger', name: '한입버거 세트', price: 7000, hp: 45, sta: 10, color: '#c8873a', desc: '버거, 감자튀김, 콜라. 배가 든든하다.' },
-  cheese: { cat: 'use', icon: 'burger', name: '치즈버거', price: 4000, hp: 28, color: '#d8a040', desc: '얇은 패티 두 장에 치즈 한 장.' },
-  fries: { cat: 'use', icon: 'fries', name: '감자튀김', price: 2000, hp: 12, color: '#e8c050', desc: '갓 튀겼을 때가 제일 맛있다.' },
+  bset: { cat: 'use', icon: 'burger', name: '한입버거 세트', price: 7000, hp: 45, sta: 22, color: '#c8873a', desc: '버거, 감자튀김, 콜라. 배가 든든하다.' },
+  cheese: { cat: 'use', icon: 'burger', name: '치즈버거', price: 4000, hp: 28, sta: 15, color: '#d8a040', desc: '얇은 패티 두 장에 치즈 한 장.' },
+  fries: { cat: 'use', icon: 'fries', name: '감자튀김', price: 2000, hp: 12, sta: 6, color: '#e8c050', desc: '갓 튀겼을 때가 제일 맛있다.' },
   cola: { cat: 'use', icon: 'cupL', name: '콜라', price: 2000, hp: 2, sta: 15, color: '#8a2a2a', desc: '얼음 가득. 탄산이 세다.' },
   americano: { cat: 'use', icon: 'cupL', name: '아메리카노', price: 4000, sta: 28, color: '#4a3020', desc: '진하게 내렸다. 잠이 확 깬다.' },
-  latte: { cat: 'use', icon: 'cupL', name: '카페라테', price: 5000, hp: 6, sta: 22, color: '#c8a070', desc: '우유 거품이 부드럽다.' },
-  cake: { cat: 'use', icon: 'cake', name: '치즈케이크', price: 5000, hp: 20, color: '#f0dca0', desc: '꾸덕하다. 커피랑 같이 먹으면 좋다.' },
-  kimchi: { cat: 'use', icon: 'stew', name: '김치찌개', price: 8000, hp: 42, color: '#c8402a', desc: '돼지고기가 넉넉하다. 공깃밥 포함.' },
-  doenjang: { cat: 'use', icon: 'stew', name: '된장찌개', price: 8000, hp: 40, color: '#a87a3a', desc: '두부와 애호박이 들었다. 공깃밥 포함.' },
-  jeyuk: { cat: 'use', icon: 'plate', name: '제육볶음', price: 10000, hp: 48, color: '#b8452e', desc: '불맛이 난다. 상추에 싸 먹는다.' },
-  sundubu: { cat: 'use', icon: 'stew', name: '순두부찌개', price: 8000, hp: 42, color: '#d85a3a', desc: '날계란을 깨 넣어 준다.' },
-  tteok: { cat: 'use', icon: 'plate', name: '떡볶이', price: 4000, hp: 22, color: '#c8302a', desc: '달고 맵다. 어묵 몇 장이 같이 나온다.' },
-  gimbap2: { cat: 'use', icon: 'roll', name: '김밥 한 줄', price: 3000, hp: 20, color: '#2a3a2a', desc: '썰어서 은박지에 싸 준다.' },
-  ramyeon: { cat: 'use', icon: 'noodle', name: '라면', price: 4000, hp: 24, color: '#c8702a', desc: '계란 하나 풀었다.' },
-  sundae: { cat: 'use', icon: 'plate', name: '순대', price: 5000, hp: 24, color: '#4a2a2a', desc: '간이랑 허파도 조금 섞어 준다.' },
-  pasta: { cat: 'use', icon: 'plate', name: '크림 파스타', price: 15000, hp: 45, color: '#e8dcb8', desc: '베이컨과 버섯이 든 크림소스.' },
-  risotto: { cat: 'use', icon: 'plate', name: '버섯 리소토', price: 15000, hp: 45, color: '#c8b48a', desc: '쌀알이 살짝 씹힌다.' },
-  steak: { cat: 'use', icon: 'plate', name: '스테이크', price: 30000, hp: 60, sta: 15, color: '#6a3a2a', desc: '미디엄으로 구웠다. 오늘은 사치를 부렸다.' },
-  chicken: { cat: 'use', icon: 'chicken', name: '후라이드 치킨', price: 20000, hp: 70, color: '#c87a3a', desc: '한 마리. 혼자 먹기엔 조금 많다.' },
-  jjajang: { cat: 'use', icon: 'noodle', name: '짜장면', price: 7000, hp: 38, color: '#3a2a1e', desc: '랩을 벗기면 김이 확 오른다.' },
-  jjamppong: { cat: 'use', icon: 'noodle', name: '짬뽕', price: 8000, hp: 42, color: '#b8402a', desc: '국물이 맵고 진하다.' },
+  latte: { cat: 'use', icon: 'cupL', name: '카페라테', price: 5000, hp: 6, sta: 24, color: '#c8a070', desc: '우유 거품이 부드럽다.' },
+  cake: { cat: 'use', icon: 'cake', name: '치즈케이크', price: 5000, hp: 20, sta: 14, color: '#f0dca0', desc: '꾸덕하다. 커피랑 같이 먹으면 좋다.' },
+  kimchi: { cat: 'use', icon: 'stew', name: '김치찌개', price: 8000, hp: 42, sta: 26, color: '#c8402a', desc: '돼지고기가 넉넉하다. 공깃밥 포함.' },
+  doenjang: { cat: 'use', icon: 'stew', name: '된장찌개', price: 8000, hp: 40, sta: 26, color: '#a87a3a', desc: '두부와 애호박이 들었다. 공깃밥 포함.' },
+  jeyuk: { cat: 'use', icon: 'plate', name: '제육볶음', price: 10000, hp: 48, sta: 30, color: '#b8452e', desc: '불맛이 난다. 상추에 싸 먹는다.' },
+  sundubu: { cat: 'use', icon: 'stew', name: '순두부찌개', price: 8000, hp: 42, sta: 26, color: '#d85a3a', desc: '날계란을 깨 넣어 준다.' },
+  tteok: { cat: 'use', icon: 'plate', name: '떡볶이', price: 4000, hp: 22, sta: 14, color: '#c8302a', desc: '달고 맵다. 어묵 몇 장이 같이 나온다.' },
+  gimbap2: { cat: 'use', icon: 'roll', name: '김밥 한 줄', price: 3000, hp: 20, sta: 14, color: '#2a3a2a', desc: '썰어서 은박지에 싸 준다.' },
+  ramyeon: { cat: 'use', icon: 'noodle', name: '라면', price: 4000, hp: 24, sta: 16, color: '#c8702a', desc: '계란 하나 풀었다.' },
+  sundae: { cat: 'use', icon: 'plate', name: '순대', price: 5000, hp: 24, sta: 16, color: '#4a2a2a', desc: '간이랑 허파도 조금 섞어 준다.' },
+  pasta: { cat: 'use', icon: 'plate', name: '크림 파스타', price: 15000, hp: 45, sta: 34, color: '#e8dcb8', desc: '베이컨과 버섯이 든 크림소스.' },
+  risotto: { cat: 'use', icon: 'plate', name: '버섯 리소토', price: 15000, hp: 45, sta: 34, color: '#c8b48a', desc: '쌀알이 살짝 씹힌다.' },
+  steak: { cat: 'use', icon: 'plate', name: '스테이크', price: 30000, hp: 60, sta: 45, color: '#6a3a2a', desc: '미디엄으로 구웠다. 오늘은 사치를 부렸다.' },
+  chicken: { cat: 'use', icon: 'chicken', name: '후라이드 치킨', price: 20000, hp: 70, sta: 38, color: '#c87a3a', desc: '한 마리. 혼자 먹기엔 조금 많다.' },
+  jjajang: { cat: 'use', icon: 'noodle', name: '짜장면', price: 7000, hp: 38, sta: 22, color: '#3a2a1e', desc: '랩을 벗기면 김이 확 오른다.' },
+  jjamppong: { cat: 'use', icon: 'noodle', name: '짬뽕', price: 8000, hp: 42, sta: 24, color: '#b8402a', desc: '국물이 맵고 진하다.' },
   // department store: clothes and accessories raise stats AND skills while worn!
   tshirt: { cat: 'gear', slot: 'body', icon: 'shirt', name: '코튼 반팔티', price: 25000, def: 1, bonus: { dex: 1 }, skillBonus: { cook: 8, carry: 8 }, color: '#e6e8ee', desc: '활동하기 편한 기본 반팔티. 조리와 운반 동작이 가볍다.' },
   sweater: { cat: 'gear', slot: 'body', icon: 'shirt', name: '오버핏 맨투맨', price: 40000, def: 1, bonus: { con: 1 }, skillBonus: { coding: 10 }, color: '#647692', desc: '도톰하고 편한 맨투맨. 오래 앉아 코딩·공부하기 좋다.' },
@@ -342,7 +342,7 @@ const relax = v => {
 // Paid meals & cafe drinks have their own gentler decay (0.82^n) separate from free benches so dining out always feels worthwhile!
 const relaxMeal = v => {
   const M = G.mealCalmDay && G.mealCalmDay.day === G.day ? G.mealCalmDay : (G.mealCalmDay = { day: G.day, n: 0 });
-  const mul = (typeof hasTrait === 'function' ? (hasTrait('pw_zen') ? 1.35 : 1) * (hasTrait('regular') ? 1.3 : 1) * (hasTrait('pet_cat') ? 1.15 : 1) : 1);
+  const mul = (typeof hasTrait === 'function' ? (hasTrait('pw_zen') ? 1.5 : 1) * (hasTrait('regular') ? 1.4 : 1) * (hasTrait('pet_cat') ? 1.25 : 1) : 1);
   const d = Math.max(1, v * mul * 0.82 ** M.n); M.n++; addStress(-d); return Math.round(d * 10) / 10;
 };
 const calmMsg = d => (d >= 1 ? ` 스트레스 -${Math.round(d)}` : ' 기분은 그대로다.');
@@ -990,7 +990,7 @@ const ROOM_ACT = {
       opts.push({ label: `약물 해독 치료 (현재 중독도 ${Math.round(G.addict)}%)`, sub: `약 90분 · 중독 증세 완전 제거 + 체력·스태미나 회복${isStaff ? ' (직원 50% 할인)' : ''}`, price: detoxPrice, run: () => fade(() => { G.minutes += 90; G.addict = 0; G.hpMax = hpMaxOf(); G.hp = G.hpMax; G.sta = staMaxOf(); say('혈액 해독 처치를 마쳤다! 약물 중독 증세가 깨끗이 사라졌다.' + calmMsg(relax(10)), 4); }) });
     }
     opts.push({ label: G.jobs.nurse ? '병동 간호사 교대 근무' : '병동 간호사 지원하기', sub: G.jobs.nurse ? '기본 시급 ₩45,000 · 24시간 교대 · 의학 숙련' : '조건: 지능 16 · 체질 13 · 간호사 면허', price: 0, run: () => workAt('nurse') });
-    opts.push({ label: G.jobs.doctor ? '전문의 진료 근무 (최고직)' : '전문의 지원하기 (최고 전문직)', sub: G.jobs.doctor ? '기본 시급 ₩95,000 · 24시간 교대 · 의학 숙련' : '조건: 지능 23 · 체질 16 · 의학 55 · 의사 면허', price: 0, run: () => workAt('doctor') });
+    opts.push({ label: G.jobs.doctor ? '전문의 진료 근무 (최고직)' : '전문의 지원하기 (최고 전문직)', sub: G.jobs.doctor ? '기본 시급 ₩95,000 · 24시간 교대 · 의학 숙련' : '조건: 지능 22 · 체질 16 · 의학 55 · 의사 면허', price: 0, run: () => workAt('doctor') });
     choose(`초아 연합병원 · 접수${(G.addict || 0) >= 50 ? ` [중독 ${Math.round(G.addict)}%]` : ''}`, opts);
   },
   locker: a => baseLocker(a.box),
@@ -1078,11 +1078,11 @@ function findAction() {
 }
 
 // Food preference categories for CYOA food quirks (food_sweet / food_spicy / food_picky / food_veg)
-const FOOD_SWEET = new Set(['americano', 'latte', 'cake', 'walnut', 'coffee', 'drink', 'cola']);
-const FOOD_SPICY = new Set(['tteok', 'sundae', 'ramyeon', 'ramen', 'kimchi', 'jeyuk', 'sundubu']);
-const FOOD_MEAT  = new Set(['jeyuk', 'steak', 'sundae', 'bset', 'cheese']);
+const FOOD_SWEET = new Set(['americano', 'latte', 'cake', 'walnut', 'coffee', 'drink', 'cola', 'cotton', 'icecream']);
+const FOOD_SPICY = new Set(['tteok', 'sundae', 'ramyeon', 'ramen', 'kimchi', 'jeyuk', 'sundubu', 'jjamppong']);
+const FOOD_MEAT  = new Set(['jeyuk', 'steak', 'sundae', 'bset', 'cheese', 'chicken', 'skewer']);
 const FOOD_FAST  = new Set(['gimbap', 'ramen', 'bset', 'cheese', 'fries', 'cola']);
-const FOOD_HEAVY = new Set(['jeyuk', 'steak', 'kimchi', 'doenjang', 'sundubu', 'udon', 'pajeon', 'bset', 'cheese', 'sundae']);
+const FOOD_HEAVY = new Set(['jeyuk', 'steak', 'kimchi', 'doenjang', 'sundubu', 'udon', 'pajeon', 'bset', 'cheese', 'sundae', 'chicken', 'jjajang', 'jjamppong', 'clamgrill']);
 const FOOD_WEST  = new Set(['pasta', 'risotto', 'steak', 'americano', 'latte', 'cake']);
 
 function canEatFood(id, it) {
