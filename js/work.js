@@ -162,7 +162,7 @@ function shiftOptions(id) {
       run: () => {
         if (G.sta < n * 9) return say('너무 지쳐서 일할 수 없다. 좀 쉬고 오자.', 3);
         const M = MINI[J.game];
-        startMini(J.game, `${J.place} · ${n}시간`, J.skill, g => finishShift(id, n, g), rounds, M.timed ? { dur: Math.min(32, n * M.SEC_PER_HOUR) } : { isDoctor: id === 'doctor' });
+        startMini(J.game, `${J.place} · ${n}시간`, J.skill, g => finishShift(id, n, g), rounds, M.timed ? { dur: Math.min(32, n * M.SEC_PER_HOUR), jobId: id } : { isDoctor: id === 'doctor', jobId: id });
       },
     };
   });
@@ -982,7 +982,7 @@ function drawMini(c, G, U, now) {
   R(c, x + 20, fy - 20, w - 40, 1, UIC.frame);
   if (U.phase === 'intro') {
     T(c, M.how, x + w / 2, y + 96, 15, UIC.text, 500);
-    const jk = U.skill && Object.keys(JOBS).find(k => JOBS[k].skill === U.skill), m = jk ? workMul(JOBS[jk]) : null;
+    const jk = U.jobId || (U.skill && Object.keys(JOBS).find(k => JOBS[k].skill === U.skill)), m = jk && JOBS[jk] ? workMul(JOBS[jk]) : null;
     if (M.info) T(c, M.info(U), x + w / 2, y + 126, 12, UIC.dim, 500);
     else if (m) T(c, `내 배율 ${mulText(m)} (능력치 · ${SKILL_NAME[U.skill]} ${Math.floor(G.skill[U.skill])})  ·  ${U.rounds > 1 ? `${U.rounds}판 평균 · ` : ''}${gradeLine()}`, x + w / 2, y + 126, 12, UIC.dim, 500);
     const noRough = !!(M.noRough || U.noRough);

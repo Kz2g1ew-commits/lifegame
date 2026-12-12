@@ -837,19 +837,24 @@ function drawSettingsTab(c, G, U, X, Y, MW) {
 // Left: stats radar. Middle: skills as bars (0~100). Right: body gauges and a few plain facts. Counts (shifts, bag hits,
 // study sessions, running) live in the description of the stat or skill they belong to, not in the main view.
 const STAT_DOES = {
-  str: '공격력(근력 × 2)과 짐을 메고 걷는 속도를 올린다.',
-  dex: '버거·카페 판정과 낚시 챔질·감기 칸을 넓힌다.',
-  con: '최대 체력과 짐을 메고 걷는 속도를 올린다.',
-  int: '공부 깨달음 판정 폭과 귀한 약초 확률을 올린다.',
-  cha: '별무리 카페는 매력 8부터 뽑는다.',
-  luk: '귀한 물고기·약초 확률을 올린다. 처음 정해진 값에서 오르지 않는다.',
+  str: '공격력(근력 × 2), 골프 비거리, 짐 운반 속도를 올린다.',
+  dex: '버거·카페·골프·낚시 판정 폭과 의료/개발 정밀도를 올린다.',
+  con: '최대 체력, 짐 운반 속도, 원전·병원 전문직 요건에 쓰인다.',
+  int: '공부·자격시험·개발·원전·의료 판정 폭과 귀한 약초 확률을 올린다.',
+  cha: '별무리 카페·초아 백화점 VIP 응대 판정 폭과 급여 배율을 올린다.',
+  luk: '귀한 물고기·약초·복권·카지노 확률을 올린다. 처음 정해진 값에서 오르지 않는다.',
 };
 const SKILL_DOES = {
-  serve: '카페 음료 판정 폭이 넓어진다.', cook: '버거 쌓기 판정 시간이 늘어난다.', carry: '짐을 메고 걷는 속도가 빨라진다.',
-  drive: '라이더 배달 단가가 오른다.', sales: '초아 백화점 명품관 급여 배율이 오른다.',
-  coding: '달빛게임즈 · 원전 전문직 급여 배율이 오른다.', finance: '주식 실시간 매매 시그널이 해금된다.',
-  medical: '초아 연합병원 간호사·전문의 급여 배율과 전문의 임용 조건에 쓰인다.',
-  fish: '챔질 시간과 감기 칸이 넓어지고 귀한 고기가 잘 잡힌다.',
+  serve: '카페 음료 판정 폭과 시급 배율이 오른다.',
+  cook: '버거 쌓기 판정 시간과 시급 배율이 오른다.',
+  carry: '공사장·축사·농사 운반 속도와 일당 배율이 오른다.',
+  drive: '라이더 배달 단가 배율이 오른다.',
+  sales: '초아 백화점 명품관 VIP 응대 판정 폭과 급여 배율이 오른다.',
+  coding: '달빛게임즈 디버깅·바람곶 원전 제어 판정 폭과 급여 배율이 오른다.',
+  finance: '20 이상에서 주식 실시간 매매 시그널이 해금된다.',
+  medical: '연합병원 진료·암시장 총상 처치 판정 폭, 급여 배율, 전문의 임용에 쓰인다.',
+  fish: '낚시 챔질·감기 칸이 넓어지고 55 이상에서 심해 탐사가 해금된다.',
+  golf: '골프 임팩트 존이 넓어지고 35 이상에서 초아 프로 오픈에 출전할 수 있다.',
 };
 const infoItems = () => [...STATS.map(([k, n]) => ({ t: 'stat', k, n })), ...SKILLS.map(([k, n]) => ({ t: 'skill', k, n }))];
 const jobCount = id => (id === 'rider' ? (G.rider.done || G.jobs.rider ? [`${G.rider.done}건`, G.rider.earned || 0] : null) : G.jobs[id] ? [`${G.jobs[id].shifts}번`, G.jobs[id].earned || 0] : null);
@@ -864,9 +869,10 @@ function infoText(it) { // → [headline, what it does, counts]
     return [head, STAT_DOES[k], cnt.length ? cnt.join(' · ') : '아직 연습한 것이 없다.'];
   }
   const k = it.k, v = Math.floor(G.skill[k] || 0), jobs = Object.keys(JOBS).filter(j => JOBS[j].skill === k);
-  const head = `${it.n} ${v} / 100` + (jobs.length ? ` · 수입 배율 ${mulText(skillMul(k))} (100이면 ×1.8)` : '');
+  const head = `${it.n} ${v} / 100` + (jobs.length ? ` · 수입 배율 ${mulText(skillMul(k))} (100이면 ×2.1)` : '');
   const cnt = jobs.map(j => { const r = jobCount(j); return r && `${JOBS[j].place} ${r[0]} · 번 돈 ${fmtMoney(r[1])}`; }).filter(Boolean);
-  return [head, SKILL_DOES[k] || '', cnt.length ? cnt.join(' · ') : k === 'fish' ? '원양어선 뱃전에서 낚시하면 오른다.' : '아직 해 본 적이 없다.'];
+  const hint = k === 'fish' ? '원양어선 뱃전에서 낚시하면 오른다.' : k === 'golf' ? '푸른언덕 CC에서 라운딩하면 오른다.' : k === 'finance' ? '주식 매도 수익 실현 시 오른다.' : '아직 해 본 적이 없다.';
+  return [head, SKILL_DOES[k] || '', cnt.length ? cnt.join(' · ') : hint];
 }
 function drawInfoTab(c, G, U, player, cx, cy) {
   const items = infoItems(), sel = clamp(U.info || 0, 0, items.length - 1), cur = items[sel];
