@@ -493,6 +493,15 @@ function enterRoom(b, x) {
   G.inside = b.inside; player.x = x ?? RM.door; player.y = 590; player.face = 1;
   pushOut(RM, player);
   G.cam = camFor(player.x);
+  // Sudden underworld medical emergency quest if player holds nurse or doctor license!
+  if (b.inside === 'market' && typeof hasCert === 'function' && (hasCert('nurse_lic') || hasCert('doc_lic'))) {
+    if (G.bmTrauma && G.bmTrauma.day !== G.day) G.bmTrauma = null;
+    const ready = !G.bmTrauma && (!G.bmDocDay || G.day - G.bmDocDay >= 2);
+    if (ready && (!G.bmDocDay || Math.random() < 0.6)) {
+      G.bmTrauma = { day: G.day, active: true, isDoc: hasCert('doc_lic') };
+      say('⚠ 암시장 안쪽 정보상 자리에서 다급한 신음 소리가 들린다… (정보상에게 말 걸기)', 5);
+    }
+  }
 }
 function exitRoom() {
   G.inside = null; player.x = G.street.x; player.y = 600; G.cam = G.street.cam;
@@ -842,7 +851,77 @@ const ROOM_ACT = {
         '이제 초아동 바닥에서 네 이름 꽤나 굴러다니겠다. 또 재밌는 건 생기면 불러 줄게.',
       ]);
     }
+    if (G.bmTrauma && G.bmTrauma.day !== G.day) G.bmTrauma = null;
+    const hasTrauma = !!(G.bmTrauma && G.bmTrauma.active && (hasCert('nurse_lic') || hasCert('doc_lic')));
+    const isDocTrauma = hasTrauma && hasCert('doc_lic');
+    const traumaBasePay = isDocTrauma ? 1850000 : 950000;
+    const traumaSBonus = isDocTrauma ? 350000 : 200000;
     choose('암시장 정보상', [
+      ...(hasTrauma ? [{
+        label: '🩸 [긴급 돌발 의뢰] 경찰 총상 환자 비밀 응급 처치',
+        sub: `${isDocTrauma ? '전문의 중증 총상 수술' : '간호사 긴급 총상 지혈'} · 보수 ${fmtMoney(traumaBasePay)} · 응급 구급 키트 ×1 필요`,
+        price: 0,
+        run: () => {
+          dialog('정보상', [
+            '어머, 마침 딱 잘 내려왔어!! 병원 면허 있는 사람이 급해서 애타게 찾고 있었거든.',
+            isDocTrauma
+              ? '방금 항구 쪽에서 경찰 단속에 걸려 도망친 거래처 사람이 복부에 총알이 박힌 채로 기어 내려왔어. 동맥까지 스쳤는지 출혈이 심해.'
+              : '방금 항구 쪽에서 경찰 단속에 걸려 도망친 거래처 사람이 어깨에 총알이 박힌 채로 기어 내려왔어. 병원 응급실 가면 바로 경찰에 인계되니까 절대 못 가.',
+            `응급 구급 키트 1개만 챙겨서 지금 여기서 총알 빼고 지혈·봉합 좀 해 줘. 무사히 살려 주면 입막음 사례금 현금 ${fmtMoney(traumaBasePay)} 바로 쏴 줄게. (완벽 처치 시 보너스 +${fmtMoney(traumaSBonus)})`,
+          ], () => choose('경찰 총상 환자 비밀 응급 처치를 맡을까?', [
+            {
+              label: `수술을 맡는다 (${countItem('bandage') >= 1 ? '구급 키트 보유 ✓' : '응급 구급 키트 ×1 부족!'})`,
+              sub: `90분 · STA -25 · 응급 구급 키트 ×1 소모 · ${isDocTrauma ? '2라운드 정밀 처치' : '1라운드 긴급 처치'} (실패 시 보수 없음)`,
+              price: 0,
+              run: () => {
+                if (countItem('bandage') < 1) return dialog('정보상', ['응급 구급 키트가 없잖아! 편의점이나 병원 약국에서 하나 사 와. 일단 압박 붕대로 버티고 있을 테니까 오늘 안에 빨리 내려와!']);
+                if (G.sta < 25) return say('스태미나가 모자라(25 이상 필요) 수술에 집중할 수 없다.', 3);
+                startMini('medical', '암시장 긴급 총상 처치 · 비밀 수술', 'medical', (g, U) => {
+                  fade(() => {
+                    takeItem('bandage', 1);
+                    G.minutes += 90;
+                    G.sta = clamp(G.sta - 25, 0, staMaxOf());
+                    G.bmTrauma = null;
+                    G.bmDocDay = G.day;
+                    const acc = U.acc || 0;
+                    if (acc >= 0.55) {
+                      const bonus = g === 'S' ? traumaSBonus : 0;
+                      const pay = traumaBasePay + bonus;
+                      G.money += pay;
+                      addStress(16);
+                      const ups = [['medical', gainSkill('medical', isDocTrauma ? 5.0 : 3.5)], ['int', train('int', 1.2)], ['dex', train('dex', 1.0)]];
+                      dialog('정보상', [
+                        '휴… 맥박 돌아왔네. 진짜 살렸어!! 역시 정식 의료 면허가 다르긴 다르구나.',
+                        `약속대로 입막음 사례금 현금 ${fmtMoney(pay)}${bonus ? ' (완벽 처치 보너스 포함!)' : ''} 바로 챙겨 줄게.`,
+                        '오늘 일은 여기 지하에서 없었던 일이다? 또 급한 환자 생기면 연락할게.',
+                      ]);
+                      say(`🩸 암시장 총상 처치 성공! +${fmtMoney(pay)}${upText(ups)}`, 5);
+                    } else {
+                      addStress(24);
+                      const ups = [['medical', gainSkill('medical', 1.0)]];
+                      dialog('정보상', [
+                        '젠장, 출혈이 제대로 안 잡히잖아…! 맥박이 너무 약해졌어.',
+                        '일단 급한 대로 지혈대만 묶고 다른 은신처로 빼돌릴게. 오늘은 사례금 못 줘. 이쯤에서 올라가 줘.',
+                      ]);
+                      say(`⚠ 암시장 총상 처치 실패… 극심한 긴장감으로 스트레스 +24${upText(ups)}`, 4.5);
+                    }
+                  });
+                }, isDocTrauma ? 2 : 1, { trauma: true, noRough: true, isDoctor: isDocTrauma, startLabel: '비밀 응급 처치 시작 (구급 키트 ×1)' });
+              },
+            },
+            {
+              label: '거절한다 ("불법 총상 환자는 못 만져")',
+              sub: '면허를 지킨다 · 이번 의뢰 취소',
+              price: 0,
+              run: () => {
+                G.bmTrauma = null;
+                G.bmDocDay = G.day;
+                dialog('정보상', ['하긴, 정식 면허 걸린 일이니 무리하지 않는 게 맞지.', '알았어, 다른 쪽에 급히 연락해 볼게. 못 본 걸로 해 줘.']);
+              },
+            },
+          ]));
+        },
+      }] : []),
       ...(st !== 'done' ? [{
         label: st === 'active' ? '의뢰 진행 확인 (7사단 기밀 문서)' : '🔥 특별 의뢰: 7사단 기밀 문서 탈취',
         sub: st === 'active' ? '고속도로 7사단 정면 돌파 → 무기고 금고 털기' : '보수 ₩5,500,000 · 정면 돌파 전투 가능!',

@@ -131,6 +131,7 @@ function drawHUD(c, G, player, P, now) {
     else if (G.quests.q_plant === 'sabotaged') qLines.push('의뢰: 바람곶 해수욕장 하얀 치어에게 보고 (₩450만)');
     if (G.quests.q_intel === 'active') qLines.push(countItem('secret_doc') ? '의뢰: 하수구 암시장 정보상에게 기밀 문서 전달 (₩550만)' : '의뢰: 7사단 정면 돌파 → 무기고 기밀 금고 탈취');
     if (G.quests.q_rat === 'active') qLines.push(countItem('smuggle_crate') ? '의뢰: 하수구 쥐 수인에게 밀수 화물 전달 (₩320만)' : '의뢰: 하수구 끝 펌프실 거대 쥐 우두머리 처치 → 화물 회수');
+    if (G.bmTrauma && G.bmTrauma.active && G.bmTrauma.day === G.day) qLines.push('긴급 의뢰: 지하 암시장 정보상 — 경찰 총상 환자 비밀 처치 (응급 구급 키트 ×1)');
     if (typeof goalProgressText === 'function') {
       const gt = goalProgressText();
       if (gt) qLines.push(gt);

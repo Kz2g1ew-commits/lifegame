@@ -452,13 +452,18 @@ const MINI = {
       ['응급 심전도 판독', 'HR 108', 'SpO₂ 95%', 'BP 144/92'],
       ['수술 후 회복 체크', 'HR 70', 'SpO₂ 99%', 'BP 114/74'],
     ],
+    TRAUMA_CASES: [
+      ['총상 탄두 적출', 'HR 134', 'SpO₂ 89%', 'BP 86/52'],
+      ['동맥 출혈 압박 지혈', 'HR 124', 'SpO₂ 91%', 'BP 92/58'],
+      ['긴급 봉합 · 쇼크 안정화', 'HR 96', 'SpO₂ 96%', 'BP 110/70'],
+    ],
     init(U) {
-      const pool = MINI.medical.CASES;
-      const o = Math.floor(Math.random() * pool.length);
+      const pool = U.trauma ? MINI.medical.TRAUMA_CASES : MINI.medical.CASES;
+      const o = U.trauma ? 0 : Math.floor(Math.random() * pool.length);
       U.cases = [0, 1, 2].map(i => {
         const c0 = pool[(o + i) % pool.length];
-        const tgt = 0.24 + Math.random() * 0.52;
-        const baseSpd = (U.isDoctor ? 0.92 : 0.72) + i * 0.14;
+        const tgt = 0.22 + Math.random() * 0.56;
+        const baseSpd = (U.trauma ? (U.isDoctor ? 1.06 : 0.94) : (U.isDoctor ? 0.92 : 0.72)) + i * 0.14;
         return { name: c0[0], hr: c0[1], spo2: c0[2], bp: c0[3], tgt, spd: baseSpd, pos: Math.random() < 0.5 ? 0.05 : 0.95, dir: 1, done: false, sc: 0 };
       });
       U.cases.forEach(cs => { cs.dir = cs.pos < 0.5 ? 1 : -1; });
@@ -496,17 +501,18 @@ const MINI = {
     },
     draw(c, U, x, y, w, h) {
       const cur = U.cases[Math.min(U.i, U.cases.length - 1)];
-      // Left: matte hospital vital-sign ECG monitor
+      // Left: matte hospital vital-sign ECG monitor (urgent crimson mode during underground gunshot trauma!)
       const mx = x + 12, my = y + 18, mw = 230, mh = 148;
-      RR(c, mx, my, mw, mh, 6, '#141c24');
-      c.strokeStyle = 'rgba(110,200,165,0.35)'; c.lineWidth = 1.2;
+      const ecgCol = U.trauma ? '#e86e66' : '#62d49a';
+      RR(c, mx, my, mw, mh, 6, U.trauma ? '#1c1518' : '#141c24');
+      c.strokeStyle = U.trauma ? 'rgba(232,110,102,0.45)' : 'rgba(110,200,165,0.35)'; c.lineWidth = 1.2;
       c.beginPath(); c.roundRect(mx + 0.5, my + 0.5, mw - 1, mh - 1, 6); c.stroke();
-      T(c, U.isDoctor ? 'CLINICAL MONITOR · MD' : 'WARD MONITOR · RN', mx + 12, my + 16, 10, '#6ec8a0', 700, 'left');
+      T(c, U.trauma ? 'EMERGENCY TRAUMA · GSW' : U.isDoctor ? 'CLINICAL MONITOR · MD' : 'WARD MONITOR · RN', mx + 12, my + 16, 10, ecgCol, 700, 'left');
       T(c, `${Math.min(3, U.i + 1)} / 3`, mx + mw - 12, my + 16, 10.5, UIC.dim, 700, 'right');
       // Subtle grid + scrolling ECG trace
-      for (let gx = mx + 20; gx < mx + mw - 10; gx += 24) R(c, gx, my + 28, 1, 66, 'rgba(110,200,165,0.08)');
-      for (let gy = my + 34; gy < my + 94; gy += 18) R(c, mx + 10, gy, mw - 20, 1, 'rgba(110,200,165,0.08)');
-      c.save(); c.strokeStyle = '#62d49a'; c.lineWidth = 1.8; c.beginPath();
+      for (let gx = mx + 20; gx < mx + mw - 10; gx += 24) R(c, gx, my + 28, 1, 66, U.trauma ? 'rgba(232,110,102,0.09)' : 'rgba(110,200,165,0.08)');
+      for (let gy = my + 34; gy < my + 94; gy += 18) R(c, mx + 10, gy, mw - 20, 1, U.trauma ? 'rgba(232,110,102,0.09)' : 'rgba(110,200,165,0.08)');
+      c.save(); c.strokeStyle = ecgCol; c.lineWidth = 1.8; c.beginPath();
       for (let px = 0; px <= mw - 24; px += 4) {
         const ph = ((px / 54) - U.el * 1.6) % 1;
         const p0 = ph < 0 ? ph + 1 : ph;
@@ -758,9 +764,10 @@ const WORK_UI = {
   mini(U, I) {
     const dt = Math.min(0.05, now - U.last); U.last = now; const M = MINI[U.game];
     if (U.phase === 'intro') {
-      const nOpts = M.noRough ? 1 : 2;
-      U.sel = M.noRough ? 0 : cycle(U.sel, nOpts, I);
-      if (I.act) { if (U.sel === 0 || M.noRough) { U.phase = 'play'; M.init(U); U.t0 = now; } else { G.ui = null; U.done('rough', U); } }
+      const noRough = !!(M.noRough || U.noRough);
+      const nOpts = noRough ? 1 : 2;
+      U.sel = noRough ? 0 : cycle(U.sel, nOpts, I);
+      if (I.act) { if (U.sel === 0 || noRough) { U.phase = 'play'; M.init(U); U.t0 = now; } else { G.ui = null; U.done('rough', U); } }
       else if (I.cancel || I.menu) G.ui = null;
     } else if (U.phase === 'play') {
       if (I.cancel && M.canCancel && M.canCancel(U)) { G.ui = null; return; }
@@ -787,7 +794,8 @@ function drawMini(c, G, U, now) {
     const jk = U.skill && Object.keys(JOBS).find(k => JOBS[k].skill === U.skill), m = jk ? workMul(JOBS[jk]) : null;
     if (M.info) T(c, M.info(U), x + w / 2, y + 126, 12, UIC.dim, 500);
     else if (m) T(c, `내 배율 ${mulText(m)} (능력치 · ${SKILL_NAME[U.skill]} ${Math.floor(G.skill[U.skill])})  ·  ${U.rounds > 1 ? `${U.rounds}판 평균 · ` : ''}${gradeLine()}`, x + w / 2, y + 126, 12, UIC.dim, 500);
-    const introOpts = M.noRough ? ['시험 시작 (실전 응시)'] : ['직접 하기', M.rough];
+    const noRough = !!(M.noRough || U.noRough);
+    const introOpts = noRough ? [U.startLabel || '시험 시작 (실전 응시)'] : ['직접 하기', M.rough];
     introOpts.forEach((s, i) => {
       const ry = y + 160 + i * 56, sel = i === U.sel;
       if (sel) { RR(c, x + 120, ry, w - 240, 44, 5, rgba(UIC.frame, 0.75)); R(c, x + 120, ry + 10, 3, 24, UIC.accent); }

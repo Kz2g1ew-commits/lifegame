@@ -263,11 +263,14 @@ function openStaffAffMenu(npcId, title, chatLines, extraLabel, extraSub, extraRu
 // 7. 암시장 은여우 정보상 (market)
 {
   const origBroker = ROOM_ACT.broker;
-  ROOM_ACT.broker = () => openStaffAffMenu('broker', '암시장 은여우 정보상', [
-    '지하 거래는 늘 눈치가 생명이지. 단골이면 좋은 매입선도 슬쩍 챙겨 줄게.',
-    '매봉산 깊은 사냥터 밤중에 곰이 내려온다는 소문 들었어? 중무장 없으면 절대 덤비지 마.',
-    '바람곶 원양어선 낚시 숙련 올리면 심해 잠수도 열린대. 침몰선 물건이 쏠쏠하다더군.',
-  ], '🦊 뒷세계 정보·의뢰 확인', '기존 정보상 메뉴 열기', origBroker);
+  ROOM_ACT.broker = () => {
+    const urgent = !!(G.bmTrauma && G.bmTrauma.active && G.bmTrauma.day === G.day);
+    return openStaffAffMenu('broker', '암시장 은여우 정보상', [
+      '지하 거래는 늘 눈치가 생명이지. 단골이면 좋은 매입선도 슬쩍 챙겨 줄게.',
+      '매봉산 깊은 사냥터 밤중에 곰이 내려온다는 소문 들었어? 중무장 없으면 절대 덤비지 마.',
+      '바람곶 원양어선 낚시 숙련 올리면 심해 잠수도 열린대. 침몰선 물건이 쏠쏠하다더군.',
+    ], urgent ? '🩸 [긴급 돌발 의뢰] 총상 환자 · 정보상 메뉴' : '🦊 뒷세계 정보·의뢰 확인', urgent ? '경찰 총상 환자 비밀 응급 처치 의뢰 도착!' : '기존 정보상 메뉴 열기', origBroker);
+  };
 }
 
 // 8~9. 카페 토끼 직원 (cafe/western) & 식당 강아지 직원 (burger/snack/korean)
