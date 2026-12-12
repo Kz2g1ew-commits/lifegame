@@ -490,7 +490,7 @@ const camFor = x => { const c = x - W / 2 + player.face * (G.driving ? 300 : 90)
 function enterRoom(b, x) {
   G.street = { x: b.door, cam: AREA.loop ? b.door - W / 2 + 90 : clamp(b.door - W / 2 + 90, 0, WORLD_W - W) }; // come back out facing the door
   const RM = roomOf(b.inside);
-  G.inside = b.inside; player.x = x ?? RM.door; player.y = 590; player.face = 1;
+  G.inside = b.inside; player.x = x ?? RM.door; player.y = 642; player.face = 1;
   pushOut(RM, player);
   G.cam = camFor(player.x);
   // Sudden underworld medical emergency quest if player holds nurse or doctor license!
@@ -1054,16 +1054,24 @@ function findAction() {
   const near = (x, r, get) => { const d = G.inside ? Math.abs(player.x - x) : wdist(player.x, x); if (d < r && d < bd) { bd = d; best = get; } };
   const rd = riderAction(); if (rd) return { label: rd[0], run: rd[1], ride: true }; // delivery steps come first and keep you on the scooter
   if (G.inside) {
+    const RM = roomOf(G.inside);
     const parentB = BUILDINGS.find(q => q.inside === G.inside);
     const closedRoom = parentB && parentB.open && !isOpen(parentB, G.minutes / 60);
-    for (const a of roomOf(G.inside).acts) {
+    for (const a of RM.acts) {
       if (!a.when || a.when()) {
-        near(a.x, 54, () => {
-          if (closedRoom && a.id !== 'exit') {
-            return [`${parentB.name} 영업 종료`, () => say(`${parentB.name}: 영업 시간(${parentB.open[0]}~${parentB.open[1]}시)이 끝났다. 이제 나가자.`, 3)];
-          }
-          return [typeof a.label === 'function' ? a.label() : a.label, () => ROOM_ACT[a.id](a)];
-        });
+        // Measure distance to the furniture block's full span if this hotspot sits inside one, so standing at any side of a bed/table/counter triggers cleanly!
+        const bl = (RM.blocks || []).find(q => a.x >= q.x0 && a.x <= q.x1);
+        const d = bl ? (player.x < bl.x0 ? bl.x0 - player.x : player.x > bl.x1 ? player.x - bl.x1 : 0) : Math.abs(player.x - a.x);
+        const r = a.reach || 54;
+        if (d < r && d < bd) {
+          bd = d;
+          best = () => {
+            if (closedRoom && a.id !== 'exit') {
+              return [`${parentB.name} 영업 종료`, () => say(`${parentB.name}: 영업 시간(${parentB.open[0]}~${parentB.open[1]}시)이 끝났다. 이제 나가자.`, 3)];
+            }
+            return [typeof a.label === 'function' ? a.label() : a.label, () => ROOM_ACT[a.id](a)];
+          };
+        }
       }
     }
   }
