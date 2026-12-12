@@ -133,6 +133,7 @@ const studyXp = (g, U) => Math.round((g === 'rough' ? 1.5 : 1.5 + 2 * U.acc + 0.
   * (typeof hasAffPassive === 'function' && hasAffPassive('librarian') ? 1.15 : 1)
   * (G.species === 'sp_elf' ? 1.25 : G.species === 'sp_human' ? 1.10 : 1) * (G.origin === 'student' ? 1.10 : 1)
   * (typeof hasBuff === 'function' && hasBuff('focus') ? 1.30 : 1)
+  * (typeof outfitStyleFx === 'function' ? outfitStyleFx().studyMul : 1)
   * (typeof hasSynergy === 'function' && hasSynergy('syn_scholar') ? 1.20 : 1) * 10) / 10;
 
 // ---------- minigames ----------

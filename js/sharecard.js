@@ -133,15 +133,20 @@ function renderShareCardCanvas(mode = 'progress', cyoaC = null, safePortrait = f
 
   const wpnName = !isCyoa && G.equip?.weapon && ITEMS[G.equip.weapon] ? ITEMS[G.equip.weapon].name : '맨손';
   const carName = !isCyoa && G.car && CARS[G.car] ? CARS[G.car].name : '대중교통';
+  const saObj = isCyoa
+    ? { origin: SELF_ORIGINS[cyoaC.selfOrigin || 0]?.name, food: FOOD_QUIRKS.find(f => f.id === cyoaC.foodQuirk)?.name, style: STYLE_QUIRKS.find(s => s.id === cyoaC.styleQuirk)?.name }
+    : { origin: SELF_ORIGINS.find(o => o.id === G.selfAlt?.origin)?.name, food: FOOD_QUIRKS.find(f => f.id === G.selfAlt?.food)?.name, style: STYLE_QUIRKS.find(s => s.id === G.selfAlt?.style)?.name };
+  const saLine = [saObj.origin, saObj.food, saObj.style].filter(Boolean).join(' · ') || '일상 적응 중';
+  const storyTitle = !isCyoa && G.story?.branch && typeof STORY_BRANCH_TITLES !== 'undefined' ? STORY_BRANCH_TITLES[G.story.branch] : null;
   const metaRows = isCyoa ? [
     ['시작 거점', loc.name],
+    ['자기 개변', saLine],
     ['목표 루트', sc.name],
     ['도착 시간', START_TIMES[cyoaC.startTime ?? 1]?.label || '오후 17:00'],
-    ['모드', 'CYOA 빌드 설계'],
   ] : [
     ['경과 시간', `${G.day}일차 ${clockStr(G.minutes)} · ${AREA.name}`],
+    ['자기 개변', storyTitle ? `[${storyTitle}]` : saLine],
     ['목표 루트', sc.name],
-    ['시작 거점', loc.name],
     ['장비 · 이동', `${wpnName} · ${carName}`],
   ];
   metaRows.forEach(([k, v], i) => {

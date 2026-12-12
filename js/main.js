@@ -192,7 +192,34 @@ function sortBag() { // merge stacks, then weapons, gear, consumables; empty slo
 const STATS = [['str', '근력'], ['dex', '민첩'], ['con', '체질'], ['int', '지능'], ['cha', '매력'], ['luk', '행운']], STAT_MAX = 30;
 const EQUIP_SLOTS = [['weapon', '무기'], ['head', '머리'], ['body', '상의'], ['bottom', '하의'], ['shoes', '신발'], ['acc', '장신구']];
 const equipped = () => EQUIP_SLOTS.map(([k]) => G.equip[k]).filter(Boolean);
-const statOf = k => G.stats[k] + equipped().reduce((n, id) => n + ((ITEMS[id].bonus || {})[k] || 0), 0);
+const statOf = k => {
+  const sf = typeof outfitStyleFx === 'function' ? outfitStyleFx() : null;
+  const stBonus = sf && sf.stats ? (sf.stats[k] || 0) : 0;
+  return Math.max(1, G.stats[k] + equipped().reduce((n, id) => n + ((ITEMS[id].bonus || {})[k] || 0), 0) + stBonus);
+};
+// Outfit style preference bonuses & trade-offs (style_fem / style_neat / style_casual)
+function outfitStyleFx() {
+  const eq = (typeof G !== 'undefined' && G.equip) || {};
+  const b = eq.body, bt = eq.bottom, sh = eq.shoes, hd = eq.head;
+  const out = { stats: {}, stressMul: 1, speedMul: 1, runDrainMul: 1, studyMul: 1 };
+  if (typeof hasTrait !== 'function') return out;
+  if (hasTrait('style_fem')) {
+    if (['dress', 'cardigan'].includes(b) || bt === 'skirt') { out.stats.cha = 2; out.stressMul = 0.88; }
+    else if (b === 'vest' || sh === 'boots' || hd === 'helmet') { out.stressMul = 1.15; }
+  }
+  if (hasTrait('style_neat')) {
+    if (['shirt', 'jacket'].includes(b) || bt === 'slacks' || sh === 'loafers') { out.stats.int = 1; out.stats.cha = 1; out.studyMul = 1.10; }
+    else if (b === 'hoodie' || b === 'swimsuit' || bt === 'shorts') { out.stats.cha = -1; }
+  }
+  if (hasTrait('style_casual')) {
+    const casTop = ['hoodie', 'tshirt', 'sweater'].includes(b);
+    const casBot = ['jeans', 'shorts'].includes(bt);
+    const casShoe = ['sneakers', 'runshoes'].includes(sh);
+    if ((casTop && casBot) || casShoe) { out.speedMul = 1.06; out.runDrainMul = 0.85; }
+    if (['jacket', 'dress'].includes(b)) { out.runDrainMul *= 1.10; }
+  }
+  return out;
+}
 const skillOf = k => (G.skill[k] || 0) + equipped().reduce((n, id) => n + ((ITEMS[id].skillBonus || {})[k] || 0), 0);
 const hasBuff = id => !!(G.buffs && (G.buffs[id] || 0) > now);
 const isNightNow = () => { const h = (G.minutes / 60) % 24; return h >= 20 || h < 5; };
@@ -285,13 +312,15 @@ function useQuick(idx) {
   }
   if (it.cat === 'use') {
     if (countItem(id) <= 0) return say(`${it.name}${josa(it.name, '이', '가')} 다 떨어졌다.`, 2);
+    const noEat = canEatFood(id, it);
+    if (noEat) return say(noEat, 2.5);
     const fighting = typeof Combat !== 'undefined' && Combat.inCombat && Combat.inCombat();
     if (fighting && !it.med) return say('전투 중에는 식사할 수 없다! 진통제·구급 키트만 사용 가능.', 2.2);
     if (fighting && it.med && now < (G.medCdUntil || 0)) return say(`약품 사용 대기 중 (${(G.medCdUntil - now).toFixed(1)}초)`, 1.5);
     takeItem(id, 1);
     if (fighting && it.med) G.medCdUntil = now + 2.5;
-    const cm = eatAll(it);
-    return say(`${it.name} 사용!${fxText(it, cm)} (남은 ${countItem(id)}개)`, 2.2);
+    const cm = eatAll(it, id);
+    return say(`${it.name} 사용!${fxText(it, cm, id)} (남은 ${countItem(id)}개)`, 2.2);
   }
 }
 autoFillQuick();
@@ -899,12 +928,49 @@ function findAction() {
   return { label, run };
 }
 
-const eat = it => {
+// Food preference categories for CYOA food quirks (food_sweet / food_spicy / food_picky / food_veg)
+const FOOD_SWEET = new Set(['americano', 'latte', 'cake', 'walnut', 'coffee', 'drink', 'cola']);
+const FOOD_SPICY = new Set(['tteok', 'sundae', 'ramyeon', 'ramen', 'kimchi', 'jeyuk', 'sundubu']);
+const FOOD_MEAT  = new Set(['jeyuk', 'steak', 'sundae', 'bset', 'cheese']);
+const FOOD_FAST  = new Set(['gimbap', 'ramen', 'bset', 'cheese', 'fries', 'cola']);
+const FOOD_HEAVY = new Set(['jeyuk', 'steak', 'kimchi', 'doenjang', 'sundubu', 'udon', 'pajeon', 'bset', 'cheese', 'sundae']);
+const FOOD_WEST  = new Set(['pasta', 'risotto', 'steak', 'americano', 'latte', 'cake']);
+
+function canEatFood(id, it) {
+  if (!it || it.med || it.perm || it.throw) return '';
+  if (typeof hasTrait === 'function' && hasTrait('food_veg') && FOOD_MEAT.has(id)) {
+    return '채식·담백 지향 중이라 고기 메뉴는 손이 가지 않는다.';
+  }
+  return '';
+}
+function foodQuirkFx(id, it) {
+  const fx = { mul: 1, calmMul: 1, extraStress: 0, note: '' };
+  if (!it || it.med || it.perm || it.throw || typeof hasTrait !== 'function') return fx;
+  if (hasTrait('food_sweet')) {
+    if (FOOD_SWEET.has(id)) { fx.mul *= 1.45; fx.calmMul *= 1.45; fx.note = ' (취향 적중!)'; }
+    else if (FOOD_HEAVY.has(id)) { fx.mul *= 0.75; fx.note = ' (입맛에 무거움)'; }
+  }
+  if (hasTrait('food_spicy')) {
+    if (FOOD_SPICY.has(id)) { fx.mul *= 1.40; fx.calmMul *= 1.40; fx.note = ' (취향 적중!)'; }
+    else if (FOOD_WEST.has(id)) { fx.mul *= 0.75; fx.note = ' (조금 느끼함)'; }
+  }
+  if (hasTrait('food_picky') && FOOD_FAST.has(id)) {
+    fx.mul *= 0.50; fx.extraStress += 4; fx.note = ' (즉석식 기피 · 스트레스 +4)';
+  }
+  if (hasTrait('food_veg') && !FOOD_MEAT.has(id)) {
+    fx.mul *= 1.20; fx.calmMul *= 1.25;
+  }
+  return fx;
+}
+
+const eat = (it, id = null) => {
   const gut = hasTrait('gut');
-  const k = gut ? 1.35 : 1;
+  const fq = foodQuirkFx(id, it);
+  const k = (gut ? 1.35 : 1) * fq.mul;
   G.hp = clamp(G.hp + Math.round((it.hp || 0) * k), 0, G.hpMax);
   const staGain = Math.round((it.sta || 0) * k) + (gut && !it.med && (it.hp || 0) >= 12 ? 8 : 0);
   G.sta = clamp(G.sta + staGain, 0, staMaxOf());
+  if (fq.extraStress) addStress(fq.extraStress);
   if (it.buff) {
     G.buffs = G.buffs || { atk: 0, speed: 0, focus: 0 };
     const durMul = typeof hasTrait === 'function' && hasTrait('pk_tol') ? 1.20 : 1;
@@ -918,8 +984,8 @@ const eat = it => {
     else if (G.addict >= 50 && prev < 50) say('⚠ 약물 의존 증세가 나타나기 시작했다. 병원에서 해독 치료를 받자.', 4);
   }
 };
-const fxText = (it, calm = calmOf(it)) => {
-  const gut = hasTrait('gut'), k = gut ? 1.35 : 1;
+const fxText = (it, calm = calmOf(it), id = null) => {
+  const gut = hasTrait('gut'), fq = foodQuirkFx(id, it), k = (gut ? 1.35 : 1) * fq.mul;
   const tol = typeof hasTrait === 'function' && hasTrait('pk_tol');
   const hpG = Math.round((it.hp || 0) * k);
   const staG = Math.round((it.sta || 0) * k) + (gut && !it.med && (it.hp || 0) >= 12 ? 8 : 0);
@@ -927,9 +993,14 @@ const fxText = (it, calm = calmOf(it)) => {
   const bf = it.buff ? ` [${it.buff.label} ${bfDur}초]` : '';
   const adAmt = it.addict ? Math.round(it.addict * (tol ? 0.60 : 1)) : 0;
   const ad = adAmt ? ` · 중독 +${adAmt}` : '';
-  return `${hpG ? ` 체력 +${hpG}` : ''}${staG ? ` 스태미나 +${staG}` : ''}${calm >= 1 ? ` 스트레스 -${Math.round(calm)}` : ''}${bf}${ad}`;
+  return `${hpG ? ` 체력 +${hpG}` : ''}${staG ? ` 스태미나 +${staG}` : ''}${calm >= 1 ? ` 스트레스 -${Math.round(calm)}` : ''}${bf}${ad}${fq.note}`;
 };
-const eatAll = it => { eat(it); return calmOf(it) ? relax(calmOf(it)) : 0; }; // → stress actually taken off // a dearer meal calms you more (work.js calmOf)
+const eatAll = (it, id = null) => {
+  const fq = foodQuirkFx(id, it);
+  eat(it, id);
+  const baseCalm = calmOf(it);
+  return baseCalm ? relax(baseCalm * fq.calmMul) : 0;
+};
 // ---- luck-scaled lottery & animated 3-reel casino slot machine ----
 const LOTTO_DAILY_CAP = 20;
 const CASINO_DAILY_CAP = 15;
@@ -1072,7 +1143,11 @@ const UI_INPUT = { ...WORK_UI, ...INTRO_UI, // work.js: minigames, intro.js: tit
       const id = U.items[U.sel], it = ITEMS[id];
       const price = typeof shopPriceOf === 'function' ? shopPriceOf(U, it) : it.price;
       if (G.money < price) flash('돈이 모자라다.');
-      else if (U.eat) { G.money -= price; G.minutes += 15; const cm = eatAll(it); flash(`${it.name}${josa(it.name, '을', '를')} 먹었다.${fxText(it, cm)}`); }
+      else if (U.eat) {
+        const noEat = canEatFood(id, it);
+        if (noEat) { flash(noEat); return; }
+        G.money -= price; G.minutes += 15; const cm = eatAll(it, id); flash(`${it.name}${josa(it.name, '을', '를')} 먹었다.${fxText(it, cm, id)}`);
+      }
       else if (!bagRoom(id)) flash('가방이 꽉 찼다. 정리하거나 비워야 한다.');
       else {
         G.money -= price; addItem(id);
@@ -1124,13 +1199,15 @@ const UI_INPUT = { ...WORK_UI, ...INTRO_UI, // work.js: minigames, intro.js: tit
           else if (it.cat === 'use') {
             if (it.throw) { flash('여기서 던질 수는 없다. 아무 데서나 쓸 물건이 아니다.'); return; }
             if (it.perm && Object.keys(it.perm).every(k => (G.perm[k] || 0) >= 2)) { flash('이미 충분히 관리하고 있다. 더 발라도 효과가 없다.'); return; }
+            const noEat = canEatFood(sl.id, it);
+            if (noEat) { flash(noEat); return; }
             const fighting = typeof Combat !== 'undefined' && Combat.inCombat && Combat.inCombat();
             if (fighting && !it.med) { flash('전투 중에는 식사할 수 없다! 진통제·구급 키트만 사용 가능.'); return; }
             if (fighting && it.med && now < (G.medCdUntil || 0)) { flash(`약품 사용 대기 중 (${(G.medCdUntil - now).toFixed(1)}초)`); return; }
             if (--sl.n <= 0) G.bag.slots[i] = null;
             if (fighting && it.med) G.medCdUntil = now + 2.5;
             if (it.perm) { for (const [k, v] of Object.entries(it.perm)) { G.perm[k] = (G.perm[k] || 0) + v; G.stats[k] += v; } flash(`${it.name}${josa(it.name, '을', '를')} 썼다. ${Object.keys(it.perm).map(k => STAT_NAME[k]).join('·')} +1`); }
-            else { const cm = eatAll(it); flash(`${it.name}${josa(it.name, '을', '를')} ${it.med ? '사용했다' : '먹었다'}.${fxText(it, cm)}`); }
+            else { const cm = eatAll(it, sl.id); flash(`${it.name}${josa(it.name, '을', '를')} ${it.med ? '사용했다' : '먹었다'}.${fxText(it, cm, sl.id)}`); }
           } else { // equip, the old one goes into this slot (site hardhat returns to the rack instead of bag)
             if (it.cat === 'weapon' && AREA && (AREA.id === 'ringarena' || AREA.id === 'prison')) {
               flash('이 구역에서는 무기를 꺼낼 수 없다! 맨손으로 싸워야 한다.'); return;
@@ -1146,7 +1223,8 @@ const UI_INPUT = { ...WORK_UI, ...INTRO_UI, // work.js: minigames, intro.js: tit
               G.bag.slots[i] = old ? { id: old, n: 1 } : null;
             }
             if (it.slot === 'body') { G.look.topOverride = false; CharRig.saveLook(G.look); }
-            flash(`${it.name}${josa(it.name, '을', '를')} ${it.cat === 'weapon' ? '들었다' : '착용했다'}.`);
+            const react = typeof selfAltReaction === 'function' ? selfAltReaction('equip', sl.id) : '';
+            flash(`${it.name}${josa(it.name, '을', '를')} ${it.cat === 'weapon' ? '들었다' : '착용했다'}.${react}`);
           }
         }
       }
@@ -1222,6 +1300,7 @@ function update(dt) {
     const basePassive = ws ? ws / 60 : (insom || addict >= 50) ? (insom && (hNow >= 22 || hNow < 5) ? 1 / 120 : 0) : -(G.species === 'sp_dog' ? 1.5 : 1) / 240;
     addStress(dt * TIME_RATE * (basePassive + addictStress));
     if (typeof checkGoals === 'function') checkGoals();
+    if (typeof storyTick === 'function') storyTick();
   }
   G.hpMax = hpMaxOf(); G.hp = Math.min(G.hp, G.hpMax);
   G.sta = Math.min(G.sta, staMaxOf());
@@ -1266,9 +1345,10 @@ function update(dt) {
   const spdBuff = hasBuff('speed');
   const walkVow = typeof hasTrait === 'function' && hasTrait('vow_walker');
   const nocDay = typeof hasTrait === 'function' && hasTrait('vow_nocturnal') && !isNightNow();
-  const runDrain = -1 * (spdBuff ? 0.5 : 1) * (walkVow ? 0.8 : 1) * (nocDay ? 1.35 : 1);
+  const sf = outfitStyleFx();
+  const runDrain = -1 * (spdBuff ? 0.5 : 1) * (walkVow ? 0.8 : 1) * (nocDay ? 1.35 : 1) * sf.runDrainMul;
   G.sta = clamp(G.sta + (player.run ? runDrain : hurry ? -2 * (nocDay ? 1.35 : 1) : staMaxOf() / 200) * dt, 0, staMaxOf());
-  const footMul = (spdBuff ? 1.28 : 1) * (walkVow ? 1.12 : 1) * (AREA.id === 'deepsea' ? (typeof hasTrait === 'function' && hasTrait('pk_diver') ? 0.94 : 0.84) : 1);
+  const footMul = (spdBuff ? 1.28 : 1) * (walkVow ? 1.12 : 1) * sf.speedMul * (AREA.id === 'deepsea' ? (typeof hasTrait === 'function' && hasTrait('pk_diver') ? 0.94 : 0.84) : 1);
   const spd = G.driving ? CARS[G.car].speed * (I.run ? 1.35 : 1) : (player.run ? RUN : G.site.carrying ? WALK * carrySpeed() * (hurry ? CARRY_HURRY : 1) : WALK) * footMul;
   if (G.driving) G.wheel += vx * spd * dt / 16;
   if (player.dodgeT > 0) {

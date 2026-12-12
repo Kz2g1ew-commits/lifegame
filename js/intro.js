@@ -91,6 +91,36 @@ const DRAWBACKS = [
 
 const TRAITS = [...PERKS, ...DRAWBACKS, ...COMPLICATIONS, ...COMPANIONS];
 
+// Section 04: 자기 개변 · 일상 감각 · 식성 · 복장 취향 (Be the Girl 스타일 일상 개변 CYOA)
+const SELF_ORIGINS = [
+  { id: 'alt_wake',    name: '어느 날 눈을 뜨니',    lp: 0, bg: '#222b3d', acc: '#94c2ee', fx: ['갑작스러운 전이 · 0P', '낯선 몸의 도입 스토리 분기'],          desc: '영문도 모른 채 새로운 몸으로 초아동에서 눈을 떴다. 거울 속 얼굴이 아직은 생경하다.' },
+  { id: 'alt_retro',   name: '원래부터 이랬던 것처럼', lp: 0, bg: '#2c2638', acc: '#c8a8e8', fx: ['역사·서류 자연 개변 · 0P', '초아동 기록이 새 몸 기준'],        desc: '신분증도 과거 기억도 마치 처음부터 이 모습이었던 것처럼 세상이 자연스럽게 맞춰졌다.' },
+  { id: 'alt_choice',  name: '스스로 고른 새 삶',     lp: 0, bg: '#322922', acc: '#ebbc78', fx: ['능동적 자기 개변 · 0P', '새 인생을 택한 오프닝 서사'],        desc: '주어진 선택지를 직접 골라 이 몸과 초아동의 새 일상을 스스로 받아들였다.' },
+  { id: 'alt_gradual', name: '서서히 스며든 변화',    lp: 0, bg: '#1e3034', acc: '#78ccc4', fx: ['점진적 동화 · 0P', '차분히 익숙해지는 적응 독백'],             desc: '며칠에 걸쳐 천천히 목소리와 감각이 바뀌며 자연스럽게 지금의 내가 되었다.' },
+];
+const SELF_QUIRKS = [
+  { id: 'q_flutter',   name: '새 몸의 낯선 설렘',   lp: 0, bg: '#342432', acc: '#ee9cb8', fx: ['거울·옷·헤어 변경 시 전용 독백', '0P · 롤플레이'],           desc: '거울 속 모습이나 새 옷차림을 마주할 때마다 아직 살짝 어색하면서도 두근거린다.' },
+  { id: 'q_blend',     name: '자연스러운 동화',     lp: 0, bg: '#22302a', acc: '#84cfa4', fx: ['편안한 일상 적응 스토리', '0P · 롤플레이'],                  desc: '목소리도 걸음걸이도 마치 오래전부터 내 것이었던 것처럼 위화감 없이 스며든다.' },
+  { id: 'q_sensitive', name: '섬세해진 감성',       lp: 0, bg: '#362826', acc: '#f0ac88', fx: ['풍경·노을·일상 감성 독백 강화', '0P · 롤플레이'],            desc: '노을빛 강변이나 사소한 친절에도 이전보다 마음이 쉽게 일렁인다.' },
+  { id: 'q_echo',      name: '이전 삶의 잔향',      lp: 0, bg: '#22283a', acc: '#8ea8de', fx: ['두 세계를 오가는 성찰 스토리', '0P · 롤플레이'],             desc: '평범한 일상을 살다가도 문득 이전 세상의 습관이나 말투가 불쑥 튀어나온다.' },
+];
+const PERCEPTIONS = [
+  { id: 'per_normal',   name: '평범한 새 주민',     lp: 0, bg: '#232b38', acc: '#98b4d4', fx: ['초아동의 자연스러운 새 이웃', '3일차 일상 이벤트 분기'],      desc: '동네 사람들은 나를 특별히 의심하지 않고 그저 평범한 새 주민으로 대한다.' },
+  { id: 'per_charm',    name: '눈길이 가는 신입',   lp: 0, bg: '#362634', acc: '#eaa0c4', fx: ['거리·가게의 호의적인 반응', '3일차 일상 이벤트 분기'],        desc: '카페나 상점가에 들를 때마다 사람들이 먼저 웃으며 말을 걸어 온다.' },
+  { id: 'per_familiar', name: '오래전부터 알던 단골', lp: 0, bg: '#2a2b22', acc: '#d4be78', fx: ['동네 단골 같은 친근한 공기', '3일차 일상 이벤트 분기'],      desc: '처음 온 동네인데도 식당과 가게 사람들이 마치 오래 본 단골처럼 편하게 반긴다.' },
+];
+const FOOD_QUIRKS = [
+  { id: 'food_sweet', name: '디저트·카페 마니아', lp: 0, bg: '#382632', acc: '#f0a4bc', fx: ['카페·디저트·음료 회복/안정 +45%', '든든한 한식·고기 회복 -25%'], desc: '달콤한 케이크와 라떼 한 잔이면 피로가 싹 풀리지만, 무거운 고기 요리는 조금 버겁다.' },
+  { id: 'food_spicy', name: '매콤·분식파',        lp: 0, bg: '#3c2420', acc: '#f0886c', fx: ['분식·라면·김치·제육 회복/안정 +40%', '양식·카페 디저트 회복 -25%'], desc: '떡볶이와 얼큰한 국물 앞에서는 사족을 못 쓰지만, 느끼한 양식이나 달달한 건 금방 물린다.' },
+  { id: 'food_picky', name: '까다로운 소식가',    lp: 2, bg: '#2c2638', acc: '#b6a4e8', fx: ['인생 P +2 · 편의점·패스트푸드 기피', '즉석식 섭취 시 스트레스+4·회복 반감'], desc: '삼각김밥·컵라면·버거 같은 즉석식은 입에 대기도 싫다. 제대로 차려진 식당만 편하다.' },
+  { id: 'food_veg',   name: '채식·담백 지향',     lp: 2, bg: '#1f3428', acc: '#78d49c', fx: ['인생 P +2 · 고기류 메뉴 섭취 불가', '채식·국물·카페 회복 +20%·안정 +25%'], desc: '제육·스테이크·순대·버거 같은 고기 요리는 거부한다. 대신 담백한 식사와 차가 잘 맞는다.' },
+];
+const STYLE_QUIRKS = [
+  { id: 'style_fem',    name: '산뜻한 페미닌 취향', lp: 0, bg: '#362634', acc: '#f0a8c8', fx: ['원피스·치마·가디건: 매력+2 · 스트레스 -12%', '방탄조끼·전투화: 스트레스 +15%'], desc: '하늘거리는 치마와 가디건을 입으면 기분이 확 살아나지만, 투박한 장비는 갑갑하다.' },
+  { id: 'style_neat',   name: '단정한 오피스·포멀', lp: 0, bg: '#222b3c', acc: '#8eb8e8', fx: ['셔츠·슬랙스·재킷·로퍼: 지능+1·매력+1·공부+10%', '후드·반바지·수영복: 매력 -1'], desc: '칼주름 잡힌 셔츠와 재킷을 갖춰 입으면 집중력과 자신감이 또렷하게 올라간다.' },
+  { id: 'style_casual', name: '편안한 스트리트·캐주얼', lp: 0, bg: '#22322e', acc: '#78cfb0', fx: ['후드·티·청바지·운동화: 이속+6%·달리기 -15%', '재킷·원피스: 달리기 소모 +10%'], desc: '활동적인 후드와 운동화가 제일 편하다. 격식 차린 옷은 발걸음이 무거워진다.' },
+];
+
 // Section 03: 시작 거점 (6 Locations) & 시작 시간대 (3 Time Slots)
 const START_LOCS = [
   { id: 'st_apt',    name: '도심 원룸 (초아역 앞)', lp: 0,  rent: 200000, area: 'town',  x: 6010,  bg: '#232d40', acc: '#86b8e8', fx: ['주간 방세 ₩20만 (기본)', '초아역·햇살맨션 앞 시작'],        desc: '초아역 개찰구 바로 앞. 기차·지하철·시내버스 접근성이 고르게 좋은 무난한 출발점.' },
@@ -257,7 +287,8 @@ function judgeMul(kind) { // timing windows of the minigames
 const stressMul = () => (hasTrait('steady') ? 0.75 : 1)
   * (hasTrait('pw_zen') ? 0.55 : 1)
   * (hasTrait('sensitive') ? 1.25 : 1)
-  * (G.scenario === 'sc_hardcore' ? 1.20 : 1);
+  * (G.scenario === 'sc_hardcore' ? 1.20 : 1)
+  * (typeof outfitStyleFx === 'function' ? outfitStyleFx().stressMul : 1);
 const DEBT_INTEREST = 220000;
 
 // ---- CYOA state & point math ----
@@ -267,6 +298,11 @@ function cyNew() {
     origin: 0,
     startLoc: 0,
     startTime: 1,
+    selfOrigin: 0,
+    selfQuirks: ['q_flutter'],
+    perception: 0,
+    foodQuirk: null,
+    styleQuirk: null,
     alloc: Object.fromEntries(CY_STATS.map(([k]) => [k, CY.base])),
     luck: 1,
     powers: [],
@@ -285,10 +321,13 @@ function cyNew() {
 }
 const cyPoolMax = C => CY.pool + (SPECIES[C.species]?.poolBonus || 0);
 const cyPoolLeft = C => cyPoolMax(C) - CY_STATS.reduce((n, [k]) => n + C.alloc[k] - CY.base, 0);
-const cyDrawLpRaw = C => C.traits.reduce((n, id) => { const t = TRAITS.find(d => d.id === id && d.lp > 0); return n + (t ? t.lp : 0); }, 0);
+const cyDrawLpRaw = C => C.traits.reduce((n, id) => { const t = TRAITS.find(d => d.id === id && d.lp > 0); return n + (t ? t.lp : 0); }, 0)
+  + (C.foodQuirk ? Math.max(0, FOOD_QUIRKS.find(f => f.id === C.foodQuirk)?.lp || 0) : 0);
 const cyDrawLpCapped = C => Math.min(CY.maxDrawLp, cyDrawLpRaw(C));
 const cyPerkLp = C => C.traits.reduce((n, id) => { const t = TRAITS.find(p => p.id === id && p.lp < 0); return n + (t ? t.lp : 0); }, 0)
-  + (C.pet ? (COMPANIONS.find(p => p.id === C.pet)?.lp || 0) : 0);
+  + (C.pet ? (COMPANIONS.find(p => p.id === C.pet)?.lp || 0) : 0)
+  + (C.foodQuirk ? Math.min(0, FOOD_QUIRKS.find(f => f.id === C.foodQuirk)?.lp || 0) : 0)
+  + (C.styleQuirk ? (STYLE_QUIRKS.find(s => s.id === C.styleQuirk)?.lp || 0) : 0);
 const cyLpLeft = C => CY.lp
   + (SPECIES[C.species]?.lp || 0)
   + (ORIGINS[C.origin]?.lp || 0)
@@ -349,6 +388,11 @@ function cyRandomize(C) {
   C.origin = (Math.random() * ORIGINS.length) | 0;
   C.startLoc = (Math.random() * START_LOCS.length) | 0;
   C.startTime = (Math.random() * START_TIMES.length) | 0;
+  C.selfOrigin = (Math.random() * SELF_ORIGINS.length) | 0;
+  C.selfQuirks = [SELF_QUIRKS[(Math.random() * SELF_QUIRKS.length) | 0].id];
+  C.perception = (Math.random() * PERCEPTIONS.length) | 0;
+  C.foodQuirk = Math.random() < 0.75 ? FOOD_QUIRKS[(Math.random() * FOOD_QUIRKS.length) | 0].id : null;
+  C.styleQuirk = Math.random() < 0.75 ? STYLE_QUIRKS[(Math.random() * STYLE_QUIRKS.length) | 0].id : null;
   C.luck = (Math.random() * LUCKS.length) | 0;
   C.scenario = (Math.random() * SCENARIOS.length) | 0;
   for (const [k] of CY_STATS) C.alloc[k] = CY.base;
@@ -411,8 +455,16 @@ function cyStart(C) {
     const t = TIES.find(q => q.id === tid);
     if (t && t.skill) for (const [sk, v] of Object.entries(t.skill)) G.skill[sk] = (G.skill[sk] || 0) + v;
   }
-  // Combine powers, traits, companion pet, and companion ties into G.traits so hasTrait() works uniformly across all modules!
-  G.traits = [...C.traits, ...(C.powers || []), ...(C.ties || []), ...(C.pet ? [C.pet] : [])];
+  // Combine powers, traits, companion pet, companion ties, and food/style quirks into G.traits so hasTrait() works uniformly across all modules!
+  G.selfAlt = {
+    origin: SELF_ORIGINS[C.selfOrigin || 0]?.id || 'alt_wake',
+    quirks: [...(C.selfQuirks || [])],
+    perception: PERCEPTIONS[C.perception || 0]?.id || 'per_normal',
+    food: C.foodQuirk || null,
+    style: C.styleQuirk || null,
+  };
+  G.story = { seen: {}, branch: null };
+  G.traits = [...C.traits, ...(C.powers || []), ...(C.ties || []), ...(C.pet ? [C.pet] : []), ...(C.foodQuirk ? [C.foodQuirk] : []), ...(C.styleQuirk ? [C.styleQuirk] : [])];
   G.pet = C.pet || null;
   G.name = (C.name || '').trim() || '나';
   G.staMax = 100 + (sp.id === 'sp_dog' ? 15 : 0) + (hasTrait('pw_zen') ? 30 : 0) - (hasTrait('weak') ? 20 : 0);
@@ -453,6 +505,153 @@ function cyStart(C) {
   G.ui = null;
   const synNames = activeSynergies(C).map(s => s.name);
   say(`${G.name === '나' ? '' : G.name + ', '}${loc.name} 도착! [${sc.name}]${synNames.length ? ` · 시너지: ${synNames.join(', ')}` : ''}`, 5.5);
+  triggerArrivalStory();
+}
+
+// ---- Slice-of-life CYOA Self-Alteration Story Engine ----
+const STORY_BRANCH_TITLES = {
+  past: '두 세계의 경계인',
+  new:  '초아동에 스며든 삶',
+  both: '새로운 나를 받아들인 자',
+};
+
+function triggerArrivalStory() {
+  const sa = G.selfAlt || {};
+  const sp = SPECIES.find(s => s.id === G.species) || SPECIES[0];
+  const loc = START_LOCS.find(l => l.id === G.startLoc) || START_LOCS[0];
+  const isKemo = sp.ear !== 'none';
+  const lines = [];
+  if (sa.origin === 'alt_retro') {
+    lines.push('주머니 속 신분증과 방 안의 물건들까지, 마치 원래부터 내가 이곳에 살았던 것처럼 자연스럽게 놓여 있다.');
+  } else if (sa.origin === 'alt_choice') {
+    lines.push('스스로 고른 선택지 그대로, 낯선 하늘 아래 새로운 몸으로 초아동에 첫발을 내디뎠다.');
+  } else if (sa.origin === 'alt_gradual') {
+    lines.push('며칠에 걸쳐 천천히 바뀌어 온 목소리와 감각이 이제는 꽤 선명하다. 어제의 나보다 오늘의 내가 훨씬 자연스럽다.');
+  } else {
+    lines.push('눈을 떠 보니 끝없는 하늘 아래, 생전 처음 보는 거울 속 얼굴이 나를 마주 보고 있었다.');
+  }
+  if (isKemo) {
+    lines.push(`거울을 슬쩍 확인하자 머리 위의 ${sp.name} 귀가 감정에 맞춰 쫑긋 움직인다. 숨을 고르자 꼬리 끝까지 낯선 감각이 전해진다.`);
+  } else if ((sa.quirks || []).includes('q_flutter')) {
+    lines.push('옷매무새를 만지며 거울 속 새 모습을 바라보니, 아직은 어색하면서도 묘하게 가슴이 두근거린다.');
+  } else if ((sa.quirks || []).includes('q_blend')) {
+    lines.push('손끝을 펴고 가볍게 숨을 내쉬어 본다. 놀라울 만큼 위화감 없이 이 몸이 내 것처럼 익숙하게 움직인다.');
+  } else {
+    lines.push('이전 일상과 닮았으면서도 어딘가 다른 공기. 창밖으로 초아동의 생활 소음이 잔잔하게 들려온다.');
+  }
+  const styleNote = sa.style === 'style_fem' ? ' 언젠가 백화점에 들러 마음에 드는 치마나 원피스도 한 벌 골라 보고 싶다.'
+    : sa.style === 'style_neat' ? ' 먼저 단정한 셔츠부터 챙겨 입고 반듯하게 첫날을 시작해 보자.'
+    : sa.style === 'style_casual' ? ' 편한 운동화 끈을 단단히 묶고 가볍게 동네부터 둘러보자.' : '';
+  lines.push(`${loc.name}에서 시작하는 두 번째 삶.${styleNote} 오늘 하루는 어떤 이야기가 기다리고 있을까.`);
+  G.story = G.story || { seen: {}, branch: null };
+  G.story.seen.arrival = true;
+  dialog(`${G.name} · 초아동 첫날`, lines);
+}
+
+function storyTick() {
+  if (typeof G === 'undefined' || !G.selfAlt || G.ui || G.fade || G.driving || G.transit || G.prison) return;
+  if (AREA && (AREA.id === 'deepsea' || AREA.id === 'ringarena' || AREA.id === 'prison')) return;
+  const st = G.story || (G.story = { seen: {}, branch: null });
+  const sa = G.selfAlt;
+  const h = (G.minutes / 60) % 24;
+  const sp = SPECIES.find(s => s.id === G.species) || SPECIES[0];
+
+  // Episode 1: First evening/night reflection (Day 1 night >= 20:00, or Day 2)
+  if (!st.seen.ep1 && ((G.day === 1 && h >= 20) || G.day >= 2)) {
+    st.seen.ep1 = true;
+    const q = sa.quirks || [];
+    const mid = q.includes('q_sensitive')
+      ? '가로등 불빛이 하나둘 켜지는 골목을 보고 있자니, 예전에는 그냥 지나쳤을 풍경에도 묘하게 마음이 뭉클해진다.'
+      : q.includes('q_echo')
+      ? '무심코 예전 버릇대로 움직였다가, 이내 지금의 가벼운 보폭을 깨닫고 피식 웃음이 났다.'
+      : q.includes('q_flutter')
+      ? '쇼윈도에 비친 내 실루엣을 볼 때마다 아직 살짝 놀라지만, 나쁘지 않은 기분이다.'
+      : '하루 종일 걸어 다녔더니 몸이 조금 나른하다. 그래도 이 새로운 일상이 생각보다 금방 손에 익는다.';
+    dialog('일상 기록 · 첫날의 밤', [
+      '초아동에서 보낸 첫날이 서서히 저물어 간다.',
+      mid,
+      '내일은 또 어떤 사람을 만나고 어떤 일을 하게 될까. 천천히 나만의 자리를 만들어 가자.',
+    ]);
+    return;
+  }
+
+  // Episode 2: Day 3 neighborhood perception episode (outdoor town/beach/farm)
+  if (!st.seen.ep3 && G.day >= 3 && !G.inside && ['town', 'beach', 'farm'].includes(AREA.id)) {
+    st.seen.ep3 = true;
+    const lines = sa.perception === 'per_charm'
+      ? ['길을 걷는데 맞은편 가게 주인이 환하게 웃으며 인사를 건넨다. "어머, 새로 이사 오신 분이죠? 여기 자주 놀러 와요!"', '초아동 사람들은 유독 나에게 호의적이다. 덕분에 낯선 동네에서도 금세 마음이 놓인다.']
+      : sa.perception === 'per_familiar'
+      ? ['지나가던 동네 주민이 자연스럽게 고개를 끄덕이며 인사한다. 마치 몇 년 전부터 초아동에 살던 단골을 대하듯 편안한 눈빛이다.', '원래 내 자리였던 것처럼 이 동네에 스며들어 있다는 사실이 새삼 신기하다.']
+      : ['아침부터 분주하게 오가는 초아동 사람들 사이로 자연스럽게 발걸음을 맞춘다.', '누구도 나를 낯설게 쳐다보지 않는다. 그 평범한 일상감이 오히려 가장 큰 안도감을 준다.'];
+    dialog('일상 기록 · 초아동의 시선', lines);
+    return;
+  }
+
+  // Episode 3: Day 7 one-week mirror self-awareness episode
+  if (!st.seen.ep7 && G.day >= 7) {
+    st.seen.ep7 = true;
+    const kemoLine = sp.ear !== 'none'
+      ? `이제는 ${sp.name} 귀가 바람에 흔들리는 감각도, 기분이 좋을 때 꼬리가 살짝 들리는 것도 아주 자연스럽다.`
+      : '이제는 아침에 거울을 봐도 깜짝 놀라지 않는다. 표정도, 말투도 어느새 지금의 나답게 자리 잡았다.';
+    dialog('일상 기록 · 일주일의 변화', [
+      '초아동에 온 지도 벌써 일주일이 지났다.',
+      kemoLine,
+      '스스로를 조금씩 가꾸고 하루를 채워 나가는 동안, 낯설었던 이 몸과 삶이 점점 내 이야기가 되어 가고 있다.',
+    ]);
+    return;
+  }
+
+  // Episode 4: Day 14 interactive CYOA Identity Branch!
+  if (!st.seen.ep14 && G.day >= 14) {
+    st.seen.ep14 = true;
+    choose('일상 기록 · 14일차, 지금의 나를 마주하며', [
+      {
+        label: '이전 세상의 나를 잊지 않고 간직한다',
+        sub: '칭호 [두 세계의 경계인] · 이전 기억을 나침반 삼아 살아간다 (스트레스 -15)',
+        price: 0,
+        run: () => {
+          st.branch = 'past'; addStress(-15);
+          dialog('마음의 다짐', ['비록 몸도 세상도 달라졌지만, 이전의 내가 쌓아 온 기억과 기준은 그대로 남아 있다.', '두 세계를 모두 아는 나만의 시선으로 초아동을 끝까지 살아내 보자. (칭호 「두 세계의 경계인」)']);
+        },
+      },
+      {
+        label: '이제는 초아동의 내가 진짜 나다',
+        sub: '칭호 [초아동에 스며든 삶] · 새로운 몸과 일상을 온전히 받아들인다 (스트레스 -15)',
+        price: 0,
+        run: () => {
+          st.branch = 'new'; addStress(-15);
+          dialog('마음의 다짐', ['예전의 기억은 아득한 꿈처럼 흘려보내도 괜찮을 것 같다.', '지금 거울 앞에 서 있는 이 모습, 초아동에서 숨 쉬는 오늘이 진짜 나의 삶이다. (칭호 「초아동에 스며든 삶」)']);
+        },
+      },
+      {
+        label: '예전도 지금도 모두 나의 일부다',
+        sub: '칭호 [새로운 나를 받아들인 자] · 과거와 현재를 자연스럽게 이어 간다 (스트레스 -15)',
+        price: 0,
+        run: () => {
+          st.branch = 'both'; addStress(-15);
+          dialog('마음의 다짐', ['억지로 잊을 필요도, 예전에만 매달릴 필요도 없다.', '어제의 나와 오늘의 새 몸이 만나 지금의 내가 된 거니까. 한결 가벼운 마음으로 걸음을 옮겼다. (칭호 「새로운 나를 받아들인 자」)']);
+        },
+      },
+    ], { noCancel: true });
+  }
+}
+
+function selfAltReaction(kind, itemId) {
+  if (typeof G === 'undefined' || !G.selfAlt) return '';
+  const sa = G.selfAlt;
+  const q = sa.quirks || [];
+  if (kind === 'salon') {
+    if (q.includes('q_flutter')) return ' 거울 속 바뀐 머리가 낯설면서도 묘하게 설렌다.';
+    if (q.includes('q_sensitive')) return ' 분위기까지 달라진 것 같아 기분이 산뜻하다.';
+    return ' 새 헤어스타일이 이 몸에 꽤 잘 어울린다.';
+  }
+  if (kind === 'equip') {
+    if (sa.style === 'style_fem' && ['dress', 'skirt', 'cardigan'].includes(itemId)) return ' (페미닌 취향 일치! 기분이 화사해진다)';
+    if (sa.style === 'style_neat' && ['shirt', 'jacket', 'slacks', 'loafers'].includes(itemId)) return ' (오피스·포멀 취향 일치! 집중력이 또렷해진다)';
+    if (sa.style === 'style_casual' && ['hoodie', 'tshirt', 'sweater', 'jeans', 'shorts', 'sneakers', 'runshoes'].includes(itemId)) return ' (캐주얼 취향 일치! 발걸음이 한결 가볍다)';
+    if (q.includes('q_flutter') && ['dress', 'skirt', 'cardigan', 'shirt', 'jacket'].includes(itemId)) return ' 거울에 비친 새 옷차림에 살짝 두근거렸다.';
+  }
+  return '';
 }
 
 // ---- save codes ----
@@ -526,7 +725,7 @@ function btn(c, x, y, w, h, label, on, fn, dim) {
 
 // Preload FGKH CYOA card artwork (gracefully falls back to graphic emblem if a file is missing)
 const CY_IMGS = {};
-const ALL_CY_CARDS = [...SPECIES, ...ORIGINS, ...START_LOCS, ...LUCKS, ...POWERS, ...TRAITS, ...TIES, ...STARTERS, ...SCENARIOS];
+const ALL_CY_CARDS = [...SPECIES, ...ORIGINS, ...START_LOCS, ...SELF_ORIGINS, ...SELF_QUIRKS, ...PERCEPTIONS, ...FOOD_QUIRKS, ...STYLE_QUIRKS, ...LUCKS, ...POWERS, ...TRAITS, ...TIES, ...STARTERS, ...SCENARIOS];
 const CY_NO_ART = new Set();
 for (const o of ALL_CY_CARDS) {
   if (CY_NO_ART.has(o.id)) continue;
@@ -647,15 +846,16 @@ const CY_SEC_META = [
   { id: 'look',     label: '외형', y: 96   },
   { id: 'origin',   label: '출신', y: 1094 },
   { id: 'start',    label: '시작', y: 1674 },
-  { id: 'stats',    label: '능력', y: 2236 },
-  { id: 'powers',   label: '재능', y: 2654 },
-  { id: 'perks',    label: '장점', y: 3240 },
-  { id: 'draws',    label: '약점', y: 4020 },
-  { id: 'ties',     label: '지인', y: 4814 },
-  { id: 'starters', label: '장비', y: 5596 },
-  { id: 'scenario', label: '목표', y: 6136 },
+  { id: 'alter',    label: '개변', y: 2236 },
+  { id: 'stats',    label: '능력', y: 3506 },
+  { id: 'powers',   label: '재능', y: 3924 },
+  { id: 'perks',    label: '장점', y: 4510 },
+  { id: 'draws',    label: '약점', y: 5290 },
+  { id: 'ties',     label: '지인', y: 6084 },
+  { id: 'starters', label: '장비', y: 6866 },
+  { id: 'scenario', label: '목표', y: 7406 },
 ];
-const CY_TOTAL_H = 6780;
+const CY_TOTAL_H = 8050;
 const CY_MAX_SCROLL = Math.max(0, CY_TOTAL_H - CY_VIEW_H);
 
 function cyHitScrolled(x, y, w, h, fn) {
@@ -791,10 +991,48 @@ function drawCyoa(c, U) {
     });
   }
 
-  // 4. SECTION 04: 능력치 배분 + 타고난 운
-  const y3 = CY_TOP_H + 2236 - sc;
+  // 4. SECTION 04: 자기 개변 · 감각 · 식성 · 복장 취향 (Be the Girl 스타일 일상 개변!)
+  const yAlt = CY_TOP_H + 2236 - sc;
+  if (yAlt + 1260 > CY_TOP_H && yAlt < H - CY_BOT_H) {
+    drawSectionBanner(c, X, yAlt, MW, '04', '자기 개변 · 일상 감각 · 식성 · 복장', '변화의 계기와 내면 감각(스토리 연동), 식성 제약/보너스, 복장 스타일 취향을 설정합니다', '#e6a4c4');
+    const gap = 12;
+    // Row A: 변화의 계기 (4x1)
+    T(c, '변화의 계기 (필수 1택 · 0P · 오프닝 & 일상 스토리 분기)', X + 6, yAlt + 54, 12, '#94c2ee', 700, 'left');
+    const w4 = (MW - gap * 3) / 4;
+    SELF_ORIGINS.forEach((o, i) => {
+      drawIccCard(c, X + i * (w4 + gap), yAlt + 68, w4, 210, o, (C.selfOrigin || 0) === i, false, () => { C.selfOrigin = i; }, 96);
+    });
+    // Row B: 내면 · 감각 개변 (4x1, max 2)
+    T(c, '내면 · 감각 개변 (자유 선택 최대 2택 · 0P · 거울/일상 독백 연동)', X + 6, yAlt + 294, 12, '#ee9cb8', 700, 'left');
+    SELF_QUIRKS.forEach((q, i) => {
+      const on = (C.selfQuirks || []).includes(q.id);
+      const locked = !on && (C.selfQuirks || []).length >= 2;
+      drawIccCard(c, X + i * (w4 + gap), yAlt + 308, w4, 210, q, on, locked, () => cyToggleList(C, 'selfQuirks', q.id, 2, '내면 감각 개변'), 96);
+    });
+    // Row C: 주변 인식 개변 (3x1)
+    T(c, '주변 인식 개변 (필수 1택 · 0P · 초아동 이웃들의 반응 분기)', X + 6, yAlt + 534, 12, '#d4be78', 700, 'left');
+    const w3 = (MW - gap * 2) / 3;
+    PERCEPTIONS.forEach((p, i) => {
+      drawIccCard(c, X + i * (w3 + gap), yAlt + 548, w3, 204, p, (C.perception || 0) === i, false, () => { C.perception = i; }, 94);
+    });
+    // Row D: 식성 · 음식 개변 (4x1, max 1)
+    T(c, '식성 · 음식 개변 (최대 1택 · 음식 계열 보너스 또는 식단 제약 +2P)', X + 6, yAlt + 768, 12, '#f0a4bc', 700, 'left');
+    FOOD_QUIRKS.forEach((f, i) => {
+      const on = C.foodQuirk === f.id;
+      drawIccCard(c, X + i * (w4 + gap), yAlt + 782, w4, 218, f, on, false, () => { C.foodQuirk = on ? null : f.id; }, 98);
+    });
+    // Row E: 복장 취향 · 스타일 개변 (3x1, max 1)
+    T(c, '복장 취향 · 스타일 개변 (최대 1택 · 0P · 어울리는 의상 착용 시 전용 보너스)', X + 6, yAlt + 1016, 12, '#8eb8e8', 700, 'left');
+    STYLE_QUIRKS.forEach((s, i) => {
+      const on = C.styleQuirk === s.id;
+      drawIccCard(c, X + i * (w3 + gap), yAlt + 1030, w3, 214, s, on, false, () => { C.styleQuirk = on ? null : s.id; }, 96);
+    });
+  }
+
+  // 5. SECTION 05: 능력치 배분 + 타고난 운
+  const y3 = CY_TOP_H + 3506 - sc;
   if (y3 + 404 > CY_TOP_H && y3 < H - CY_BOT_H) {
-    drawSectionBanner(c, X, y3, MW, '04', '능력치 & 타고난 운', `기본 ${CY.base} + 배분 포인트 ${cyPoolMax(C)} (출신·종족 보너스 전 최대 ${CY.cap}) · 운은 시작 시 고정`);
+    drawSectionBanner(c, X, y3, MW, '05', '능력치 & 타고난 운', `기본 ${CY.base} + 배분 포인트 ${cyPoolMax(C)} (출신·종족 보너스 전 최대 ${CY.cap}) · 운은 시작 시 고정`);
     const leftW = 664, rightX = X + leftW + 18, rightW = MW - leftW - 18;
     RR(c, X, y3 + 54, leftW, 338, 9, '#191f2c');
     c.strokeStyle = 'rgba(255,255,255,0.08)'; c.lineWidth = 1; c.beginPath(); c.roundRect(X + 0.5, y3 + 54.5, leftW - 1, 337, 9); c.stroke();
@@ -828,10 +1066,10 @@ function drawCyoa(c, U) {
     });
   }
 
-  // 5. SECTION 05: 특별한 재능 (6 cards in 3x2 grid)
-  const y4 = CY_TOP_H + 2654 - sc;
+  // 6. SECTION 06: 특별한 재능 (6 cards in 3x2 grid)
+  const y4 = CY_TOP_H + 3924 - sc;
   if (y4 + 570 > CY_TOP_H && y4 < H - CY_BOT_H) {
-    drawSectionBanner(c, X, y4, MW, '05', '특별한 재능', `최대 ${CY.maxPowers}개 선택 · 포인트를 투자해 두드러진 강점을 챙깁니다`, '#86c5ff');
+    drawSectionBanner(c, X, y4, MW, '06', '특별한 재능', `최대 ${CY.maxPowers}개 선택 · 포인트를 투자해 두드러진 강점을 챙깁니다`, '#86c5ff');
     const gap = 14, cw = (MW - gap * 2) / 3, ch = 246;
     POWERS.forEach((p, i) => {
       const cx = X + (i % 3) * (cw + gap), cy = y4 + 54 + Math.floor(i / 3) * (ch + gap);
@@ -841,10 +1079,10 @@ function drawCyoa(c, U) {
     });
   }
 
-  // 6. SECTION 06: 생활 습관 & 장점 (10 base perks 5x2 + 4 specialized perks 4x1)
-  const y5 = CY_TOP_H + 3240 - sc;
+  // 7. SECTION 07: 생활 습관 & 장점 (10 base perks 5x2 + 4 specialized perks 4x1)
+  const y5 = CY_TOP_H + 4510 - sc;
   if (y5 + 770 > CY_TOP_H && y5 < H - CY_BOT_H) {
-    drawSectionBanner(c, X, y5, MW, '06', '생활 습관 & 특수 체질', `장점·약점 합계 최대 ${CY.maxTraits}개 · 일상 및 전문 분야 효율을 끌어올리는 특성`, '#68d4c8');
+    drawSectionBanner(c, X, y5, MW, '07', '생활 습관 & 특수 체질', `장점·약점 합계 최대 ${CY.maxTraits}개 · 일상 및 전문 분야 효율을 끌어올리는 특성`, '#68d4c8');
     const basePerks = PERKS.filter(p => !p.spec);
     const specPerks = PERKS.filter(p => p.spec);
     const gap = 12, cw = (MW - gap * 4) / 5, ch = 224;
@@ -864,11 +1102,11 @@ function drawCyoa(c, U) {
     });
   }
 
-  // 7. SECTION 07: 약점 & 생활 맹세 (8 drawbacks 4x2 + 5 rule-changing vows 5x1 · LP cap +10P!)
-  const y6 = CY_TOP_H + 4020 - sc;
+  // 8. SECTION 08: 약점 & 생활 맹세 (8 drawbacks 4x2 + 5 rule-changing vows 5x1 · LP cap +10P!)
+  const y6 = CY_TOP_H + 5290 - sc;
   if (y6 + 780 > CY_TOP_H && y6 < H - CY_BOT_H) {
     const rawD = cyDrawLpRaw(C), capD = cyDrawLpCapped(C);
-    drawSectionBanner(c, X, y6, MW, '07', '약점 & 생활 맹세', `약점·맹세 LP 획득: +${capD} / 최대 +${CY.maxDrawLp} P${rawD > CY.maxDrawLp ? ' (상한 도달 · 추가 제약은 롤플레이 전용)' : ' (밸런스 상한)'}`, '#6ee0a4');
+    drawSectionBanner(c, X, y6, MW, '08', '약점 & 생활 맹세', `약점·맹세 LP 획득: +${capD} / 최대 +${CY.maxDrawLp} P${rawD > CY.maxDrawLp ? ' (상한 도달 · 추가 제약은 롤플레이 전용)' : ' (밸런스 상한)'}`, '#6ee0a4');
     const baseDraws = DRAWBACKS.filter(d => !d.vow);
     const vows = DRAWBACKS.filter(d => d.vow);
     const gap = 12, cw = (MW - gap * 3) / 4, ch = 220;
@@ -888,10 +1126,10 @@ function drawCyoa(c, U) {
     });
   }
 
-  // 8. SECTION 08: 초아동의 지인들 + 초기 인연/라이벌 + 반려동물/동반자
-  const y7 = CY_TOP_H + 4814 - sc;
+  // 9. SECTION 09: 초아동의 지인들 + 초기 인연/라이벌 + 반려동물/동반자
+  const y7 = CY_TOP_H + 6084 - sc;
   if (y7 + 770 > CY_TOP_H && y7 < H - CY_BOT_H) {
-    drawSectionBanner(c, X, y7, MW, '08', '지인 · 초기 인연 · 동반자', `지인 최대 ${CY.maxTies}명 · 인연/라이벌 자유 선택 · 반려동물/동반자 최대 1마리 (야외 실물 동행!)`, '#a8b8ff');
+    drawSectionBanner(c, X, y7, MW, '09', '지인 · 초기 인연 · 동반자', `지인 최대 ${CY.maxTies}명 · 인연/라이벌 자유 선택 · 반려동물/동반자 최대 1마리 (야외 실물 동행!)`, '#a8b8ff');
     const gap = 12, cw = (MW - gap * 4) / 5, ch = 246;
     TIES.forEach((t, i) => {
       const cx = X + i * (cw + gap), cy = y7 + 54;
@@ -915,10 +1153,10 @@ function drawCyoa(c, U) {
     });
   }
 
-  // 9. SECTION 09: 초기 자산 & 소지품 (8 cards in 4x2 grid)
-  const y8 = CY_TOP_H + 5596 - sc;
+  // 10. SECTION 10: 초기 자산 & 소지품 (8 cards in 4x2 grid)
+  const y8 = CY_TOP_H + 6866 - sc;
   if (y8 + 520 > CY_TOP_H && y8 < H - CY_BOT_H) {
-    drawSectionBanner(c, X, y8, MW, '09', '초기 자산 & 소지품', '남은 포인트로 스쿠터·방탄조끼·권총·주식 계좌 등을 챙겨 시작합니다', '#d6c89e');
+    drawSectionBanner(c, X, y8, MW, '10', '초기 자산 & 소지품', '남은 포인트로 스쿠터·방탄조끼·권총·주식 계좌 등을 챙겨 시작합니다', '#d6c89e');
     const gap = 12, cw = (MW - gap * 3) / 4, ch = 224;
     STARTERS.forEach((s, i) => {
       const cx = X + (i % 4) * (cw + gap), cy = y8 + 54 + Math.floor(i / 4) * (ch + gap);
@@ -938,11 +1176,11 @@ function drawCyoa(c, U) {
     });
   }
 
-  // 10. SECTION 10: 빌드 시너지 & 클리어 목표 (5 Synergy Preview Cards + 6 Goal Scenarios in 3x2 grid)
-  const y9 = CY_TOP_H + 6136 - sc;
+  // 11. SECTION 11: 빌드 시너지 & 클리어 목표 (5 Synergy Preview Cards + 6 Goal Scenarios in 3x2 grid)
+  const y9 = CY_TOP_H + 7406 - sc;
   if (y9 + 620 > CY_TOP_H && y9 < H - CY_BOT_H) {
     const actSyns = activeSynergies(C);
-    drawSectionBanner(c, X, y9, MW, '10', '빌드 시너지 & 클리어 목표', `활성 시너지 ${actSyns.length}개 · 목표를 달성하면 게임 내 칭호와 보상을 획득합니다`, '#9cc4e8');
+    drawSectionBanner(c, X, y9, MW, '11', '빌드 시너지 & 클리어 목표', `활성 시너지 ${actSyns.length}개 · 목표를 달성하면 게임 내 칭호와 보상을 획득합니다`, '#9cc4e8');
     // 5 Build Synergy Preview Strip
     const sg = 10, sw = (MW - sg * 4) / 5;
     CY_SYNERGIES.forEach((sy, i) => {

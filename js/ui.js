@@ -1201,7 +1201,8 @@ function drawSalon(c, G, U, now) {
     G.money -= SALON_FEE; G.minutes += 40;
     CharRig.saveLook(L);
     G.ui = null;
-    say('초아 헤어살롱에서 새 헤어스타일로 단장했다!', 3);
+    const react = typeof selfAltReaction === 'function' ? selfAltReaction('salon') : '';
+    say(`초아 헤어살롱에서 새 헤어스타일로 단장했다!${react}`, 3.5);
   });
 
   RR(c, rx + 208, by, 108, 40, 10, 'rgba(255,255,255,0.09)');
