@@ -845,7 +845,7 @@ function fishAt() {
     let id = U.caught || null;
     if (g === 'rough') id = Math.random() < 0.5 ? (nightSea() ? 'squid' : Math.random() < 0.7 ? 'mackerel' : 'hairtail') : null;
     fade(() => {
-      G.minutes += 40; G.sta = clamp(G.sta - 8, 0, staMaxOf()); addStress(1.5);
+      G.minutes += 40; G.sta = clamp(G.sta - 8, 0, staMaxOf()); addStress(4);
       const ups = [['fish', gainSkill('fish', id ? 1.5 : 0.5)], ['dex', train('dex', 0.3)]];
       if (!id) return say(`한참 기다렸지만 빈손이다.${upText(ups)}`, 3);
       if (!bagRoom(id)) return say(`${FISH[id].name}${josa(FISH[id].name, '을', '를')} 낚았지만 가방이 꽉 차서 놓아줬다.`, 3);

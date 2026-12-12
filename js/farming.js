@@ -73,7 +73,7 @@ function openFarmPlotMenu() {
           }
         }
         const earn = Math.round(sum * farmSellMul() / 100) * 100;
-        G.money += earn; G.minutes += 30; G.sta = Math.max(0, G.sta - 8);
+        G.money += earn; G.minutes += 30; G.sta = Math.max(0, G.sta - 8); addStress(5);
         const ups = [['con', train('con', 0.4)], ['carry', gainSkill('carry', 1.2)]];
         say(`작물 ${cnt}구획을 수확해 산지 출하했다! +${fmtMoney(earn)}${upText(ups)}`, 4);
       }),
@@ -94,7 +94,7 @@ function openFarmPlotMenu() {
               p.prog += 1 + bonus;
             }
           }
-          G.minutes += 20; G.sta = Math.max(0, G.sta - 6);
+          G.minutes += 20; G.sta = Math.max(0, G.sta - 6); addStress(3.5);
           say(`밭 ${needWaterN}구획에 정성껏 물을 줬다! 작물이 쑥쑥 자란다.`, 3.5);
         });
       },

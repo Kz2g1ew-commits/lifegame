@@ -79,7 +79,7 @@ function openHomeDeskMenu() {
   if (hasHomeUp('home_pc')) {
     opts.push({
       label: D.study ? '💻 재택 원격 공부 (오늘 완료)' : '💻 재택 원격 공부 (1일 1회)',
-      sub: '90분 · STA -22 · 스트레스 +10 · 공부 +1.2회 인정 + 지능 연습 ×1.15',
+      sub: '90분 · STA -22 · 스트레스 +14 · 공부 +1.2회 인정 + 지능 연습 ×1.15',
       price: 0,
       run: () => {
         if (D.study) return say('오늘 재택 원격 공부는 이미 마쳤다. 도서관에 가거나 내일 하자.', 2.5);
@@ -88,7 +88,7 @@ function openHomeDeskMenu() {
         D.study = true;
         fade(() => {
           G.minutes += 90; G.sta = Math.max(0, G.sta - 22);
-          const stGain = Math.round(10 * (hasTrait('bookworm') ? 0.75 : 1));
+          const stGain = Math.round(14 * (hasTrait('bookworm') ? 0.75 : 1));
           addStress(stGain);
           G.study = Math.round(((G.study || 0) + 1.2) * 10) / 10;
           const xp = Math.round(3.6 * 1.15 * (hasTrait('bookworm') ? 1.3 : 1) * 10) / 10;
@@ -99,7 +99,7 @@ function openHomeDeskMenu() {
     });
     opts.push({
       label: D.code ? '💻 프리랜서 코딩 외주 (오늘 완료)' : '💻 프리랜서 코딩 외주 (1일 1회)',
-      sub: '2시간 · STA -20 · 개발 숙련·지능 비례 ₩40,000 ~ ₩120,000',
+      sub: '2시간 · STA -20 · 스트레스 +14 · 개발 숙련·지능 비례 ₩40,000 ~ ₩120,000',
       price: 0,
       run: () => {
         if (D.code) return say('오늘 외주 건은 이미 마감했다. 내일 새 의뢰가 들어온다.', 2.5);
@@ -110,7 +110,7 @@ function openHomeDeskMenu() {
           const cSk = typeof skillOf === 'function' ? skillOf('coding') : ((G.skill && G.skill.coding) || 0);
           const restPay = typeof restedInfo === 'function' ? restedInfo().payMul : 1;
           const pay = round1000((40000 + Math.min(80000, cSk * 750 + Math.max(0, statOf('int') - 7) * 3500)) * restPay);
-          G.minutes += 120; G.sta = Math.max(0, G.sta - 20); addStress(5); G.money += pay;
+          G.minutes += 120; G.sta = Math.max(0, G.sta - 20); addStress(14); G.money += pay;
           const ups = [['coding', gainSkill('coding', 2.2)], ['int', train('int', 0.8)]];
           say(`재택 외주 납품 완료! +${fmtMoney(pay)}${upText(ups)}`, 4);
         });

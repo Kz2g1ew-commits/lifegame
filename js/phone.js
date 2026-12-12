@@ -58,7 +58,7 @@ const JOBS = {
   burger: { id: 'burger', place: '한입버거',    role: '주방·카운터 크루', wage: 15000, stress: 5, game: 'burger', skill: 'cook',   stats: ['dex', 'con'], boss: '매니저', open: [10, 24],
     req: {},
     hire: ['크루 지원이요? 오, 환영해요! 손만 빠르면 누구나 할 수 있어요.', '그릴이랑 튀김기는 처음에 옆에서 보고 따라 하면 금방 감 잡힐 거예요.', '시급은 만 오천 원. 피크타임엔 주문 폭탄 쏟아지니까 마음 단단히 먹고요!'] },
-  rider:  { id: 'rider',  place: '초아 배달',   role: '배달 라이더',      wage: 19000, stress: 2, skill: 'drive',  stats: ['dex', 'con'], req: { vehicle: 'scooter' } },
+  rider:  { id: 'rider',  place: '초아 배달',   role: '배달 라이더',      wage: 19000, stress: 4.5, skill: 'drive',  stats: ['dex', 'con'], req: { vehicle: 'scooter' } },
   site:   { id: 'site',   place: '재개발 공사장', role: '자재 나르기',    wage: 28000, skill: 'carry',  stats: ['str', 'con'], req: {} },
   dept:   { id: 'dept',   place: '초아 백화점', role: '명품관·안내 사원', wage: 28000, stress: 5, game: 'sales',  skill: 'sales',  stats: ['cha', 'int'], boss: '인사팀장', open: [10, 21],
     req: { stats: { cha: 11 }, skills: { serve: 28 }, cert: 'barista' },
@@ -216,6 +216,8 @@ function trade(id, qSpec, buy) {
       const room = Math.max(0, 8.0 - fd.v);
       const xp = Math.min(room, Math.min(2.5, profit / 60000));
       if (xp > 0.01) { fd.v += xp; gainSkill('finance', xp); }
+    } else if (profit <= -10000 && typeof addStress === 'function') {
+      addStress(Math.min(12, Math.abs(profit) / 35000));
     }
     const pTxt = profit >= 0 ? `+${fmtMoney(profit).slice(2)}` : `-${fmtMoney(Math.abs(profit)).slice(2)}`;
     flash(`매도 완료 · ${fmtMoney(rev)} (세금 ${fmtMoney(fee)} · ${pTxt})`);

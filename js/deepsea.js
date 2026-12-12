@@ -512,6 +512,7 @@ function finishDeepDive(emergency = false) {
   fade(() => {
     G.minutes += 120;
     G.sta = clamp(G.sta - 24, 0, staMaxOf());
+    if (typeof addStress === 'function') addStress(14);
     let lost = 0;
     if (emergency) {
       if (gathered.length > 0) {
@@ -522,7 +523,7 @@ function finishDeepDive(emergency = false) {
         }
       }
       G.hp = Math.max(15, Math.round(hpMaxOf() * 0.25));
-      if (typeof addStress === 'function') addStress(12);
+      if (typeof addStress === 'function') addStress(10);
     }
     G.dive = null;
     goArea('ocean', 520, 1);

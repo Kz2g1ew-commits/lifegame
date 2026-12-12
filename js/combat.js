@@ -292,6 +292,7 @@ const Combat = (() => {
     const def = hooks.defenceOf ? hooks.defenceOf() : 6;
     const dmg = Math.max(3, Math.round(rawAtk * (100 / (100 + def * 2.2))));
     G.hp = Math.max(0, G.hp - dmg);
+    if (typeof addStress === 'function') addStress(Math.min(4, dmg * 0.08));
     G.lastDmgCause = cause || 'animal';
     playerInvuln = 0.44;
     playerHurtFlash = 0.28;

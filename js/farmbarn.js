@@ -294,7 +294,7 @@ function deliverBarnFeed(stallIdx) {
   G.barn.carrying = null;
   G.sta = Math.max(0, G.sta - 4);
   G.minutes += 6;
-  addStress(0.5);
+  addStress(1.8);
 
   if (held === st.need) {
     G.barn.combo++;

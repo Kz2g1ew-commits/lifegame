@@ -339,6 +339,12 @@ const relax = v => {
   const mul = (typeof hasTrait === 'function' ? (hasTrait('pw_zen') ? 1.5 : 1) * (hasTrait('regular') ? 1.4 : 1) * (hasTrait('pet_cat') ? 1.25 : 1) * (hasTrait('tie_white_alter') && AREA.id === 'beach' ? 2.0 : 1) : 1);
   const d = Math.max(0.5, v * mul * 0.7 ** R.n); R.n++; addStress(-d); return Math.round(d * 10) / 10;
 };
+// Paid meals & cafe drinks have their own gentler decay (0.82^n) separate from free benches so dining out always feels worthwhile!
+const relaxMeal = v => {
+  const M = G.mealCalmDay && G.mealCalmDay.day === G.day ? G.mealCalmDay : (G.mealCalmDay = { day: G.day, n: 0 });
+  const mul = (typeof hasTrait === 'function' ? (hasTrait('pw_zen') ? 1.35 : 1) * (hasTrait('regular') ? 1.3 : 1) * (hasTrait('pet_cat') ? 1.15 : 1) : 1);
+  const d = Math.max(1, v * mul * 0.82 ** M.n); M.n++; addStress(-d); return Math.round(d * 10) / 10;
+};
 const calmMsg = d => (d >= 1 ? ` 스트레스 -${Math.round(d)}` : ' 기분은 그대로다.');
 const restedInfo = () => {
   const r = G.rested;
@@ -437,7 +443,7 @@ function sleepAt(msg, stressDrop = 30, tier = 1) {
     G.lastSleepAt = (G.day - 1) * 1440 + G.minutes;
     G.rested = { until: G.lastSleepAt + 720, tier: tier >= 2 ? 2 : 1 };
     addStress(-stressDrop);
-    G.relax = null; G.studyDay = null; G.gymDay = null; G.restDay = null;
+    G.relax = null; G.mealCalmDay = null; G.studyDay = null; G.gymDay = null; G.restDay = null;
     G.hpMax = hpMaxOf(); G.hp = G.hpMax; G.sta = staMaxOf(); G.tvOn = false;
     if (rolled) onNewDay();
     const ri = restedInfo();
@@ -872,7 +878,7 @@ const ROOM_ACT = {
     G.sta = clamp(G.sta - 3, 0, staMaxOf()); G.minutes += 2;
     player.actAnim = 'punch'; player.actT = 0; player.actDur = 0.42;
     const over = gd.n > 25;
-    if (over) addStress(0.6);
+    addStress(over ? 1.0 : 0.4);
     const uStr = typeof train === 'function' ? train('str', over ? 0.08 : 0.16) : 0;
     const uCon = typeof train === 'function' ? train('con', over ? 0.04 : 0.08) : 0;
     say(`퍽! 샌드백 ${G.bagHits}번째 (오늘 ${gd.n}/40${over ? ' · 근피로' : ''}).${upText([['str', uStr], ['con', uCon]])}`, uStr || uCon ? 3 : 1.5);
@@ -1063,7 +1069,7 @@ const eatAll = (it, id = null) => {
   const fq = foodQuirkFx(id, it);
   eat(it, id);
   const baseCalm = calmOf(it);
-  return baseCalm ? relax(baseCalm * fq.calmMul) : 0;
+  return baseCalm ? relaxMeal(baseCalm * fq.calmMul) : 0;
 };
 // ---- luck-scaled lottery & animated 3-reel casino slot machine ----
 const LOTTO_DAILY_CAP = 20;

@@ -124,8 +124,8 @@ const workMul = J => statMul(J.stats) * skillMul(J.skill)
   * (typeof hasTrait === 'function' ? (hasTrait('pw_aura') ? 1.18 : 1) * (hasTrait('tie_grey') ? 1.10 : 1) * (hasTrait('vow_pacifist') ? 1.08 : 1) * (hasTrait('vow_analog') && (J.id === 'site' || J.id === 'rider') ? 1.10 : 1) : 1);
 const round1000 = n => Math.max(1000, Math.round(n / 1000) * 1000), round500 = n => Math.max(500, Math.round(n / 500) * 500);
 const mulText = m => `×${m.toFixed(2)}`;
-// how much a meal calms you down: the dearer, the more (김밥 3, 찌개 6, 파스타 10, 스테이크 17). Medicine doesn't.
-const calmOf = it => (it.cat === 'use' && (it.hp || it.sta) && !it.med ? Math.min(18, Math.round(2 + (it.price || 0) / 2000)) : 0);
+// how much a meal calms you down: the dearer, the more (삼각김밥 4, 김치찌개 10, 파스타 15, 스테이크 24). Medicine doesn't.
+const calmOf = it => (it.cat === 'use' && (it.hp || it.sta) && !it.med ? Math.min(26, Math.round(3 + (it.price || 0) / 1500)) : 0);
 
 function gainSkill(s, v) {
   const mul = typeof restedInfo === 'function' ? restedInfo().xpMul : 1;
@@ -193,8 +193,8 @@ function studyAt() {
     fade(() => {
       const credit = g === 'rough' ? 0.5 : g === 'S' ? 1.5 : 1;
       const sd = G.studyDay && G.studyDay.day === G.day ? G.studyDay : (G.studyDay = { day: G.day, n: 0 });
-      const baseSt = Math.max(9, Math.round(13 * mins / 120));
-      const burnout = sd.n * 4;
+      const baseSt = Math.max(11, Math.round(16 * mins / 120));
+      const burnout = sd.n * 5;
       const stGain = Math.round((baseSt + burnout) * (hasTrait('bookworm') ? 0.75 : 1));
       sd.n++;
       G.minutes += mins; G.study = Math.round(((G.study || 0) + credit) * 10) / 10;
@@ -874,7 +874,7 @@ PLACE_ACT.prop.matpile = p => (G.site.on && !G.site.carrying ? [`${LOADS[p.mat].
 }] : null);
 PLACE_ACT.prop.hoist = () => (G.site.on && G.site.carrying ? ['자재 내려놓기', () => {
   const S = G.site, m = S.carrying, pay = sitePay(m); S.carrying = false; S.trips++; S.earned += pay;
-  G.sta = clamp(G.sta - LOADS[m].sta + (hasTrait('back') ? 1 : 0), 0, staMaxOf()); addStress(0.4);
+  G.sta = clamp(G.sta - LOADS[m].sta + (hasTrait('back') ? 1 : 0), 0, staMaxOf()); addStress(m === 'rebar' ? 3.5 : 2.5);
   const ups = [['carry', gainSkill('carry', m === 'rebar' ? 1.6 : 1.2)], ['str', train('str', m === 'rebar' ? 0.45 : 0.3)], ['con', train('con', 0.15)]];
   if (G.equip.head !== 'hardhat') {
     const risk = Math.max(0.035, 0.085 - statOf('luk') * 0.003); // ~7% at luk 5 without a hardhat!

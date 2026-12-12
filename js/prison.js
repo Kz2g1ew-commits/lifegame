@@ -286,6 +286,7 @@ PLACE_ACT.prop.plabor = ['종이봉투 접기 노역 (-15초)', () => {
   G.sta = Math.max(0, G.sta - 8);
   G.minutes += 15;
   G.money += 3000;
+  addStress(2);
   G.prison.remSec = Math.max(0, G.prison.remSec - 15);
   say(`종이봉투를 열심히 접었다! 형기 -15초 단축 · 노역비 +₩3,000 (남은 시간 ${fmtSec(G.prison.remSec)})`, 3);
 }];

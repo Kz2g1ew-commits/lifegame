@@ -208,6 +208,7 @@ function finishSparring(result) {
       ]);
     } else if (result === 'ko') {
       G.hp = Math.max(15, Math.round(hpMaxOf() * 0.25));
+      addStress(10);
       const ups = [['con', train('con', 0.8)], ['str', train('str', 0.5)]];
       dialog('관장님', [
         `스톱! 여기까지! [${opp.name}]한테 제대로 한 방 먹었네.`,
@@ -215,6 +216,7 @@ function finishSparring(result) {
         `맞으면서도 배우는 게 있는 법이야.${upText(ups)}`,
       ]);
     } else {
+      addStress(4);
       say('스파링을 기권하고 링에서 내려왔다.', 2.5);
     }
   });

@@ -1402,6 +1402,7 @@ Object.assign(PLACE_ACT.prop, {
       if (used >= 3) return say('오늘은 이 일대 짐승들이 죄다 깊숙이 숨었다. 내일 다시 추적하자.', 3);
       if (G.sta < 15) return say('숨이 차서 흔적을 더 추적하기 힘들다. (스태미나 15 필요)', 2.5);
       G.sta = Math.max(0, G.sta - 15);
+      addStress(8);
       G.huntTrackDay = G.day; G.huntTrackN = used + 1;
       fade(() => { G.minutes += 45; if (typeof Combat !== 'undefined') Combat.resetArea('huntground', G.minutes, true); say('숲 안쪽 새 발자국을 더듬었다. 어딘가 기척이 느껴진다.', 3); });
     }];
@@ -1436,7 +1437,7 @@ function rollHerb(deep, prime = false) {
 }
 function pickHerb(p) {
   if (G.sta < 3) return say('허리가 안 펴진다. 좀 쉬었다 하자.', 2);
-  G.herbs[herbKey(p)] = absMin(); G.sta -= 3; G.minutes += 10;
+  G.herbs[herbKey(p)] = absMin(); G.sta -= 3; G.minutes += 10; addStress(2.5);
   player.face = p.x >= player.x ? 1 : -1; player.x = p.x - player.face * 40; player.y = HERB_Y + 4; // crouch just behind the clump so the hands reach it
   player.actAnim = 'pull'; player.actT = 0; player.actDur = 1.3;
   const got = [rollHerb(p.deep, p.prime)]; if (Math.random() < (p.prime ? 0.55 : 0.4)) got.push(rollHerb(p.deep, p.prime));
