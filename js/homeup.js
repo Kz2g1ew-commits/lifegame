@@ -79,18 +79,21 @@ function openHomeDeskMenu() {
   if (hasHomeUp('home_pc')) {
     opts.push({
       label: D.study ? '💻 재택 원격 공부 (오늘 완료)' : '💻 재택 원격 공부 (1일 1회)',
-      sub: '90분 · STA -22 · 공부 +1.2회 인정 + 지능 연습 ×1.15',
+      sub: '90분 · STA -22 · 스트레스 +10 · 공부 +1.2회 인정 + 지능 연습 ×1.15',
       price: 0,
       run: () => {
         if (D.study) return say('오늘 재택 원격 공부는 이미 마쳤다. 도서관에 가거나 내일 하자.', 2.5);
+        if (G.stress >= 85) return say('스트레스가 너무 쌓여 강의가 머리에 들어오지 않는다. 먼저 쉬고 오자.', 2.5);
         if (G.sta < 22) return say('피곤해서 모니터가 눈에 안 들어온다.', 2);
         D.study = true;
         fade(() => {
           G.minutes += 90; G.sta = Math.max(0, G.sta - 22);
+          const stGain = Math.round(10 * (hasTrait('bookworm') ? 0.75 : 1));
+          addStress(stGain);
           G.study = Math.round(((G.study || 0) + 1.2) * 10) / 10;
           const xp = Math.round(3.6 * 1.15 * (hasTrait('bookworm') ? 1.3 : 1) * 10) / 10;
           const up = train('int', xp);
-          say(`하이엔드 PC로 온라인 강의를 완강했다! 공부 +1.2회(누적 ${G.study}회) · 지능 +${xp}h${up ? ' · 지능 +' + up : ''}`, 4);
+          say(`하이엔드 PC로 온라인 강의를 완강했다! 공부 +1.2회(누적 ${G.study}회) · 지능 +${xp}h · 스트레스 +${Math.round(stGain * stressMul())}${up ? ' · 지능 +' + up : ''}`, 4);
         });
       },
     });

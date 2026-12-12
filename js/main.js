@@ -401,7 +401,7 @@ function sleepAt(msg, stressDrop = 30) {
     G.minutes = 8 * 60;
     G.lastSleepAt = (G.day - 1) * 1440 + G.minutes;
     addStress(-stressDrop);
-    G.relax = null; G.hpMax = hpMaxOf(); G.hp = G.hpMax; G.sta = staMaxOf(); G.tvOn = false;
+    G.relax = null; G.studyDay = null; G.hpMax = hpMaxOf(); G.hp = G.hpMax; G.sta = staMaxOf(); G.tvOn = false;
     if (rolled) onNewDay();
     say(msg, 3);
   });

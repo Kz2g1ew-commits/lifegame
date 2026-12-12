@@ -113,14 +113,24 @@ function finishShift(id, n, g) {
 
 // ---------- study (library desks) ----------
 function studyAt() {
+  const hr = (G.minutes / 60) % 24;
+  if (hr >= 22 || hr < 9) return say('열람실 운영 시간(09~22시)이 끝났다. 내일 다시 오자.', 3);
+  if (G.stress >= 85) return say('머리가 지끈거릴 정도로 스트레스가 쌓였다(85↑). 휴식·식사나 잠으로 머리를 식히고 오자.', 3.5);
   if (G.sta < 30) return say('너무 지쳐서 글자가 눈에 안 들어온다.');
   startMini('study', '공부 · 두 시간 분량', null, (g, U) => {
     const mins = g === 'rough' ? 120 : clamp(Math.round(120 * U.el / STUDY_SEC / 5) * 5, 45, 120);
     fade(() => {
       const credit = g === 'rough' ? 0.5 : g === 'S' ? 1.5 : 1;
-      G.minutes += mins; G.study = Math.round(((G.study || 0) + credit) * 10) / 10; G.sta = clamp(G.sta - Math.round(30 * mins / 120), 0, staMaxOf());
+      const sd = G.studyDay && G.studyDay.day === G.day ? G.studyDay : (G.studyDay = { day: G.day, n: 0 });
+      const baseSt = Math.max(9, Math.round(13 * mins / 120));
+      const burnout = sd.n * 4;
+      const stGain = Math.round((baseSt + burnout) * (hasTrait('bookworm') ? 0.75 : 1));
+      sd.n++;
+      G.minutes += mins; G.study = Math.round(((G.study || 0) + credit) * 10) / 10;
+      G.sta = clamp(G.sta - Math.round(30 * mins / 120), 0, staMaxOf());
+      addStress(stGain);
       const xp = studyXp(g, U), up = train('int', xp);
-      say(`${mins < 120 ? `${mins}분 만에 ` : ''}공부 완료 (+${credit}회 · 누적 ${G.study}회). 지능 연습 +${xp.toFixed(1)}h${up ? ' · 지능 +' + up : ` (다음까지 ${(STAT_NEED(G.stats.int) - G.xp.int).toFixed(1)}h)`}`, 4);
+      say(`${mins < 120 ? `${mins}분 만에 ` : ''}공부 완료 (+${credit}회 · 누적 ${G.study}회). 지능 +${xp.toFixed(1)}h · 스트레스 +${Math.round(stGain * stressMul())}${sd.n >= 3 ? ' (연속 공부 피로)' : ''}${up ? ' · 지능 +' + up : ` (다음까지 ${(STAT_NEED(G.stats.int) - G.xp.int).toFixed(1)}h)`}`, 4.2);
     });
   });
 }
