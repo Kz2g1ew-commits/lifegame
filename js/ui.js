@@ -305,12 +305,16 @@ function drawHUD(c, G, player, P, now) {
       hintRow(c, hx0, hy, pairs, UIC.text);
     }
   }
-  // message toast
+  // message toast (lifted cleanly above mobile landscape quickbar so it never overlaps!)
   if (G.msg.until > now && G.msg.text && !G.ui) {
-    const a = clamp((G.msg.until - now) / 0.4, 0, 1), mw = textW(c, G.msg.text, 13.5, 600) + 48;
+    const a = clamp((G.msg.until - now) / 0.4, 0, 1);
+    const maxW = mobHUD ? 620 : W - 80;
+    const txt = fitLine(c, G.msg.text, maxW - 44, 13.5, 600);
+    const mw = textW(c, txt, 13.5, 600) + 44;
+    const ty = (mobHUD && !(typeof TouchUI !== 'undefined' && TouchUI.isPortrait && TouchUI.isPortrait())) ? H - 158 : H - 114;
     c.save(); c.globalAlpha = a;
-    panel(c, W / 2 - mw / 2, H - 114, mw, 38, 0.94, 19);
-    T(c, G.msg.text, W / 2, H - 94.5, 13.5, '#ffffff', 600);
+    panel(c, W / 2 - mw / 2, ty, mw, 38, 0.94, 19);
+    T(c, txt, W / 2, ty + 19.5, 13.5, '#ffffff', 600);
     c.restore();
   }
   if (G.ui?.kind === 'dialog') drawDialog(c, G.ui, now);
@@ -342,7 +346,7 @@ function drawDialog(c, U, now) {
   }
   const rows = U.layout.rows;
   const h = Math.max(146, 90 + (rows.length - 1) * 30), y = H - 58 - h;
-  if (portrait) R(c, 0, 0, W, H, 'rgba(8,13,23,0.24)');
+  if (portrait && !(typeof TouchUI !== 'undefined' && TouchUI.isActive && TouchUI.isActive())) R(c, 0, 0, W, H, 'rgba(8,13,23,0.24)');
   panel(c, x, y, w, h, 1.05, 20);
   if (U.name) {
     const nw = textW(c, U.name, 14, 700) + 34;
@@ -514,7 +518,7 @@ function drawChoice(c, G, U, now) {
   const first = U.first || 0;
   const h = 132 + visible * 54, x = portrait ? W - TALK_MARGIN - TALK_ART_WIDTH - w : W - 24 - w;
   const y = portrait ? H - 58 - h : 140;
-  if (portrait) R(c, 0, 0, W, H, 'rgba(8,13,23,0.24)');
+  if (portrait && !(typeof TouchUI !== 'undefined' && TouchUI.isActive && TouchUI.isActive())) R(c, 0, 0, W, H, 'rgba(8,13,23,0.24)');
   panel(c, x, y, w + (portrait ? TALK_ART_WIDTH : 0), h, 1.08, 20);
   RR(c, x + 10, y + 10, w - 20, 40, 12, 'rgba(255,255,255,0.08)');
   T(c, U.title, x + 24, y + 30, 16, '#ffffff', 700, 'left');
@@ -549,7 +553,7 @@ function drawChoice(c, G, U, now) {
 }
 
 function drawMenu(c, G, U, player, now) {
-  R(c, 0, 0, W, H, 'rgba(6,10,20,0.34)');
+  if (!(typeof TouchUI !== 'undefined' && TouchUI.isActive && TouchUI.isActive())) R(c, 0, 0, W, H, 'rgba(6,10,20,0.34)');
   const x = 220, y = 104, w = 840, h = 500;
   panel(c, x, y, w, h, 1.12, 24);
   RR(c, x + 14, y + 12, w - 28, 48, 16, 'rgba(255,255,255,0.07)');
@@ -1415,7 +1419,7 @@ function drawLookTab(c, G, U, X, Y, MW, MH, now) {
 
 // ---- Animated 3-Reel Casino Slot Machine UI (Apple Liquid Glass) ----
 function drawSlot(c, G, U, now) {
-  R(c, 0, 0, W, H, 'rgba(6,10,20,0.42)');
+  if (!(typeof TouchUI !== 'undefined' && TouchUI.isActive && TouchUI.isActive())) R(c, 0, 0, W, H, 'rgba(6,10,20,0.42)');
   const w = 640, h = 472, x = (W - w) / 2, y = (H - h) / 2;
   panel(c, x, y, w, h, 1.12, 24);
   RR(c, x + 16, y + 14, w - 32, 56, 16, 'rgba(255,255,255,0.07)');
@@ -1463,7 +1467,7 @@ function drawSlot(c, G, U, now) {
 
 // ---- Hair Salon UI (초아 헤어살롱: hairstyle & hair color ONLY) ----
 function drawSalon(c, G, U, now) {
-  R(c, 0, 0, W, H, 'rgba(6,10,20,0.44)');
+  if (!(typeof TouchUI !== 'undefined' && TouchUI.isActive && TouchUI.isActive())) R(c, 0, 0, W, H, 'rgba(6,10,20,0.44)');
   const w = 740, h = 420, x = (W - w) / 2, y = (H - h) / 2;
   const L = G.look || (G.look = CharRig.loadLook());
   panel(c, x, y, w, h, 1.08, 16);

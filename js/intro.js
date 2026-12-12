@@ -714,8 +714,10 @@ function domField(kind, x, y, w, h) {
     (document.getElementById('game-stage') || document.body).appendChild(el);
   }
   const cvEl = document.getElementById('game'), stEl = document.getElementById('game-stage');
-  const r = cvEl.getBoundingClientRect(), sr = stEl ? stEl.getBoundingClientRect() : { left: 0, top: 0 }, k = r.width / W;
-  Object.assign(el.style, { display: 'block', left: (r.left - sr.left) + x * k + 'px', top: (r.top - sr.top) + y * k + 'px', width: w * k + 'px', height: h * k + 'px', fontSize: (kind === 'name' ? 14 : 11) * k + 'px' });
+  const r = cvEl.getBoundingClientRect(), sr = stEl ? stEl.getBoundingClientRect() : { left: 0, top: 0 };
+  const xf = (typeof UI_XFORM !== 'undefined' && UI_XFORM && UI_XFORM.sc > 0) ? UI_XFORM : { sc: r.width / W, tx: 0, ty: 0 };
+  const k = xf.sc;
+  Object.assign(el.style, { display: 'block', left: (r.left - sr.left) + xf.tx + x * k + 'px', top: (r.top - sr.top) + xf.ty + y * k + 'px', width: w * k + 'px', height: h * k + 'px', fontSize: (kind === 'name' ? 14 : 11) * k + 'px' });
   el._used = domFrame; return el;
 }
 function domTick() { domFrame++; for (const el of Object.values(DOMF)) if (el._used < domFrame - 1 && el.style.display !== 'none') { el.style.display = 'none'; el.blur(); } }

@@ -1,10 +1,9 @@
 'use strict';
-// ================= Dedicated Mobile Layout, Native HUD, Auto-Framed Modals & Smooth World Zoom (touch.js) =================
-// - Native Mobile Status Bar (#m-hud): crisp native typography for clock/location/money/HP/stamina/stress/quests (zero tiny PC HUD clutter!)
-// - Portrait mobile: Native HUD header + generous responsive game stage + matte handheld controller deck (5-slot quickbar + joystick + buttons)
-// - Landscape mobile: Translucent corner HUD + unified top utility/zoom bar + fullscreen stage + bottom-center 5-slot quickbar + thumb controls
+// ================= Dedicated Mobile Layout, Native HUD, Retina Auto-Framed Modals & 60fps World Zoom (touch.js) =================
+// - Native Mobile Status Bar (#m-hud): crisp native typography for clock/location/money/HP/stamina/stress/quests (zero overlap even on 667px SE!)
+// - Zero CSS canvas scaling: canvas#game always renders 1:1 at #game-stage CSS size × native Retina DPR via ctx.setTransform in main.js!
 // - Gameplay zoom: True 60fps in-canvas World Camera Zoom (1.0x~1.8x) with ZERO wobble and ZERO HUD clipping!
-// - Modal auto-framing: Menu / Phone / Shop / Choice / Minigame / Slot / Salon / Dialog automatically scale & center to fill the mobile stage!
+// - Modal auto-framing: Menu / Phone / Shop / Choice / Minigame / Slot / Salon / Dialog render crisp at Retina DPR with full-bleed background!
 // - Desktop: completely hidden unless user enables "항상 켜기" in Tab -> 설정 or passes ?mobile=1
 
 const TouchUI = (() => {
@@ -18,21 +17,20 @@ const TouchUI = (() => {
   let stickPid = null;
   let stickOrigin = { x: 0, y: 0, r: 44 };
 
-  // Separate World Camera Zoom (gameplay, rendered inside main.js at 60fps, zero HUD clipping)
-  // vs Optional Modal Inspect Zoom (uiZoom, always starts 1.0x on every modal and auto-resets on close!)
   const WZ_MIN = 1.0, WZ_MAX = 1.8, WZ_STEPS = [1.0, 1.3, 1.6, 1.8];
   const UZ_MIN = 1.0, UZ_MAX = 2.2, UZ_STEPS = [1.0, 1.35, 1.75, 2.2];
   let worldZoom = clamp(Number((typeof GFX !== 'undefined' && GFX.mobileZoom) || 1.0), WZ_MIN, WZ_MAX);
   let uiZoom = 1.0, uiPanX = 0, uiPanY = 0;
-  let baseW = 0, baseH = 0, stageW = 0, stageH = 0, curCssScale = 1.0;
-  let pinchState = null, resTimer = null, lastResBucket = 0, lastModalSig = '';
+  let lastStageW = 0, lastStageH = 0, lastModalSig = '';
+  let maxPanCssX = 0, maxPanCssY = 0;
+  let pinchState = null;
 
   const stageEl = document.getElementById('game-stage');
-  const cvEl = document.getElementById('game');
 
-  // 1) Native Mobile Top Status Bar (#m-hud) mounted BEFORE #game-stage
+  // 1) Native Mobile Top Status Bar (#m-hud) mounted BEFORE #game-stage (starts hidden until gameplay!)
   const hudEl = document.createElement('div');
   hudEl.id = 'm-hud';
+  hudEl.className = 't-hide';
   hudEl.innerHTML = `
     <div class="mh-top">
       <div class="mh-left">
@@ -143,7 +141,7 @@ const TouchUI = (() => {
   }
 
   bindTap(elLoc, () => {
-    if (typeof G !== 'undefined' && !G.ui && !G.transit && typeof openMenu === 'function') openMenu(3); // tap location chip -> open Map!
+    if (typeof G !== 'undefined' && !G.ui && !G.transit && typeof openMenu === 'function') openMenu(3);
   });
   bindTap(elAct, () => Input.tapVirt('act'));
   bindTap(elAtk, () => Input.tapVirt('punch'));
@@ -157,11 +155,8 @@ const TouchUI = (() => {
   bindTap(elZOut, () => stepZoom(-1));
   bindTap(elZIn, () => stepZoom(1));
   bindTap(elZVal, () => {
-    if (isModalActive()) {
-      setUiZoom(uiZoom > 1.02 ? 1.0 : 1.4);
-    } else {
-      setWorldZoom(worldZoom > 1.02 ? 1.0 : 1.3);
-    }
+    if (isModalActive()) setUiZoom(uiZoom > 1.02 ? 1.0 : 1.4);
+    else setWorldZoom(worldZoom > 1.02 ? 1.0 : 1.3);
   });
   bindTap(elRun, () => {
     runOn = !runOn;
@@ -222,14 +217,13 @@ const TouchUI = (() => {
   elStick.addEventListener('pointercancel', e => { if (e.pointerId === stickPid) resetStick(); });
   addEventListener('blur', resetStick);
 
-  // Is a UI modal currently open?
   function isModalActive() {
     return typeof G !== 'undefined' && !!G.ui;
   }
 
-  // Exact logical bounding box { x, y, w, h } inside 1280x720 for each UI modal so mobile auto-frames it cleanly!
+  // Exact logical bounding box { x, y, w, h } inside 1280x720 for each UI modal so main.js auto-frames it at full Retina resolution!
   function getModalFrame(U) {
-    if (!U) return null;
+    if (!U) return { x: 0, y: 0, w: W, h: H };
     const k = U.kind;
     if (k === 'phone') return { x: 930, y: 132, w: 336, h: 520 };
     if (k === 'menu') return { x: 206, y: 94, w: 868, h: 520 };
@@ -250,114 +244,94 @@ const TouchUI = (() => {
       const vis = hasP ? Math.min(7, U.opts.length) : U.opts.length;
       const h = 132 + vis * 54;
       if (hasP) {
-        const wTot = 540 + 280;
-        const x0 = W - 64 - wTot;
-        const y0 = Math.max(70, H - 58 - h - 42);
-        return { x: x0 - 12, y: y0, w: wTot + 24, h: Math.min(H - y0 - 20, h + 64) };
+        const tm = typeof TALK_MARGIN !== 'undefined' ? TALK_MARGIN : 100;
+        const aw = typeof TALK_ART_WIDTH !== 'undefined' ? TALK_ART_WIDTH : 348;
+        const wTot = 540 + aw;
+        const x0 = W - tm - wTot;
+        const y0 = Math.max(60, H - 58 - h - 54);
+        return { x: x0 - 12, y: y0, w: wTot + 24, h: Math.min(H - y0 - 16, h + 74) };
       }
       return { x: W - 24 - 456 - 12, y: 128, w: 480, h: Math.min(564, h + 24) };
     }
     if (k === 'dialog') {
       const hasP = typeof Portraits !== 'undefined' && !!Portraits.get(U, G.inside);
-      if (hasP) return { x: 48, y: 140, w: W - 96, h: H - 172 };
-      return { x: 144, y: H - 304, w: W - 288, h: 272 };
+      if (hasP) return { x: 84, y: 132, w: W - 168, h: H - 164 };
+      return { x: 144, y: H - 290, w: W - 288, h: 256 };
     }
     return { x: 0, y: 0, w: W, h: H }; // title / prologue / cyoa
   }
 
-  function scheduleCrispResize() {
-    const b = curCssScale < 1.12 ? 0 : curCssScale < 1.65 ? 1 : 2;
-    if (b === lastResBucket) return;
-    lastResBucket = b;
-    clearTimeout(resTimer);
-    resTimer = setTimeout(() => { if (typeof resize === 'function') resize(); }, 140);
-  }
-
-  function applyZoomLayout(bw, bh) {
-    if (bw) baseW = bw;
-    if (bh) baseH = bh;
-    if (!baseW || !baseH) {
-      baseW = parseFloat(cvEl.style.width) || innerWidth;
-      baseH = parseFloat(cvEl.style.height) || innerHeight;
-    }
-    if (!active) {
-      curCssScale = 1.0;
-      document.body.classList.remove('mobile-modal');
-      if (stageEl) stageEl.style.removeProperty('--stage-h');
-      cvEl.style.transform = '';
-      return;
-    }
+  // Compute exact #game-stage CSS size (and update --stage-h in portrait) so canvas#game always matches 1:1 with zero CSS blur!
+  function getStageSize() {
+    if (!active) return { w: innerWidth, h: innerHeight };
     const U = typeof G !== 'undefined' ? G.ui : null;
     const inModal = !!U;
     const inIntro = inModal && (U.kind === 'title' || U.kind === 'prologue' || U.kind === 'cyoa');
-    document.body.classList.toggle('mobile-modal', inModal && !inIntro);
-
+    let sw = innerWidth, sh = innerHeight;
     if (portrait) {
-      const hudH = hudEl.classList.contains('t-hide') ? 0 : (hudEl.offsetHeight || 66);
-      const deckMin = inIntro ? 74 : inModal ? 228 : 284;
-      const maxH = inIntro ? Math.max(240, innerHeight - deckMin) : Math.max(240, Math.min(Math.round(innerHeight * (inModal ? 0.57 : 0.49)), innerHeight - hudH - deckMin));
-      stageH = Math.round(maxH);
-      stageW = innerWidth;
-      if (stageEl) stageEl.style.setProperty('--stage-h', stageH + 'px');
+      const hudH = hudEl.classList.contains('t-hide') ? 0 : Math.max(54, hudEl.offsetHeight || 68);
+      const compactH = innerHeight <= 760;
+      const deckMin = inIntro ? 68 : inModal ? (compactH ? 210 : 228) : (compactH ? 276 : 310);
+      const maxFrac = inIntro ? 0.90 : inModal ? 0.58 : 0.48;
+      sh = Math.round(clamp(Math.min(innerHeight * maxFrac, innerHeight - hudH - deckMin), 210, innerHeight - hudH - deckMin));
+      if (stageEl) stageEl.style.setProperty('--stage-h', sh + 'px');
     } else {
-      stageW = innerWidth;
-      stageH = innerHeight;
       if (stageEl) stageEl.style.removeProperty('--stage-h');
     }
-
-    const baseScale = baseW / W;
-    if (!inModal) {
-      // GAMEPLAY: Cleanly cover the responsive stage centered on W/2 (ZERO pan wobble, ZERO black bars, ZERO HUD clipping!)
-      const coverScale = portrait
-        ? Math.max(1.0, stageH / Math.max(1, baseH))
-        : Math.min(1.22, Math.max(stageW / Math.max(1, baseW), stageH / Math.max(1, baseH)));
-      curCssScale = coverScale;
-      cvEl.style.transform = Math.abs(coverScale - 1) > 0.005 ? `scale(${coverScale.toFixed(3)})` : '';
-      updateZoomReadout(worldZoom, WZ_MIN, WZ_MAX);
-    } else {
-      // MODAL: Auto-frame the active UI panel so Phone/Shop/Menu/Mini/Choice/Dialog fill the mobile stage cleanly!
-      const fr = getModalFrame(U) || { x: 0, y: 0, w: W, h: H };
-      const topPad = !portrait && !inIntro ? 48 : 0;
-      const availW = Math.max(120, stageW - 8);
-      const availH = Math.max(120, stageH - topPad - 8);
-      const frCssW = fr.w * baseScale, frCssH = fr.h * baseScale;
-      const fitScale = Math.min(availW / Math.max(1, frCssW), availH / Math.max(1, frCssH));
-      const z = clamp(uiZoom, UZ_MIN, UZ_MAX);
-      uiZoom = z;
-      const totalScale = fitScale * z;
-      curCssScale = totalScale;
-      const fcx = fr.x + fr.w / 2, fcy = fr.y + fr.h / 2;
-      const basePanX = (W / 2 - fcx) * baseScale * totalScale;
-      const basePanY = (H / 2 - fcy) * baseScale * totalScale;
-      const maxUserX = Math.max(0, (frCssW * totalScale - availW) / 2);
-      const maxUserY = Math.max(0, (frCssH * totalScale - availH) / 2);
-      uiPanX = clamp(uiPanX, -maxUserX, maxUserX);
-      uiPanY = clamp(uiPanY, -maxUserY, maxUserY);
-      if (z <= 1.005) { uiPanX = 0; uiPanY = 0; }
-      const tx = basePanX + uiPanX;
-      const ty = basePanY + uiPanY;
-      cvEl.style.transform = `translate3d(${tx.toFixed(1)}px, ${ty.toFixed(1)}px, 0) scale(${totalScale.toFixed(3)})`;
-      updateZoomReadout(uiZoom, UZ_MIN, UZ_MAX);
-    }
-    scheduleCrispResize();
+    lastStageW = sw; lastStageH = sh;
+    return { w: sw, h: sh };
   }
 
-  function updateZoomReadout(val, minV, maxV) {
+  function ensureStageResize() {
+    if (!active) return;
+    const prevW = lastStageW, prevH = lastStageH;
+    const next = getStageSize();
+    if (Math.abs(next.w - prevW) > 2 || Math.abs(next.h - prevH) > 2) {
+      if (typeof resize === 'function') resize();
+    }
+  }
+
+  function updateZoomReadout() {
+    const modal = isModalActive();
+    const val = modal ? uiZoom : worldZoom;
+    const minV = modal ? UZ_MIN : WZ_MIN;
+    const maxV = modal ? UZ_MAX : WZ_MAX;
     if (elZVal) elZVal.textContent = val.toFixed(1) + '×';
     if (elZoom) elZoom.classList.toggle('on', val > minV + 0.02);
     if (elZOut) elZOut.classList.toggle('dim', val <= minV + 0.01);
     if (elZIn) elZIn.classList.toggle('dim', val >= maxV - 0.01);
   }
 
+  // Called by main.js render() every frame for crisp native-Retina modal framing & clamped panning!
+  function getModalView(fitScCss, availW, availH, frW, frH) {
+    const z = clamp(uiZoom, UZ_MIN, UZ_MAX);
+    uiZoom = z;
+    const totalSc = fitScCss * z;
+    maxPanCssX = Math.max(0, (frW * totalSc - availW) / 2);
+    maxPanCssY = Math.max(0, (frH * totalSc - availH) / 2);
+    if (z <= 1.005) { uiPanX = 0; uiPanY = 0; }
+    else {
+      uiPanX = clamp(uiPanX, -maxPanCssX, maxPanCssX);
+      uiPanY = clamp(uiPanY, -maxPanCssY, maxPanCssY);
+    }
+    return { z, panX: uiPanX, panY: uiPanY };
+  }
+
   function setWorldZoom(z) {
     worldZoom = clamp(Number(z) || 1.0, WZ_MIN, WZ_MAX);
-    applyZoomLayout();
+    updateZoomReadout();
+  }
+
+  function modalSigOf() {
+    if (typeof G === 'undefined' || !G.ui) return '';
+    return `${G.ui.kind}|${G.ui.mode || ''}|${G.ui.opts ? G.ui.opts.length : 0}`;
   }
 
   function setUiZoom(z) {
+    lastModalSig = modalSigOf();
     uiZoom = clamp(Number(z) || 1.0, UZ_MIN, UZ_MAX);
     if (uiZoom <= 1.02) { uiPanX = 0; uiPanY = 0; }
-    applyZoomLayout();
+    updateZoomReadout();
   }
 
   function stepZoom(dir) {
@@ -370,13 +344,12 @@ const TouchUI = (() => {
     }
   }
 
-  // Pan zoomed modal; returns unconsumed dy so scrollable menus seamlessly overflow into scroll
+  // Pan zoomed modal in CSS pixels; returns unconsumed dy so scrollable menus seamlessly overflow into scroll
   function panBy(dx, dy) {
     if (!active || !isModalActive() || uiZoom <= 1.02) return dy;
     const prevY = uiPanY;
-    uiPanX += dx;
-    uiPanY += dy;
-    applyZoomLayout();
+    uiPanX = clamp(uiPanX + dx, -maxPanCssX, maxPanCssX);
+    uiPanY = clamp(uiPanY + dy, -maxPanCssY, maxPanCssY);
     return dy - (uiPanY - prevY);
   }
 
@@ -398,9 +371,8 @@ const TouchUI = (() => {
     if (!pinchState || !stageEl) return;
     const factor = Math.max(12, dist) / pinchState.dist;
     if (!pinchState.modal) {
-      // Smooth 60fps World Camera Zoom (no CSS pan wobble!)
       worldZoom = clamp(pinchState.z0 * factor, WZ_MIN, WZ_MAX);
-      updateZoomReadout(worldZoom, WZ_MIN, WZ_MAX);
+      updateZoomReadout();
       return;
     }
     const sr = stageEl.getBoundingClientRect();
@@ -411,16 +383,16 @@ const TouchUI = (() => {
     uiZoom = nextZ;
     uiPanX = ox1 - (pinchState.ox0 - pinchState.px0) * ratio;
     uiPanY = oy1 - (pinchState.oy0 - pinchState.py0) * ratio;
-    applyZoomLayout();
+    updateZoomReadout();
   }
 
   function endPinch() {
     if (!pinchState) return;
     const wasModal = pinchState.modal;
     pinchState = null;
-    if (wasModal && uiZoom < 1.06) { uiZoom = 1.0; uiPanX = 0; uiPanY = 0; applyZoomLayout(); }
-    else if (!wasModal && worldZoom < 1.05) { worldZoom = 1.0; updateZoomReadout(worldZoom, WZ_MIN, WZ_MAX); }
-    scheduleCrispResize();
+    if (wasModal && uiZoom < 1.06) { uiZoom = 1.0; uiPanX = 0; uiPanY = 0; }
+    else if (!wasModal && worldZoom < 1.05) { worldZoom = 1.0; }
+    updateZoomReadout();
   }
 
   function computeMode() {
@@ -438,7 +410,6 @@ const TouchUI = (() => {
     const nextPortrait = innerHeight > innerWidth * 1.05;
     const sc = clamp(Number((typeof GFX !== 'undefined' && GFX.touchScale) || 1.0), 0.75, 1.35);
     root.style.setProperty('--t-scale', String(sc));
-    const changed = nextActive !== active || nextPortrait !== portrait;
     const turningOn = nextActive && !active;
     active = nextActive;
     portrait = nextPortrait;
@@ -448,9 +419,13 @@ const TouchUI = (() => {
       worldZoom = clamp(Number((typeof GFX !== 'undefined' && GFX.mobileZoom) || 1.0), WZ_MIN, WZ_MAX);
       uiZoom = 1.0; uiPanX = 0; uiPanY = 0;
     }
-    if (!active) { resetStick(); uiZoom = 1.0; uiPanX = 0; uiPanY = 0; applyZoomLayout(); }
-    if (changed && typeof resize === 'function') resize();
-    else applyZoomLayout();
+    if (!active) {
+      resetStick();
+      uiZoom = 1.0; uiPanX = 0; uiPanY = 0;
+      if (stageEl) stageEl.style.removeProperty('--stage-h');
+    }
+    updateZoomReadout();
+    if (typeof resize === 'function') resize();
   }
 
   addEventListener('touchstart', () => {
@@ -459,8 +434,7 @@ const TouchUI = (() => {
   addEventListener('resize', refreshMode);
   addEventListener('orientationchange', () => setTimeout(refreshMode, 120));
 
-  // Build concise single-line sub-status chip for native Mobile HUD (delivery / ammo / rested / active quest / goal)
-  function mobileSubText(nowSec) {
+  function mobileSubText() {
     if (typeof G === 'undefined' || G.ui) return '';
     const parts = [];
     const ammoId = typeof Combat !== 'undefined' && Combat.ammoFor && Combat.ammoFor(G.equip.weapon);
@@ -485,11 +459,11 @@ const TouchUI = (() => {
     return parts.join(' · ');
   }
 
-  // Sync context-aware UI visibility, native HUD values & auto-framed modals at ~12Hz (zero DOM thrash!)
-  let lastSync = 0, lastActTxt = '', lastStateKey = '', lastHudKey = '';
+  // Sync context-aware UI visibility & native HUD values at ~12Hz (zero DOM thrash!)
+  let lastSync = -1, lastActTxt = '', lastStateKey = '', lastHudKey = '';
   function sync(nowSec) {
     if (!active) return;
-    if (nowSec - lastSync < 0.08) return;
+    if (lastSync >= 0 && nowSec - lastSync < 0.08) return;
     lastSync = nowSec;
     if (typeof G === 'undefined') return;
 
@@ -508,17 +482,16 @@ const TouchUI = (() => {
     if (modalSig !== lastModalSig) {
       lastModalSig = modalSig;
       uiZoom = 1.0; uiPanX = 0; uiPanY = 0;
-      applyZoomLayout();
+      updateZoomReadout();
     }
 
     const stateKey = `${uiKind}|${inTransit}|${showCar}|${combatReady}|${!!G.inside}|${!!G.driving}|${!!canCancelMini}|${!!canSkipTransit}|${portrait}`;
     if (stateKey !== lastStateKey) {
       lastStateKey = stateKey;
-      // Native Mobile HUD visibility: always shown in portrait gameplay/modals (except title/cyoa); in landscape shown during gameplay only so modals have full clean view!
-      const hideHud = inTitleOrCyoa || (!portrait && !!uiKind);
+      // Keep native status HUD visible during gameplay AND dialog/choice/shop/phone/mini! Only hide on title/cyoa or landscape full-screen menu!
+      const hideHud = inTitleOrCyoa || (!portrait && uiKind === 'menu');
       hudEl.classList.toggle('t-hide', hideHud);
 
-      // Top utility bar
       elMenu.classList.toggle('t-hide', !!uiKind || inTransit);
       elPhone.classList.toggle('t-hide', (!!uiKind && uiKind !== 'phone') || inTransit);
       elCar.classList.toggle('t-hide', !showCar);
@@ -526,18 +499,15 @@ const TouchUI = (() => {
       elClose.classList.toggle('t-hide', !inModal);
       if (elZHint) elZHint.classList.toggle('show', portrait && inTitleOrCyoa);
 
-      // Gameplay joystick + action cluster + 5-slot thumb quickbar (BOTH portrait AND landscape!)
       const showPlay = !uiKind && !inTransit;
       elPlay.classList.toggle('t-hide', !showPlay);
       elQuick.classList.toggle('show', showPlay);
       if (!showPlay && stickPid !== null) resetStick();
 
-      // Attack & Dodge styling
       elAtk.classList.toggle('dim', !!G.inside || !!G.driving);
       elDdg.classList.toggle('dim', !!G.inside || !!G.driving);
       elAtk.classList.toggle('ready', combatReady && !G.inside && !G.driving);
 
-      // Special strip for Minigames or Transit
       const showSpecial = inMini || inTransit;
       elSpecial.classList.toggle('t-hide', !showSpecial);
       if (inMini) {
@@ -549,10 +519,10 @@ const TouchUI = (() => {
         elSpCancel.classList.add('t-hide');
       }
 
-      // Portrait-only D-pad nav helper when modal UI is open
       elNav.classList.toggle('show', portrait && inModal);
       elTop.classList.remove('t-hide');
-      applyZoomLayout();
+      updateZoomReadout();
+      ensureStageResize();
     }
 
     // Update Native Mobile HUD values (diff-guarded)
@@ -567,7 +537,7 @@ const TouchUI = (() => {
       const staMax = typeof staMaxOf === 'function' ? staMaxOf() : G.staMax;
       const sta = Math.round(G.sta), staPct = clamp(Math.round((G.sta / Math.max(1, staMax)) * 100), 0, 100);
       const str = Math.round(G.stress), strPct = clamp(str, 0, 100);
-      const sub = mobileSubText(nowSec);
+      const sub = mobileSubText();
       const hudKey = `${clk}|${day}|${loc}|${mon}|${hp}|${sta}|${str}|${sub}`;
       if (hudKey !== lastHudKey) {
         lastHudKey = hudKey;
@@ -587,11 +557,10 @@ const TouchUI = (() => {
         elSub.textContent = sub;
         const wasShow = elSub.classList.contains('show');
         elSub.classList.toggle('show', !!sub);
-        if (wasShow !== !!sub && portrait) applyZoomLayout();
+        if (wasShow !== !!sub && portrait) ensureStageResize();
       }
     }
 
-    // Dynamic E interact button label + 5-slot thumb quickbar labels (BOTH portrait & landscape!)
     if (!uiKind && !inTransit) {
       const lbl = G.action ? G.action.label : '상호작용';
       if (lbl !== lastActTxt) {
@@ -622,7 +591,9 @@ const TouchUI = (() => {
     isPortrait: () => active && portrait,
     getWorldZoom: () => active ? worldZoom : 1.0,
     getUiZoom: () => active && isModalActive() ? uiZoom : 1.0,
-    getCanvasScaleBoost: () => active ? clamp(curCssScale, 1.0, 1.8) : 1.0,
+    getStageSize,
+    getModalFrame,
+    getModalView,
     setWorldZoom,
     setUiZoom,
     stepZoom,
@@ -630,7 +601,6 @@ const TouchUI = (() => {
     beginPinch,
     movePinch,
     endPinch,
-    applyZoomLayout,
     refreshMode,
     sync,
   };

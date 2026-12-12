@@ -148,16 +148,16 @@
   }
   .mh-sub.show { display: flex; }
 
-  /* Landscape Mobile Top HUD: crisp translucent corner pills flanking the center utility bar (zero overlap!) */
+  /* Landscape Mobile Top HUD: crisp translucent corner pills flanking the compact center utility bar (guaranteed zero overlap even on 667px SE!) */
   body.mobile-mode:not(.mobile-portrait) #m-hud {
     position: fixed;
-    top: calc(10px + env(safe-area-inset-top, 0px));
-    left: calc(14px + env(safe-area-inset-left, 0px));
-    right: calc(14px + env(safe-area-inset-right, 0px));
+    top: calc(8px + env(safe-area-inset-top, 0px));
+    left: calc(10px + env(safe-area-inset-left, 0px));
+    right: calc(10px + env(safe-area-inset-right, 0px));
     flex-direction: row;
     align-items: flex-start;
     justify-content: space-between;
-    gap: 12px;
+    gap: 8px;
     pointer-events: none;
   }
   body.mobile-mode:not(.mobile-portrait) .mh-top { display: contents; }
@@ -165,42 +165,47 @@
     pointer-events: auto;
     flex-direction: column;
     align-items: flex-start;
-    gap: 3px;
-    padding: 6px 11px;
-    border-radius: 12px;
-    background: rgba(18, 23, 34, 0.86);
+    gap: 2px;
+    padding: 5px 9px;
+    border-radius: 11px;
+    background: rgba(18, 23, 34, 0.88);
     border: 1px solid rgba(255, 255, 255, 0.12);
-    max-width: 220px;
+    max-width: 176px;
   }
+  body.mobile-mode:not(.mobile-portrait) .mh-clock { font-size: 12.5px; }
+  body.mobile-mode:not(.mobile-portrait) .mh-day { font-size: 10px; }
   body.mobile-mode:not(.mobile-portrait) .mh-loc {
     padding: 0;
     background: none;
     border: none;
-    font-size: 11px;
-    max-width: 196px;
+    font-size: 10.5px;
+    max-width: 158px;
   }
   body.mobile-mode:not(.mobile-portrait) .mh-rbox {
     pointer-events: auto;
     display: flex;
     flex-direction: column;
-    gap: 4px;
-    padding: 6px 11px;
-    border-radius: 12px;
-    background: rgba(18, 23, 34, 0.86);
+    gap: 3px;
+    padding: 5px 9px;
+    border-radius: 11px;
+    background: rgba(18, 23, 34, 0.88);
     border: 1px solid rgba(255, 255, 255, 0.12);
-    min-width: 204px;
+    width: 186px;
   }
   body.mobile-mode:not(.mobile-portrait) .mh-rbox .mh-money {
     text-align: right;
-    font-size: 13px;
+    font-size: 12.5px;
   }
-  body.mobile-mode:not(.mobile-portrait) .mh-bars { gap: 6px; }
-  body.mobile-mode:not(.mobile-portrait) .mh-blbl { font-size: 9.5px; }
+  body.mobile-mode:not(.mobile-portrait) .mh-bars { gap: 5px; }
+  body.mobile-mode:not(.mobile-portrait) .mh-blbl { font-size: 9px; }
+  body.mobile-mode:not(.mobile-portrait) .mh-track { height: 5px; }
   body.mobile-mode:not(.mobile-portrait) .mh-sub {
     position: fixed;
-    top: calc(64px + env(safe-area-inset-top, 0px));
-    left: calc(14px + env(safe-area-inset-left, 0px));
-    max-width: 240px;
+    top: calc(56px + env(safe-area-inset-top, 0px));
+    left: calc(10px + env(safe-area-inset-left, 0px));
+    max-width: 220px;
+    font-size: 10.5px;
+    padding: 2px 7px;
     background: rgba(18, 23, 34, 0.84);
   }
   body.mobile-mode.mobile-portrait .mh-top {
@@ -224,10 +229,6 @@
     height: var(--stage-h, 340px);
     background: #0b0e17;
     border-bottom: 1px solid rgba(255, 255, 255, 0.10);
-  }
-  /* Landscape modal top safe margin so auto-framed modals never collide with top bar */
-  body.mobile-mode:not(.mobile-portrait).mobile-modal #game-stage {
-    padding-top: calc(48px + env(safe-area-inset-top, 0px));
   }
 
   /* Touch UI Overlay Root */
@@ -299,14 +300,14 @@
   /* Top Utility Pill Bar */
   .t-top {
     position: absolute;
-    top: calc(10px + env(safe-area-inset-top, 0px));
+    top: calc(8px + env(safe-area-inset-top, 0px));
     left: 50%;
     transform: translateX(-50%) scale(var(--t-scale));
     transform-origin: center top;
     display: flex;
     flex-wrap: nowrap;
     align-items: center;
-    gap: 6px;
+    gap: 5px;
     pointer-events: none;
   }
   body.mobile-mode.mobile-portrait .t-top {
@@ -316,16 +317,33 @@
     flex-wrap: wrap;
     justify-content: center;
     width: 100%;
+    gap: 6px;
     margin-bottom: 4px;
   }
   .t-pill {
     height: 36px;
-    min-width: 60px;
+    min-width: 56px;
     border-radius: 18px;
     flex-direction: row;
-    gap: 6px;
-    padding: 0 14px;
+    gap: 5px;
+    padding: 0 13px;
     font-size: 12.5px;
+  }
+  body.mobile-mode:not(.mobile-portrait) .t-pill {
+    height: 32px;
+    min-width: 42px;
+    padding: 0 10px;
+    font-size: 11.5px;
+  }
+  body.mobile-mode:not(.mobile-portrait) .t-zbtn {
+    height: 26px;
+    min-width: 26px;
+    padding: 0 6px;
+    font-size: 12px;
+  }
+  body.mobile-mode:not(.mobile-portrait) .t-zval {
+    min-width: 38px;
+    font-size: 11px;
   }
   .t-pill.close-btn {
     background: rgba(34, 24, 30, 0.90);
@@ -583,6 +601,22 @@
     min-width: 116px;
   }
   .t-nav-act .t-btn { height: 54px; border-radius: 15px; font-size: 14px; }
+
+  /* Compact vertical fit for shorter portrait phones (360x740, 375x667 iPhone SE) so nothing ever clips off bottom! */
+  @media (max-height: 760px) {
+    body.mobile-mode.mobile-portrait #touch-ui { padding: 7px 14px calc(10px + env(safe-area-inset-bottom, 0px)); }
+    body.mobile-mode.mobile-portrait .t-pill { height: 32px; font-size: 11.5px; padding: 0 10px; min-width: 48px; }
+    body.mobile-mode.mobile-portrait .t-zbtn { height: 26px; min-width: 26px; }
+    body.mobile-mode.mobile-portrait .t-qbtn { height: 40px; }
+    body.mobile-mode.mobile-portrait .t-stick { width: 110px; height: 110px; }
+    body.mobile-mode.mobile-portrait .t-knob { width: 44px; height: 44px; margin: -22px 0 0 -22px; }
+    body.mobile-mode.mobile-portrait .t-run { height: 30px; min-width: 88px; font-size: 11px; }
+    body.mobile-mode.mobile-portrait .t-left { gap: 8px; }
+    body.mobile-mode.mobile-portrait .t-right { grid-template-columns: 56px 76px; grid-template-rows: 56px 56px; gap: 8px; }
+    body.mobile-mode.mobile-portrait .t-act { width: 76px; height: 76px; }
+    body.mobile-mode.mobile-portrait .t-atk,
+    body.mobile-mode.mobile-portrait .t-ddg { width: 56px; height: 56px; }
+  }
 
   .t-hide { display: none !important; }
 </style>

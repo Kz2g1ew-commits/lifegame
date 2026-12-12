@@ -17,8 +17,14 @@ const Input = (() => {
   const toCanvasXY = (clientX, clientY) => {
     const cv = document.getElementById('game'); if (!cv) return;
     const r = cv.getBoundingClientRect(); if (!r.width || !r.height) return;
-    mouse.x = (clientX - r.left) * W / r.width;
-    mouse.y = (clientY - r.top) * H / r.height;
+    const xf = (typeof UI_XFORM !== 'undefined' && UI_XFORM && UI_XFORM.sc > 0) ? UI_XFORM : null;
+    if (xf) {
+      mouse.x = (clientX - r.left - xf.tx) / xf.sc;
+      mouse.y = (clientY - r.top - xf.ty) / xf.sc;
+    } else {
+      mouse.x = (clientX - r.left) * W / r.width;
+      mouse.y = (clientY - r.top) * H / r.height;
+    }
     mouse.on = mouse.x >= 0 && mouse.y >= 0 && mouse.x <= W && mouse.y <= H;
   };
   const toCanvas = e => toCanvasXY(e.clientX, e.clientY);

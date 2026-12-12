@@ -36,24 +36,42 @@ function applyGfxPreset(name) {
 }
 let _fpsVal = 60, _fpsAcc = 0, _fpsCnt = 0;
 
-let pxScale = 1, lightScale = 0.5;
+let pxScale = 1, lightScale = 0.5, cvDpr = 1;
+window.UI_XFORM = { sc: 1, tx: 0, ty: 0 };
 function resize() {
-  const isPort = typeof TouchUI !== 'undefined' && TouchUI.isPortrait && TouchUI.isPortrait();
-  const availH = isPort ? Math.max(200, innerHeight - 250) : innerHeight;
-  const s = Math.min(innerWidth / W, availH / H), dpr = Math.min(2, devicePixelRatio || 1);
+  const mob = typeof TouchUI !== 'undefined' && TouchUI.isActive && TouchUI.isActive();
+  const dprRaw = Math.min(2, devicePixelRatio || 1);
+  if (mob && typeof TouchUI.getStageSize === 'function') {
+    // Mobile: canvas matches exact #game-stage CSS size × native Retina DPR (ZERO CSS transform blur!)
+    const st = TouchUI.getStageSize();
+    const dpr = (GFX.res || 1.0) <= 0.75 ? Math.min(1.25, dprRaw) : dprRaw;
+    cv.style.width = st.w + 'px'; cv.style.height = st.h + 'px';
+    cv.style.transform = '';
+    cv.width = Math.max(1, Math.round(st.w * dpr));
+    cv.height = Math.max(1, Math.round(st.h * dpr));
+    cvDpr = cv.width / Math.max(1, st.w);
+    nearC.width = propC.width = cv.width; nearC.height = propC.height = cv.height;
+    lightC.width = Math.max(1, Math.round(cv.width * 0.5)); lightC.height = Math.max(1, Math.round(cv.height * 0.5));
+    pxScale = Math.max(cv.width / W, cv.height / H);
+    lightScale = lightC.width / W;
+    const fs = clamp(pxScale, 1, 1.5);
+    if (Math.abs(fs - FAR.scale) > 0.2) buildFar(fs);
+    return;
+  }
+  const s = Math.min(innerWidth / W, innerHeight / H);
   const baseW = Math.floor(W * s), baseH = Math.floor(H * s);
   cv.style.width = baseW + 'px'; cv.style.height = baseH + 'px';
-  const zoomBoost = (typeof TouchUI !== 'undefined' && TouchUI.getCanvasScaleBoost) ? TouchUI.getCanvasScaleBoost() : 1;
-  const maxRes = Math.max(GFX.res || 1.5, zoomBoost > 1.05 ? 1.5 : 0);
-  const sc = clamp(s * dpr * zoomBoost, 0.75, maxRes);
+  cv.style.transform = '';
+  const maxRes = GFX.res || 1.5;
+  const sc = clamp(s * dprRaw, 0.75, maxRes);
   cv.width = Math.round(W * sc); cv.height = Math.round(H * sc);
+  cvDpr = cv.width / Math.max(1, baseW);
   nearC.width = propC.width = cv.width; nearC.height = propC.height = cv.height;
   lightC.width = Math.max(1, Math.round(cv.width * 0.5)); lightC.height = Math.max(1, Math.round(cv.height * 0.5));
   pxScale = cv.width / W;
   lightScale = lightC.width / W;
   const fs = clamp(pxScale, 1, 1.5);
   if (Math.abs(fs - FAR.scale) > 0.2) buildFar(fs);
-  if (typeof TouchUI !== 'undefined' && TouchUI.applyZoomLayout) TouchUI.applyZoomLayout(baseW, baseH);
 }
 addEventListener('resize', resize);
 resize();
@@ -2043,10 +2061,10 @@ function getSortedProps() {
   _propsBehind = PROPS.filter(p => p.behindBld);
   _propsFront = PROPS.filter(p => !p.behindBld).sort((a, b) => propZ(a.kind) - propZ(b.kind));
 }
-// World-only camera zoom transform helper (silky 60fps damped, zero wobble, NEVER touches HUD or menus!)
-let _wz = 1, _wzCur = 1, _wzFx = W / 2, _wzFy = 490, _wtx = 0, _wty = 0, _wzLastT = 0;
-function applyWorldXform(c, baseSc, ox = 0, oy = 0) {
-  c.setTransform(baseSc * _wz, 0, 0, baseSc * _wz, baseSc * (_wtx + ox), baseSc * (_wty + oy));
+// World-only camera zoom transform helper (silky 60fps damped, full-bleed cover, zero wobble, NEVER touches HUD or menus!)
+let _wz = 1, _wzCur = 1, _wzFx = W / 2, _wzFy = 490, _wSc = 1, _wTx = 0, _wTy = 0, _wzLastT = 0;
+function applyWorldXform(c, ratio = 1, ox = 0, oy = 0) {
+  c.setTransform(_wSc * ratio, 0, 0, _wSc * ratio, (_wTx + ox * _wSc) * ratio, (_wTy + oy * _wSc) * ratio);
 }
 
 function renderStreet(P, st, cam) {
@@ -2089,13 +2107,13 @@ function renderStreet(P, st, cam) {
   }
 
   nctx.setTransform(1, 0, 0, 1, 0, 0); nctx.clearRect(0, 0, nearC.width, nearC.height);
-  applyWorldXform(nctx, pxScale);
+  applyWorldXform(nctx, 1);
   const bRec = []; Lights.list = [];
   for (let i = 0; i < _propsBehind.length; i++) drawProp(nctx, _propsBehind[i], cam, st);
   drawBuildings(nctx, cam, st, bRec); const bLights = Lights.list; Lights.list = [];
   const usePropBuf = P.lights > 0.01 && bLights.length > 0;
   if (usePropBuf) {
-    pctx.setTransform(1, 0, 0, 1, 0, 0); pctx.clearRect(0, 0, propC.width, propC.height); applyWorldXform(pctx, pxScale);
+    pctx.setTransform(1, 0, 0, 1, 0, 0); pctx.clearRect(0, 0, propC.width, propC.height); applyWorldXform(pctx, 1);
     for (let i = 0; i < _propsFront.length; i++) drawProp(pctx, _propsFront[i], cam, st);
   } else {
     for (let i = 0; i < _propsFront.length; i++) drawProp(nctx, _propsFront[i], cam, st);
@@ -2126,8 +2144,9 @@ function renderStreet(P, st, cam) {
   ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.drawImage(nearC, 0, 0); ctx.restore();
   // Skip all 3 offscreen light compositing passes completely during daytime (P.lights <= 0.01) & run at half-res!
   if (P.lights > 0.01) {
+    const lRatio = lightC.width / Math.max(1, cv.width);
     if (bLights.length) {
-      lctx.setTransform(1, 0, 0, 1, 0, 0); lctx.clearRect(0, 0, lightC.width, lightC.height); applyWorldXform(lctx, lightScale);
+      lctx.setTransform(1, 0, 0, 1, 0, 0); lctx.clearRect(0, 0, lightC.width, lightC.height); applyWorldXform(lctx, lRatio);
       for (const r of bRec) {
         lctx.save(); lctx.globalCompositeOperation = 'destination-out'; lctx.drawImage(r.s.cv, r.bx, 0, r.s.w, r.s.h); lctx.restore();
         Lights.list = bLights.slice(r.i0, r.i1); Lights.draw(lctx, P.lights);
@@ -2136,13 +2155,13 @@ function renderStreet(P, st, cam) {
       ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalCompositeOperation = 'lighter'; ctx.drawImage(lightC, 0, 0, cv.width, cv.height); ctx.restore();
     }
     if (rest.length) {
-      lctx.setTransform(1, 0, 0, 1, 0, 0); lctx.clearRect(0, 0, lightC.width, lightC.height); applyWorldXform(lctx, lightScale);
+      lctx.setTransform(1, 0, 0, 1, 0, 0); lctx.clearRect(0, 0, lightC.width, lightC.height); applyWorldXform(lctx, lRatio);
       Lights.list = rest; Lights.draw(lctx, P.lights);
       lctx.save(); lctx.setTransform(1, 0, 0, 1, 0, 0); lctx.globalCompositeOperation = 'destination-out'; lctx.drawImage(nearC, 0, 0, lightC.width, lightC.height); lctx.restore();
       ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalCompositeOperation = 'lighter'; ctx.drawImage(lightC, 0, 0, cv.width, cv.height); ctx.restore();
     }
     if (pHalos.length) {
-      lctx.setTransform(1, 0, 0, 1, 0, 0); lctx.clearRect(0, 0, lightC.width, lightC.height); applyWorldXform(lctx, lightScale);
+      lctx.setTransform(1, 0, 0, 1, 0, 0); lctx.clearRect(0, 0, lightC.width, lightC.height); applyWorldXform(lctx, lRatio);
       Lights.list = pHalos; Lights.draw(lctx, P.lights * 0.78);
       ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalCompositeOperation = 'lighter'; ctx.drawImage(lightC, 0, 0, cv.width, cv.height); ctx.restore();
     }
@@ -2165,53 +2184,100 @@ function renderStreet(P, st, cam) {
 function render() {
   const hour = G.minutes / 60, P = palAt(hour), cam = G.cam;
   const st = { hour, k: P.k, t: now, tvOn: G.tvOn, bagAngle: G.sbag.a, P, minutes: G.minutes, streetCam: (G.inside ? G.street.cam : cam) + G.wrapOff, playerY: player.y };
-  // True in-canvas World Camera Zoom: 60fps smoothly damped with deadzone so it NEVER wobbles and NEVER clips HUD!
-  const allowWorldZoom = !G.transit && (!G.ui || G.ui.kind === 'dialog' || G.ui.kind === 'choice');
-  const targetWz = (allowWorldZoom && typeof TouchUI !== 'undefined' && TouchUI.getWorldZoom) ? TouchUI.getWorldZoom() : 1;
+  const mob = typeof TouchUI !== 'undefined' && TouchUI.isActive && TouchUI.isActive();
+  const isPortMob = mob && TouchUI.isPortrait && TouchUI.isPortrait();
+
+  // 1) World Layer: full-bleed cover + silky 60fps damped World Camera Zoom (ZERO black voids, ZERO wobble!)
+  const allowWorldZoom = mob && !G.transit && (!G.ui || G.ui.kind === 'dialog' || G.ui.kind === 'choice');
+  const targetWz = (allowWorldZoom && TouchUI.getWorldZoom) ? TouchUI.getWorldZoom() : 1;
   const rdt = _wzLastT ? Math.min(0.05, Math.max(0.001, now - _wzLastT)) : 0.016;
   _wzLastT = now;
   _wzCur += (targetWz - _wzCur) * Math.min(1, rdt * 12);
   if (Math.abs(_wzCur - targetWz) < 0.003) _wzCur = targetWz;
   _wz = _wzCur;
-  if (_wz > 1.005) {
-    // Keep camera focus rock-steady near W/2 (since G.cam already centers player smoothly); only pan gently near edges/small rooms!
+
+  const baseCover = mob ? Math.max(cv.width / W, cv.height / H) : pxScale;
+  _wSc = baseCover * _wz;
+  if (mob || _wz > 1.005) {
     const rawFx = clamp(player.x - cam, 80, W - 80);
     const targetFx = Math.abs(rawFx - W / 2) < 90 ? W / 2 : rawFx;
     const targetFy = G.inside ? 445 : 488;
     _wzFx += (targetFx - _wzFx) * Math.min(1, rdt * 5.5);
     _wzFy += (targetFy - _wzFy) * Math.min(1, rdt * 5.5);
-    _wtx = clamp(W / 2 - _wzFx * _wz, W * (1 - _wz), 0);
-    _wty = clamp(H * 0.56 - _wzFy * _wz, H * (1 - _wz), 0);
+    _wTx = clamp(cv.width / 2 - _wzFx * _wSc, cv.width - W * _wSc, 0);
+    _wTy = clamp(cv.height * 0.56 - _wzFy * _wSc, cv.height - H * _wSc, 0);
   } else {
-    _wz = 1; _wtx = 0; _wty = 0; _wzFx = W / 2; _wzFy = G.inside ? 445 : 488;
+    _wTx = 0; _wTy = 0; _wzFx = W / 2; _wzFy = G.inside ? 445 : 488;
   }
+
   const shk = (!G.inside && typeof Combat !== 'undefined') ? Combat.shakeOffset() : [0, 0];
-  applyWorldXform(ctx, pxScale, shk[0], shk[1]);
+  applyWorldXform(ctx, 1, shk[0], shk[1]);
   Lights.clear();
   if (G.inside) { const rm = roomOf(G.inside); drawRoom(ctx, rctx, rm, cam, st, () => drawPlayer(ctx, player.x - cam, player.y, P, Lights.list, rm)); }
   else renderStreet(P, st, cam);
-  ctx.setTransform(pxScale, 0, 0, pxScale, 0, 0);
 
-  const vg2 = ctx.createRadialGradient(W / 2, H * 0.48, 380, W / 2, H * 0.48, 880);
+  // Full-canvas vignette & combat hit overlay (always covers entire physical canvas!)
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  const vgR = Math.hypot(cv.width, cv.height) * 0.62;
+  const vg2 = ctx.createRadialGradient(cv.width / 2, cv.height * 0.48, vgR * 0.42, cv.width / 2, cv.height * 0.48, vgR);
   vg2.addColorStop(0, 'rgba(2,3,15,0)'); vg2.addColorStop(1, `rgba(2,3,15,${G.inside ? 0.3 : P.vignette})`);
-  R(ctx, 0, 0, W, H, vg2);
-  if (typeof Combat !== 'undefined') Combat.drawOverlay(ctx);
+  R(ctx, 0, 0, cv.width, cv.height, vg2);
+  if (typeof Combat !== 'undefined') {
+    ctx.setTransform(cv.width / W, 0, 0, cv.height / H, 0, 0);
+    Combat.drawOverlay(ctx);
+  }
+
+  // 2) Crisp Native-Retina UI / Modal Transform (ZERO CSS scaling blur, ZERO black void edges on Phone/Shop/Menu!)
+  let uiSc = pxScale, uiTx = 0, uiTy = 0;
+  if (mob) {
+    const U = G.ui;
+    const inIntro = !!(U && (U.kind === 'title' || U.kind === 'prologue' || U.kind === 'cyoa'));
+    if (U) {
+      // Seamless full-bleed dim behind modals (phone/shop/menu/slot/salon/choice/dialog) so edges never turn black!
+      if (!inIntro) {
+        ctx.setTransform(1, 0, 0, 1, 0, 0);
+        R(ctx, 0, 0, cv.width, cv.height, U.kind === 'dialog' ? 'rgba(6,10,20,0.22)' : 'rgba(6,10,20,0.44)');
+      }
+      const fr = TouchUI.getModalFrame ? TouchUI.getModalFrame(U) : { x: 0, y: 0, w: W, h: H };
+      const topPadCss = (!isPortMob && !inIntro) ? (U.kind === 'menu' ? 46 : 62) : 0;
+      const topPadPx = topPadCss * cvDpr;
+      const padPx = 8 * cvDpr;
+      const availW = Math.max(120, cv.width - padPx * 2);
+      const availH = Math.max(120, cv.height - topPadPx - padPx * 2);
+      const fitSc = Math.min(availW / fr.w, availH / fr.h);
+      const mv = TouchUI.getModalView ? TouchUI.getModalView(fitSc / cvDpr, availW / cvDpr, availH / cvDpr, fr.w, fr.h) : { z: 1, panX: 0, panY: 0 };
+      uiSc = fitSc * mv.z;
+      uiTx = cv.width / 2 - (fr.x + fr.w / 2) * uiSc + mv.panX * cvDpr;
+      uiTy = topPadPx + padPx + availH / 2 - (fr.y + fr.h / 2) * uiSc + mv.panY * cvDpr;
+    } else {
+      uiSc = isPortMob ? Math.min(cv.width / 700, cv.height / H) : Math.min(cv.width / W, cv.height / H);
+      uiTx = cv.width / 2 - (W / 2) * uiSc;
+      uiTy = cv.height / 2 - (H / 2) * uiSc;
+    }
+  }
+  window.UI_XFORM = { sc: uiSc / Math.max(0.1, cvDpr), tx: uiTx / Math.max(0.1, cvDpr), ty: uiTy / Math.max(0.1, cvDpr) };
+  ctx.setTransform(uiSc, 0, 0, uiSc, uiTx, uiTy);
+
   if (G.action && !G.ui) {
-    const isPortMob = typeof TouchUI !== 'undefined' && TouchUI.isPortrait && TouchUI.isPortrait();
-    const padX = isPortMob ? 290 : 130;
-    const px = clamp((player.x - cam) * _wz + _wtx, padX, W - padX);
-    const py = clamp((player.y - (G.driving ? 132 : G.inside ? 202 : 176)) * _wz + _wty, 96, H - 96);
-    drawPrompt(ctx, px, py, G.action.label);
+    const wx = (player.x - cam) * _wSc + _wTx;
+    const wy = (player.y - (G.driving ? 132 : G.inside ? 202 : 176)) * _wSc + _wTy;
+    const minUx = (110 * cvDpr - uiTx) / uiSc, maxUx = (cv.width - 110 * cvDpr - uiTx) / uiSc;
+    const minUy = (74 * cvDpr - uiTy) / uiSc, maxUy = (cv.height - 90 * cvDpr - uiTy) / uiSc;
+    drawPrompt(ctx, clamp((wx - uiTx) / uiSc, minUx, maxUx), clamp((wy - uiTy) / uiSc, minUy, maxUy), G.action.label);
   }
   drawHUD(ctx, G, player, P, now);
-  const specialHudOffY = (typeof TouchUI !== 'undefined' && TouchUI.isActive && TouchUI.isActive() && !TouchUI.isPortrait()) ? 44 : 0;
+  const specialHudOffY = (mob && !isPortMob) ? 54 : 0;
   if (specialHudOffY) { ctx.save(); ctx.translate(0, specialHudOffY); }
   if (typeof drawSparringHUD === 'function') drawSparringHUD(ctx);
   if (typeof drawBarnHUD === 'function') drawBarnHUD(ctx);
   if (typeof drawDeepSeaHUD === 'function') drawDeepSeaHUD(ctx);
   if (typeof drawPrisonHUD === 'function') drawPrisonHUD(ctx);
   if (specialHudOffY) ctx.restore();
-  if (G.fade) { const f = G.fade, k = f.t < 0.35 ? f.t / 0.35 : 1 - (f.t - 0.35) / 0.35; R(ctx, 0, 0, W, H, `rgba(2,3,12,${clamp(k, 0, 1)})`); }
+  if (G.fade) {
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    const f = G.fade, k = f.t < 0.35 ? f.t / 0.35 : 1 - (f.t - 0.35) / 0.35;
+    R(ctx, 0, 0, cv.width, cv.height, `rgba(2,3,12,${clamp(k, 0, 1)})`);
+  }
 }
 
 // ---- test hooks for screenshots: ?area=town|highway|farm  ?inside=store|gym|home|library|market (with area=sewer)  ?give=all|id,id  ?ui=shop|fridge|menu|menu1|menu2|dialog|train  ?demo=walk|run ----
