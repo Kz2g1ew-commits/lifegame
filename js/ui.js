@@ -735,15 +735,15 @@ function drawSettingsTab(c, G, U, X, Y, MW) {
   ];
   const pg = 10, pw = (MW - pg * 3) / 4;
   presets.forEach(([id, label, sub], i) => {
-    const px = X + i * (pw + pg), py = Y + 48;
+    const px = X + i * (pw + pg), py = Y + 44;
     const pr = GFX_PRESETS[id];
     const active = pr && GFX.res === pr.res && GFX.offscreenFx === pr.offscreenFx && GFX.charLight === pr.charLight && GFX.citizens === pr.citizens && GFX.fpsCap === pr.fpsCap;
-    RR(c, px, py, pw, 48, 8, active ? 'rgba(122,176,224,0.24)' : 'rgba(255,255,255,0.06)');
+    RR(c, px, py, pw, 42, 8, active ? 'rgba(122,176,224,0.24)' : 'rgba(255,255,255,0.06)');
     c.strokeStyle = active ? '#7ab0e0' : 'rgba(255,255,255,0.12)'; c.lineWidth = active ? 1.4 : 1;
-    c.beginPath(); c.roundRect(px + 0.5, py + 0.5, pw - 1, 47, 8); c.stroke();
-    T(c, label, px + pw / 2, py + 17, 12.5, active ? '#ffffff' : UIC.text, 700);
-    T(c, sub, px + pw / 2, py + 34, 10.5, active ? '#a8d0f4' : UIC.dim, 500);
-    uiHit(px, py, pw, 48, () => { applyGfxPreset(id); flash(`[${label}] 프리셋을 적용했습니다.`); });
+    c.beginPath(); c.roundRect(px + 0.5, py + 0.5, pw - 1, 41, 8); c.stroke();
+    T(c, label, px + pw / 2, py + 15, 12.2, active ? '#ffffff' : UIC.text, 700);
+    T(c, sub, px + pw / 2, py + 31, 10.2, active ? '#a8d0f4' : UIC.dim, 500);
+    uiHit(px, py, pw, 42, () => { applyGfxPreset(id); flash(`[${label}] 프리셋을 적용했습니다.`); });
   });
 
   // 5 individual GPU / compositing toggles
@@ -790,22 +790,29 @@ function drawSettingsTab(c, G, U, X, Y, MW) {
       val: GFX.touch || 'auto',
       set: v => { GFX.touch = v; saveGfx(); if (typeof TouchUI !== 'undefined') TouchUI.refreshMode(); },
     },
+    {
+      label: '터치패드 크기 배율',
+      desc: '화면 크기·손 크기에 맞춰 조이스틱과 버튼 크기 조절',
+      opts: [[0.8, '0.8× 작게'], [1.0, '1.0× 보통'], [1.2, '1.2× 크게']],
+      val: Number(GFX.touchScale || 1.0),
+      set: v => { GFX.touchScale = v; saveGfx(); if (typeof TouchUI !== 'undefined') TouchUI.refreshMode(); },
+    },
   ];
   rows.forEach((row, idx) => {
-    const ry = Y + 98 + idx * 43;
-    RR(c, X, ry, MW, 38, 8, 'rgba(255,255,255,0.045)');
-    T(c, row.label, X + 14, ry + 12, 12.2, '#e8edf5', 700, 'left');
-    T(c, row.desc, X + 14, ry + 27, 10.0, UIC.dim, 500, 'left');
-    let bx = X + MW - 10;
+    const ry = Y + 92 + idx * 37;
+    RR(c, X, ry, MW, 33, 7, 'rgba(255,255,255,0.045)');
+    T(c, row.label, X + 12, ry + 11, 11.8, '#e8edf5', 700, 'left');
+    T(c, row.desc, X + 12, ry + 24, 9.6, UIC.dim, 500, 'left');
+    let bx = X + MW - 8;
     for (let j = row.opts.length - 1; j >= 0; j--) {
       const [v, txt] = row.opts[j];
-      const bw = Math.max(70, textW(c, txt, 11.0, 700) + 18);
+      const bw = Math.max(66, textW(c, txt, 10.8, 700) + 16);
       bx -= bw;
       const on = row.val === v;
-      RR(c, bx, ry + 6, bw, 26, 6, on ? 'rgba(122,176,224,0.32)' : 'rgba(255,255,255,0.07)');
-      if (on) { c.strokeStyle = '#7ab0e0'; c.lineWidth = 1.2; c.beginPath(); c.roundRect(bx + 0.5, ry + 6.5, bw - 1, 25, 6); c.stroke(); }
-      T(c, txt, bx + bw / 2, ry + 19.5, 11.0, on ? '#ffffff' : UIC.dim, 700);
-      uiHit(bx, ry + 6, bw, 26, () => { row.set(v); flash(`${row.label}: ${txt}`); });
+      RR(c, bx, ry + 5, bw, 23, 6, on ? 'rgba(122,176,224,0.32)' : 'rgba(255,255,255,0.07)');
+      if (on) { c.strokeStyle = '#7ab0e0'; c.lineWidth = 1.2; c.beginPath(); c.roundRect(bx + 0.5, ry + 5.5, bw - 1, 22, 6); c.stroke(); }
+      T(c, txt, bx + bw / 2, ry + 17, 10.8, on ? '#ffffff' : UIC.dim, 700);
+      uiHit(bx, ry + 5, bw, 23, () => { row.set(v); flash(`${row.label}: ${txt}`); });
       bx -= 6;
     }
   });

@@ -18,7 +18,7 @@ const GFX_PRESETS = {
   low:  { res: 0.75, offscreenFx: false, charLight: false, citizens: 0, fpsCap: 30 },
 };
 const GFX = (() => {
-  const def = { ...((IS_FIREFOX || IS_MOBILE) ? GFX_PRESETS.fast : GFX_PRESETS.high), touch: 'auto' };
+  const def = { ...((IS_FIREFOX || IS_MOBILE) ? GFX_PRESETS.fast : GFX_PRESETS.high), touch: 'auto', touchScale: 1.0 };
   try {
     const s = JSON.parse(localStorage.getItem(GFX_KEY) || 'null');
     if (s && typeof s === 'object') Object.assign(def, s);

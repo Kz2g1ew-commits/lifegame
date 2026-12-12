@@ -163,6 +163,8 @@ const TouchUI = (() => {
   function refreshMode() {
     const nextActive = computeMode();
     const nextPortrait = innerHeight > innerWidth * 1.05;
+    const sc = clamp(Number((typeof GFX !== 'undefined' && GFX.touchScale) || 1.0), 0.75, 1.35);
+    root.style.setProperty('--t-scale', String(sc));
     const changed = nextActive !== active || nextPortrait !== portrait;
     active = nextActive;
     portrait = nextPortrait;
