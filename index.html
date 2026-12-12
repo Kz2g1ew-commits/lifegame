@@ -27,7 +27,191 @@
   }
   canvas#game { display: block; touch-action: none; transform-origin: center center; will-change: transform; }
 
-  /* Dedicated Portrait Mobile Layout: crisp 16:9 stage on top (expands when zoomed!), matte handheld controller deck below */
+  /* Native Mobile Top Status Bar (#m-hud): replaces tiny PC corner HUD on mobile with crisp native typography! */
+  #m-hud {
+    display: none;
+    pointer-events: none;
+    z-index: 22;
+    font-family: 'Pretendard', 'Noto Sans KR', system-ui, sans-serif;
+  }
+  body.mobile-mode #m-hud { display: flex; }
+  body.mobile-mode #m-hud.t-hide { display: none !important; }
+
+  /* Portrait Mobile Top HUD: dedicated matte header strip directly ABOVE #game-stage (zero world overlap!) */
+  body.mobile-mode.mobile-portrait #m-hud {
+    position: relative;
+    flex: 0 0 auto;
+    width: 100%;
+    max-width: 560px;
+    flex-direction: column;
+    gap: 6px;
+    padding: 8px 14px 7px;
+    background: #121722;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.10);
+    pointer-events: auto;
+  }
+  .mh-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+  .mh-left {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    min-width: 0;
+  }
+  .mh-lrow {
+    display: flex;
+    align-items: baseline;
+    gap: 5px;
+  }
+  .mh-clock {
+    font-size: 14px;
+    font-weight: 800;
+    color: #f0f4fc;
+    white-space: nowrap;
+  }
+  .mh-day {
+    font-size: 11px;
+    font-weight: 600;
+    color: #93a2b8;
+    white-space: nowrap;
+  }
+  .mh-loc {
+    font-size: 11.5px;
+    font-weight: 700;
+    color: #cfe0f6;
+    background: rgba(255, 255, 255, 0.06);
+    border: 1px solid rgba(255, 255, 255, 0.09);
+    border-radius: 8px;
+    padding: 2px 7px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    max-width: 148px;
+    cursor: pointer;
+    pointer-events: auto;
+  }
+  .mh-money {
+    font-size: 14px;
+    font-weight: 800;
+    color: #ffffff;
+    white-space: nowrap;
+    letter-spacing: -0.2px;
+  }
+  .mh-bars {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 8px;
+  }
+  .mh-bar {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+  }
+  .mh-blbl {
+    display: flex;
+    justify-content: space-between;
+    font-size: 10.5px;
+    font-weight: 700;
+    color: #9aa8be;
+    line-height: 1;
+  }
+  .mh-blbl b { color: #e8eef8; font-weight: 800; }
+  .mh-track {
+    height: 6px;
+    border-radius: 3px;
+    background: rgba(255, 255, 255, 0.12);
+    overflow: hidden;
+  }
+  .mh-fill {
+    height: 100%;
+    border-radius: 3px;
+    transition: width 0.14s ease;
+  }
+  .mh-sub {
+    display: none;
+    align-items: center;
+    gap: 6px;
+    font-size: 11px;
+    font-weight: 600;
+    color: #c8d6eb;
+    background: rgba(122, 176, 224, 0.10);
+    border: 1px solid rgba(122, 176, 224, 0.22);
+    border-radius: 7px;
+    padding: 3px 8px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .mh-sub.show { display: flex; }
+
+  /* Landscape Mobile Top HUD: crisp translucent corner pills flanking the center utility bar (zero overlap!) */
+  body.mobile-mode:not(.mobile-portrait) #m-hud {
+    position: fixed;
+    top: calc(10px + env(safe-area-inset-top, 0px));
+    left: calc(14px + env(safe-area-inset-left, 0px));
+    right: calc(14px + env(safe-area-inset-right, 0px));
+    flex-direction: row;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 12px;
+    pointer-events: none;
+  }
+  body.mobile-mode:not(.mobile-portrait) .mh-top { display: contents; }
+  body.mobile-mode:not(.mobile-portrait) .mh-left {
+    pointer-events: auto;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 3px;
+    padding: 6px 11px;
+    border-radius: 12px;
+    background: rgba(18, 23, 34, 0.86);
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    max-width: 220px;
+  }
+  body.mobile-mode:not(.mobile-portrait) .mh-loc {
+    padding: 0;
+    background: none;
+    border: none;
+    font-size: 11px;
+    max-width: 196px;
+  }
+  body.mobile-mode:not(.mobile-portrait) .mh-rbox {
+    pointer-events: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    padding: 6px 11px;
+    border-radius: 12px;
+    background: rgba(18, 23, 34, 0.86);
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    min-width: 204px;
+  }
+  body.mobile-mode:not(.mobile-portrait) .mh-rbox .mh-money {
+    text-align: right;
+    font-size: 13px;
+  }
+  body.mobile-mode:not(.mobile-portrait) .mh-bars { gap: 6px; }
+  body.mobile-mode:not(.mobile-portrait) .mh-blbl { font-size: 9.5px; }
+  body.mobile-mode:not(.mobile-portrait) .mh-sub {
+    position: fixed;
+    top: calc(64px + env(safe-area-inset-top, 0px));
+    left: calc(14px + env(safe-area-inset-left, 0px));
+    max-width: 240px;
+    background: rgba(18, 23, 34, 0.84);
+  }
+  body.mobile-mode.mobile-portrait .mh-top {
+    flex-wrap: wrap;
+    row-gap: 6px;
+  }
+  body.mobile-mode.mobile-portrait .mh-rbox { display: contents; }
+  body.mobile-mode.mobile-portrait .mh-bars { order: 2; width: 100%; }
+  body.mobile-mode.mobile-portrait .mh-sub { order: 3; }
+
+  /* Dedicated Portrait Mobile Layout: Native HUD header + generous game stage + matte handheld deck */
   body.mobile-mode.mobile-portrait {
     flex-direction: column;
     align-items: center;
@@ -37,9 +221,13 @@
   body.mobile-mode.mobile-portrait #game-stage {
     flex: 0 0 auto;
     width: 100%;
-    height: var(--stage-h, auto);
+    height: var(--stage-h, 340px);
     background: #0b0e17;
     border-bottom: 1px solid rgba(255, 255, 255, 0.10);
+  }
+  /* Landscape modal top safe margin so auto-framed modals never collide with top bar */
+  body.mobile-mode:not(.mobile-portrait).mobile-modal #game-stage {
+    padding-top: calc(48px + env(safe-area-inset-top, 0px));
   }
 
   /* Touch UI Overlay Root */
@@ -111,23 +299,24 @@
   /* Top Utility Pill Bar */
   .t-top {
     position: absolute;
-    top: calc(14px + env(safe-area-inset-top, 0px));
+    top: calc(10px + env(safe-area-inset-top, 0px));
     left: 50%;
     transform: translateX(-50%) scale(var(--t-scale));
     transform-origin: center top;
     display: flex;
-    flex-wrap: wrap;
+    flex-wrap: nowrap;
     align-items: center;
-    gap: 8px;
+    gap: 6px;
     pointer-events: none;
   }
   body.mobile-mode.mobile-portrait .t-top {
     position: static;
     transform: scale(var(--t-scale));
     transform-origin: center top;
+    flex-wrap: wrap;
     justify-content: center;
     width: 100%;
-    margin-bottom: 6px;
+    margin-bottom: 4px;
   }
   .t-pill {
     height: 36px;
@@ -203,11 +392,11 @@
     padding: 4px 6px;
   }
 
-  /* Left Analog Touchpad / Joystick (generous bezel inset so thumbs never hit curved phone edges!) */
+  /* Left Analog Touchpad / Joystick (generous bezel inset, clean spacing away from quickbar!) */
   .t-left {
     position: absolute;
-    left: calc(30px + env(safe-area-inset-left, 0px));
-    bottom: calc(38px + env(safe-area-inset-bottom, 0px));
+    left: calc(22px + env(safe-area-inset-left, 0px));
+    bottom: calc(18px + env(safe-area-inset-bottom, 0px));
     transform: scale(var(--t-scale));
     transform-origin: left bottom;
     display: flex;
@@ -263,11 +452,11 @@
   .t-stick.active .t-knob { background: #364b6e; border-color: #86c5ff; }
   .t-run { height: 34px; min-width: 96px; border-radius: 17px; flex-direction: row; gap: 6px; font-size: 12px; }
 
-  /* Right Action Cluster (generous bezel inset so thumbs sit naturally!) */
+  /* Right Action Cluster (generous bezel inset, clean spacing away from quickbar!) */
   .t-right {
     position: absolute;
-    right: calc(30px + env(safe-area-inset-right, 0px));
-    bottom: calc(36px + env(safe-area-inset-bottom, 0px));
+    right: calc(22px + env(safe-area-inset-right, 0px));
+    bottom: calc(18px + env(safe-area-inset-bottom, 0px));
     transform: scale(var(--t-scale));
     transform-origin: right bottom;
     display: grid;
@@ -340,7 +529,7 @@
     padding: 0 22px;
   }
 
-  /* Portrait-Only 5-Slot Touch Quickbar (large thumb-friendly weapon/med buttons in lower deck) */
+  /* 5-Slot Touch Quickbar: lower deck in portrait, bottom-center between joystick & action buttons in landscape! */
   .t-quick {
     display: none;
     grid-template-columns: repeat(5, 1fr);
@@ -349,10 +538,21 @@
     margin: 4px 0 8px;
   }
   body.mobile-mode.mobile-portrait .t-quick.show { display: grid; }
+  body.mobile-mode:not(.mobile-portrait) .t-quick.show {
+    display: grid;
+    position: absolute;
+    left: 50%;
+    bottom: calc(14px + env(safe-area-inset-bottom, 0px));
+    transform: translateX(-50%) scale(var(--t-scale));
+    transform-origin: center bottom;
+    width: 296px;
+    margin: 0;
+    pointer-events: auto;
+  }
   .t-qbtn {
-    height: 46px;
-    border-radius: 12px;
-    padding: 4px 4px;
+    height: 44px;
+    border-radius: 11px;
+    padding: 3px 4px;
     min-width: 0;
   }
   .t-qbtn .lbl { font-size: 10.5px; max-width: 100%; }

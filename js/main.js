@@ -43,9 +43,8 @@ function resize() {
   const s = Math.min(innerWidth / W, availH / H), dpr = Math.min(2, devicePixelRatio || 1);
   const baseW = Math.floor(W * s), baseH = Math.floor(H * s);
   cv.style.width = baseW + 'px'; cv.style.height = baseH + 'px';
-  const vZoom = (typeof TouchUI !== 'undefined' && TouchUI.getZoom) ? TouchUI.getZoom() : 1;
-  const zoomBoost = vZoom > 1.05 ? Math.min(vZoom, 1.8) : 1;
-  const maxRes = Math.max(GFX.res || 1.5, vZoom > 1.05 ? 1.5 : 0);
+  const zoomBoost = (typeof TouchUI !== 'undefined' && TouchUI.getCanvasScaleBoost) ? TouchUI.getCanvasScaleBoost() : 1;
+  const maxRes = Math.max(GFX.res || 1.5, zoomBoost > 1.05 ? 1.5 : 0);
   const sc = clamp(s * dpr * zoomBoost, 0.75, maxRes);
   cv.width = Math.round(W * sc); cv.height = Math.round(H * sc);
   nearC.width = propC.width = cv.width; nearC.height = propC.height = cv.height;
@@ -2044,6 +2043,12 @@ function getSortedProps() {
   _propsBehind = PROPS.filter(p => p.behindBld);
   _propsFront = PROPS.filter(p => !p.behindBld).sort((a, b) => propZ(a.kind) - propZ(b.kind));
 }
+// World-only camera zoom transform helper (silky 60fps damped, zero wobble, NEVER touches HUD or menus!)
+let _wz = 1, _wzCur = 1, _wzFx = W / 2, _wzFy = 490, _wtx = 0, _wty = 0, _wzLastT = 0;
+function applyWorldXform(c, baseSc, ox = 0, oy = 0) {
+  c.setTransform(baseSc * _wz, 0, 0, baseSc * _wz, baseSc * (_wtx + ox), baseSc * (_wty + oy));
+}
+
 function renderStreet(P, st, cam) {
   getSortedProps();
   const fcam = cam + G.wrapOff; // sky/far layers never jump when the loop wraps
@@ -2084,13 +2089,13 @@ function renderStreet(P, st, cam) {
   }
 
   nctx.setTransform(1, 0, 0, 1, 0, 0); nctx.clearRect(0, 0, nearC.width, nearC.height);
-  nctx.setTransform(pxScale, 0, 0, pxScale, 0, 0);
+  applyWorldXform(nctx, pxScale);
   const bRec = []; Lights.list = [];
   for (let i = 0; i < _propsBehind.length; i++) drawProp(nctx, _propsBehind[i], cam, st);
   drawBuildings(nctx, cam, st, bRec); const bLights = Lights.list; Lights.list = [];
   const usePropBuf = P.lights > 0.01 && bLights.length > 0;
   if (usePropBuf) {
-    pctx.setTransform(1, 0, 0, 1, 0, 0); pctx.clearRect(0, 0, propC.width, propC.height); pctx.setTransform(pxScale, 0, 0, pxScale, 0, 0);
+    pctx.setTransform(1, 0, 0, 1, 0, 0); pctx.clearRect(0, 0, propC.width, propC.height); applyWorldXform(pctx, pxScale);
     for (let i = 0; i < _propsFront.length; i++) drawProp(pctx, _propsFront[i], cam, st);
   } else {
     for (let i = 0; i < _propsFront.length; i++) drawProp(nctx, _propsFront[i], cam, st);
@@ -2122,7 +2127,7 @@ function renderStreet(P, st, cam) {
   // Skip all 3 offscreen light compositing passes completely during daytime (P.lights <= 0.01) & run at half-res!
   if (P.lights > 0.01) {
     if (bLights.length) {
-      lctx.setTransform(1, 0, 0, 1, 0, 0); lctx.clearRect(0, 0, lightC.width, lightC.height); lctx.setTransform(lightScale, 0, 0, lightScale, 0, 0);
+      lctx.setTransform(1, 0, 0, 1, 0, 0); lctx.clearRect(0, 0, lightC.width, lightC.height); applyWorldXform(lctx, lightScale);
       for (const r of bRec) {
         lctx.save(); lctx.globalCompositeOperation = 'destination-out'; lctx.drawImage(r.s.cv, r.bx, 0, r.s.w, r.s.h); lctx.restore();
         Lights.list = bLights.slice(r.i0, r.i1); Lights.draw(lctx, P.lights);
@@ -2131,13 +2136,13 @@ function renderStreet(P, st, cam) {
       ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalCompositeOperation = 'lighter'; ctx.drawImage(lightC, 0, 0, cv.width, cv.height); ctx.restore();
     }
     if (rest.length) {
-      lctx.setTransform(1, 0, 0, 1, 0, 0); lctx.clearRect(0, 0, lightC.width, lightC.height); lctx.setTransform(lightScale, 0, 0, lightScale, 0, 0);
+      lctx.setTransform(1, 0, 0, 1, 0, 0); lctx.clearRect(0, 0, lightC.width, lightC.height); applyWorldXform(lctx, lightScale);
       Lights.list = rest; Lights.draw(lctx, P.lights);
       lctx.save(); lctx.setTransform(1, 0, 0, 1, 0, 0); lctx.globalCompositeOperation = 'destination-out'; lctx.drawImage(nearC, 0, 0, lightC.width, lightC.height); lctx.restore();
       ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalCompositeOperation = 'lighter'; ctx.drawImage(lightC, 0, 0, cv.width, cv.height); ctx.restore();
     }
     if (pHalos.length) {
-      lctx.setTransform(1, 0, 0, 1, 0, 0); lctx.clearRect(0, 0, lightC.width, lightC.height); lctx.setTransform(lightScale, 0, 0, lightScale, 0, 0);
+      lctx.setTransform(1, 0, 0, 1, 0, 0); lctx.clearRect(0, 0, lightC.width, lightC.height); applyWorldXform(lctx, lightScale);
       Lights.list = pHalos; Lights.draw(lctx, P.lights * 0.78);
       ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalCompositeOperation = 'lighter'; ctx.drawImage(lightC, 0, 0, cv.width, cv.height); ctx.restore();
     }
@@ -2160,9 +2165,28 @@ function renderStreet(P, st, cam) {
 function render() {
   const hour = G.minutes / 60, P = palAt(hour), cam = G.cam;
   const st = { hour, k: P.k, t: now, tvOn: G.tvOn, bagAngle: G.sbag.a, P, minutes: G.minutes, streetCam: (G.inside ? G.street.cam : cam) + G.wrapOff, playerY: player.y };
-  ctx.setTransform(pxScale, 0, 0, pxScale, 0, 0);
+  // True in-canvas World Camera Zoom: 60fps smoothly damped with deadzone so it NEVER wobbles and NEVER clips HUD!
+  const allowWorldZoom = !G.transit && (!G.ui || G.ui.kind === 'dialog' || G.ui.kind === 'choice');
+  const targetWz = (allowWorldZoom && typeof TouchUI !== 'undefined' && TouchUI.getWorldZoom) ? TouchUI.getWorldZoom() : 1;
+  const rdt = _wzLastT ? Math.min(0.05, Math.max(0.001, now - _wzLastT)) : 0.016;
+  _wzLastT = now;
+  _wzCur += (targetWz - _wzCur) * Math.min(1, rdt * 12);
+  if (Math.abs(_wzCur - targetWz) < 0.003) _wzCur = targetWz;
+  _wz = _wzCur;
+  if (_wz > 1.005) {
+    // Keep camera focus rock-steady near W/2 (since G.cam already centers player smoothly); only pan gently near edges/small rooms!
+    const rawFx = clamp(player.x - cam, 80, W - 80);
+    const targetFx = Math.abs(rawFx - W / 2) < 90 ? W / 2 : rawFx;
+    const targetFy = G.inside ? 445 : 488;
+    _wzFx += (targetFx - _wzFx) * Math.min(1, rdt * 5.5);
+    _wzFy += (targetFy - _wzFy) * Math.min(1, rdt * 5.5);
+    _wtx = clamp(W / 2 - _wzFx * _wz, W * (1 - _wz), 0);
+    _wty = clamp(H * 0.56 - _wzFy * _wz, H * (1 - _wz), 0);
+  } else {
+    _wz = 1; _wtx = 0; _wty = 0; _wzFx = W / 2; _wzFy = G.inside ? 445 : 488;
+  }
   const shk = (!G.inside && typeof Combat !== 'undefined') ? Combat.shakeOffset() : [0, 0];
-  if (shk[0] || shk[1]) ctx.translate(shk[0], shk[1]);
+  applyWorldXform(ctx, pxScale, shk[0], shk[1]);
   Lights.clear();
   if (G.inside) { const rm = roomOf(G.inside); drawRoom(ctx, rctx, rm, cam, st, () => drawPlayer(ctx, player.x - cam, player.y, P, Lights.list, rm)); }
   else renderStreet(P, st, cam);
@@ -2172,12 +2196,21 @@ function render() {
   vg2.addColorStop(0, 'rgba(2,3,15,0)'); vg2.addColorStop(1, `rgba(2,3,15,${G.inside ? 0.3 : P.vignette})`);
   R(ctx, 0, 0, W, H, vg2);
   if (typeof Combat !== 'undefined') Combat.drawOverlay(ctx);
-  if (G.action && !G.ui) drawPrompt(ctx, player.x - cam, player.y - (G.driving ? 132 : G.inside ? 202 : 176), G.action.label);
+  if (G.action && !G.ui) {
+    const isPortMob = typeof TouchUI !== 'undefined' && TouchUI.isPortrait && TouchUI.isPortrait();
+    const padX = isPortMob ? 290 : 130;
+    const px = clamp((player.x - cam) * _wz + _wtx, padX, W - padX);
+    const py = clamp((player.y - (G.driving ? 132 : G.inside ? 202 : 176)) * _wz + _wty, 96, H - 96);
+    drawPrompt(ctx, px, py, G.action.label);
+  }
   drawHUD(ctx, G, player, P, now);
+  const specialHudOffY = (typeof TouchUI !== 'undefined' && TouchUI.isActive && TouchUI.isActive() && !TouchUI.isPortrait()) ? 44 : 0;
+  if (specialHudOffY) { ctx.save(); ctx.translate(0, specialHudOffY); }
   if (typeof drawSparringHUD === 'function') drawSparringHUD(ctx);
   if (typeof drawBarnHUD === 'function') drawBarnHUD(ctx);
   if (typeof drawDeepSeaHUD === 'function') drawDeepSeaHUD(ctx);
   if (typeof drawPrisonHUD === 'function') drawPrisonHUD(ctx);
+  if (specialHudOffY) ctx.restore();
   if (G.fade) { const f = G.fade, k = f.t < 0.35 ? f.t / 0.35 : 1 - (f.t - 0.35) / 0.35; R(ctx, 0, 0, W, H, `rgba(2,3,12,${clamp(k, 0, 1)})`); }
 }
 

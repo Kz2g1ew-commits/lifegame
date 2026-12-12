@@ -71,8 +71,8 @@ const Input = (() => {
       const stepX = t.clientX - cTouch.lx, stepY = t.clientY - cTouch.ly;
       cTouch.lx = t.clientX; cTouch.ly = t.clientY;
       if (cTouch.moved) {
-        const zoomed = typeof TouchUI !== 'undefined' && TouchUI.getZoom && TouchUI.getZoom() > 1.02;
-        if (zoomed) {
+        const uiZoomed = typeof TouchUI !== 'undefined' && TouchUI.getUiZoom && TouchUI.getUiZoom() > 1.02;
+        if (uiZoomed) {
           const remY = TouchUI.panBy(stepX, stepY);
           if (isScrollableUI() && Math.abs(remY) > 0.1) wheelQ += (-remY) * 1.45;
         } else {

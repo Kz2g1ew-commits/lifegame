@@ -108,6 +108,8 @@ function drawHUD(c, G, player, P, now) {
   domTick(); // intro.js: hide text fields nobody drew this frame
   if (G.ui && INTRO_KINDS.includes(G.ui.kind)) return drawIntroUI(c, G.ui); // title, prologue and CYOA draw over the bare street
   const h = G.minutes / 60;
+  const mobHUD = typeof TouchUI !== 'undefined' && TouchUI.isActive && TouchUI.isActive();
+  if (!mobHUD) {
   // clock pill (Apple Liquid Glass)
   panel(c, 22, 18, 206, 58, 0.92, 16);
   RR(c, 30, 26, 42, 42, 12, 'rgba(255,255,255,0.10)');
@@ -217,6 +219,7 @@ function drawHUD(c, G, player, P, now) {
     panel(c, 22, qy, cw, 54, 0.92, 14); RR(c, 32, qy + 11, 3.5, 32, 2, '#f0be58');
     T(c, line1, 44, qy + 18, 14, UIC.text, 700, 'left'); T(c, line2, 44, qy + 38, 12, UIC.dim, 500, 'left');
   }
+  } // end !mobHUD (on mobile, native #m-hud displays crisp time/loc/money/stats/quests without cluttering or clipping!)
   // area banner when entering a new part of town
   const bt = now - G.segT;
   if (bt < 3.2 && !G.inside && !G.ui) {
@@ -247,8 +250,8 @@ function drawHUD(c, G, player, P, now) {
         '바로 도착': () => finishTransit(true),
       });
     }
-  } else if (!((G.ui?.kind === 'dialog' || G.ui?.kind === 'choice') && Portraits.resolve(G.ui, G.inside))) {
-    // minimap pill
+  } else if (!mobHUD && !((G.ui?.kind === 'dialog' || G.ui?.kind === 'choice') && Portraits.resolve(G.ui, G.inside))) {
+    // minimap pill (desktop only; mobile uses native #m-hud + #t-quick so joystick never overlaps minimap!)
     panel(c, 22, H - 62, 360, 40, 0.88, 16);
     drawMinimap(c, G, player, 34, H - 46, 336, false);
     // 5-slot Quickbar (1~5 keys, 인생게임 6 style!) centered cleanly between minimap & controls pill
@@ -868,11 +871,11 @@ function drawSettingsTab(c, G, U, X, Y, MW) {
       set: v => { GFX.touchScale = v; saveGfx(); if (typeof TouchUI !== 'undefined') TouchUI.refreshMode(); },
     },
     {
-      label: '모바일 기본 화면 줌',
-      desc: '모바일 화면 확대 배율 (화면 두 손가락 핀치·상단 ± 버튼으로 언제든 조절)',
-      opts: [[1.0, '1.0× 전체'], [1.4, '1.4× 확대'], [1.8, '1.8× 근접']],
+      label: '모바일 기본 월드 줌',
+      desc: '플레이 화면 카메라 확대 배율 (UI·메뉴는 자동 맞춤, ±·핀치로 언제든 조절)',
+      opts: [[1.0, '1.0× 기본'], [1.3, '1.3× 확대'], [1.6, '1.6× 근접']],
       val: Number(GFX.mobileZoom || 1.0),
-      set: v => { GFX.mobileZoom = v; saveGfx(); if (typeof TouchUI !== 'undefined' && TouchUI.setZoom) TouchUI.setZoom(v, true); },
+      set: v => { GFX.mobileZoom = v; saveGfx(); if (typeof TouchUI !== 'undefined' && TouchUI.setWorldZoom) TouchUI.setWorldZoom(v); },
     },
   ];
   rows.forEach((row, idx) => {
