@@ -1,19 +1,23 @@
 'use strict';
 // Game loop: player movement (a glowing white circle stands in for the character), camera, actions, UI state.
 
-const cv = document.getElementById('game'), ctx = cv.getContext('2d');
+const cv = document.getElementById('game'), ctx = cv.getContext('2d', { alpha: false });
 const nearC = document.createElement('canvas'), nctx = nearC.getContext('2d');
 const propC = document.createElement('canvas'), pctx = propC.getContext('2d'); // props alone: they hide building lights behind them
 const lightC = document.createElement('canvas'), lctx = lightC.getContext('2d');
 const reflC = canvas(W / 4, H / 4), rctx = reflC.getContext('2d'); // quarter size: upscaling it back is the blur
-let pxScale = 1;
+let pxScale = 1, lightScale = 0.5;
 function resize() {
-  const s = Math.min(innerWidth / W, innerHeight / H), dpr = devicePixelRatio || 1;
+  const s = Math.min(innerWidth / W, innerHeight / H), dpr = Math.min(2, devicePixelRatio || 1);
   cv.style.width = W * s + 'px'; cv.style.height = H * s + 'px';
-  cv.width = Math.round(W * s * dpr); cv.height = Math.round(H * s * dpr);
-  nearC.width = propC.width = lightC.width = cv.width; nearC.height = propC.height = lightC.height = cv.height;
+  // Cap internal backing store at 1.5x (1920x1080) & half-res lightC for locked 60fps on Firefox & high-DPI displays!
+  const sc = clamp(s * dpr, 1, 1.5);
+  cv.width = Math.round(W * sc); cv.height = Math.round(H * sc);
+  nearC.width = propC.width = cv.width; nearC.height = propC.height = cv.height;
+  lightC.width = Math.max(1, Math.round(cv.width * 0.5)); lightC.height = Math.max(1, Math.round(cv.height * 0.5));
   pxScale = cv.width / W;
-  const fs = clamp(pxScale, 1, 2);
+  lightScale = lightC.width / W;
+  const fs = clamp(pxScale, 1, 1.5);
   if (Math.abs(fs - FAR.scale) > 0.2) buildFar(fs);
 }
 addEventListener('resize', resize);
@@ -1557,23 +1561,36 @@ function drawTransitVehicle(c, tr, P, tNow) {
   c.restore();
 }
 // street: near layer (buildings, props) on its own canvas so it can be tinted for the hour and mirrored on the ground
+let _propsRef = null, _propsBehind = [], _propsFront = [];
+function getSortedProps() {
+  if (_propsRef === PROPS) return;
+  _propsRef = PROPS;
+  const propZ = k => (k === 'bench' || k === 'sbench' || k === 'mbench' ? 2 : k === 'lamp' || k === 'pole' || k === 'tree' ? 0 : 1);
+  _propsBehind = PROPS.filter(p => p.behindBld);
+  _propsFront = PROPS.filter(p => !p.behindBld).sort((a, b) => propZ(a.kind) - propZ(b.kind));
+}
 function renderStreet(P, st, cam) {
+  getSortedProps();
   nctx.setTransform(1, 0, 0, 1, 0, 0); nctx.clearRect(0, 0, nearC.width, nearC.height);
   nctx.setTransform(pxScale, 0, 0, pxScale, 0, 0);
   const bRec = []; Lights.list = [];
-  for (const p of PROPS) if (p.behindBld) drawProp(nctx, p, cam, st);
+  for (let i = 0; i < _propsBehind.length; i++) drawProp(nctx, _propsBehind[i], cam, st);
   drawBuildings(nctx, cam, st, bRec); const bLights = Lights.list; Lights.list = [];
-  pctx.setTransform(1, 0, 0, 1, 0, 0); pctx.clearRect(0, 0, propC.width, propC.height); pctx.setTransform(pxScale, 0, 0, pxScale, 0, 0);
-  // Draw rear/tall street furniture before closer benches/foreground props so closer objects always sit in front!
-  const propZ = k => (k === 'bench' || k === 'sbench' || k === 'mbench' ? 2 : k === 'lamp' || k === 'pole' || k === 'tree' ? 0 : 1);
-  const sortedProps = PROPS.filter(p => !p.behindBld).sort((a, b) => propZ(a.kind) - propZ(b.kind));
-  for (const p of sortedProps) drawProp(pctx, p, cam, st);
+  const usePropBuf = P.lights > 0.01 && bLights.length > 0;
+  if (usePropBuf) {
+    pctx.setTransform(1, 0, 0, 1, 0, 0); pctx.clearRect(0, 0, propC.width, propC.height); pctx.setTransform(pxScale, 0, 0, pxScale, 0, 0);
+    for (let i = 0; i < _propsFront.length; i++) drawProp(pctx, _propsFront[i], cam, st);
+  } else {
+    for (let i = 0; i < _propsFront.length; i++) drawProp(nctx, _propsFront[i], cam, st);
+  }
   const pLights = Lights.list; Lights.list = [];
-  nctx.save(); nctx.setTransform(1, 0, 0, 1, 0, 0); nctx.drawImage(propC, 0, 0); nctx.restore();
-  nctx.save(); nctx.globalCompositeOperation = 'source-atop';
-  R(nctx, 0, 0, W, H, rgba(P.near[0], P.near[1]));
-  if (P.warm > 0.005) R(nctx, 0, 0, W, H, lin(nctx, 0, 0, W, 0, [[0, rgba('#ff9a5a', P.warm)], [1, rgba('#ff9a5a', 0)]]));
-  nctx.restore();
+  if (usePropBuf) { nctx.save(); nctx.setTransform(1, 0, 0, 1, 0, 0); nctx.drawImage(propC, 0, 0); nctx.restore(); }
+  if (P.near[1] > 0.005 || P.warm > 0.005) {
+    nctx.save(); nctx.globalCompositeOperation = 'source-atop';
+    if (P.near[1] > 0.005) R(nctx, 0, 0, W, H, rgba(P.near[0], P.near[1]));
+    if (P.warm > 0.005) R(nctx, 0, 0, W, H, lin(nctx, 0, 0, W, 0, [[0, rgba('#ff9a5a', P.warm)], [1, rgba('#ff9a5a', 0)]]));
+    nctx.restore();
+  }
   rctx.setTransform(1, 0, 0, 1, 0, 0); rctx.clearRect(0, 0, W / 4, H / 4);
   const fcam = cam + G.wrapOff; // sky/far layers never jump when the loop wraps
   rctx.setTransform(0.25, 0, 0, 0.25, 0, 0); if (AREA.under) AREA.backdrop(rctx, cam); else drawFar(rctx, fcam, P.k);
@@ -1586,28 +1603,34 @@ function renderStreet(P, st, cam) {
   drawSeam(ctx, P);
   for (const b of BUILDINGS) { const x = scr(b.x, cam); if (!b.flat && x < W && x + b.w > 0) R(ctx, x - 6, GY, b.w + 12, 9, vg(ctx, GY, GY + 9, [[0, 'rgba(0,6,12,0.45)'], [1, 'rgba(0,6,12,0)']])); } // contact shade
   // Ground light pools from streetlamps sit ON the pavement BEFORE buildings/props so they never wash over walls or benches!
-  const pPools = pLights.filter(l => l.k === 'pool'), pHalos = pLights.filter(l => l.k !== 'pool');
+  const rest = Lights.list; Lights.list = [];
+  const pPools = P.lights > 0.01 ? pLights.filter(l => l.k === 'pool') : [];
+  const pHalos = P.lights > 0.01 ? pLights.filter(l => l.k !== 'pool') : [];
   if (pPools.length) { Lights.list = pPools; Lights.draw(ctx, P.lights); Lights.list = []; }
   ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.drawImage(nearC, 0, 0); ctx.restore();
-  // building lights (windows, signs) go through a mask so trees and poles in front of them stay dark
-  lctx.setTransform(1, 0, 0, 1, 0, 0); lctx.clearRect(0, 0, lightC.width, lightC.height); lctx.setTransform(pxScale, 0, 0, pxScale, 0, 0);
-  const rest = Lights.list;
-  for (const r of bRec) { // in drawing order: each building first hides the lights of the ones behind it, then adds its own
-    lctx.save(); lctx.globalCompositeOperation = 'destination-out'; lctx.drawImage(r.s.cv, r.bx, 0, r.s.w, r.s.h); lctx.restore();
-    Lights.list = bLights.slice(r.i0, r.i1); Lights.draw(lctx, P.lights);
-  }
-  lctx.save(); lctx.setTransform(1, 0, 0, 1, 0, 0); lctx.globalCompositeOperation = 'destination-out'; lctx.drawImage(propC, 0, 0); lctx.restore();
-  ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalCompositeOperation = 'lighter'; ctx.drawImage(lightC, 0, 0); ctx.restore();
-  // lights from the backdrop (far windows, distant lamps) sit behind everything in the near layer
-  lctx.setTransform(1, 0, 0, 1, 0, 0); lctx.clearRect(0, 0, lightC.width, lightC.height); lctx.setTransform(pxScale, 0, 0, pxScale, 0, 0);
-  Lights.list = rest; Lights.draw(lctx, P.lights);
-  lctx.save(); lctx.setTransform(1, 0, 0, 1, 0, 0); lctx.globalCompositeOperation = 'destination-out'; lctx.drawImage(nearC, 0, 0); lctx.restore();
-  ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalCompositeOperation = 'lighter'; ctx.drawImage(lightC, 0, 0); ctx.restore();
-  // Prop halos (streetlamp lanterns, vending glass) drawn softly and masked behind foreground props/characters
-  if (pHalos.length) {
-    lctx.setTransform(1, 0, 0, 1, 0, 0); lctx.clearRect(0, 0, lightC.width, lightC.height); lctx.setTransform(pxScale, 0, 0, pxScale, 0, 0);
-    Lights.list = pHalos; Lights.draw(lctx, P.lights * 0.78);
-    ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalCompositeOperation = 'lighter'; ctx.drawImage(lightC, 0, 0); ctx.restore();
+  // Skip all 3 offscreen light compositing passes completely during daytime (P.lights <= 0.01) & run at half-res!
+  if (P.lights > 0.01) {
+    if (bLights.length) {
+      lctx.setTransform(1, 0, 0, 1, 0, 0); lctx.clearRect(0, 0, lightC.width, lightC.height); lctx.setTransform(lightScale, 0, 0, lightScale, 0, 0);
+      for (const r of bRec) {
+        lctx.save(); lctx.globalCompositeOperation = 'destination-out'; lctx.drawImage(r.s.cv, r.bx, 0, r.s.w, r.s.h); lctx.restore();
+        Lights.list = bLights.slice(r.i0, r.i1); Lights.draw(lctx, P.lights);
+      }
+      lctx.save(); lctx.setTransform(1, 0, 0, 1, 0, 0); lctx.globalCompositeOperation = 'destination-out'; lctx.drawImage(propC, 0, 0, lightC.width, lightC.height); lctx.restore();
+      ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalCompositeOperation = 'lighter'; ctx.drawImage(lightC, 0, 0, cv.width, cv.height); ctx.restore();
+    }
+    if (rest.length) {
+      lctx.setTransform(1, 0, 0, 1, 0, 0); lctx.clearRect(0, 0, lightC.width, lightC.height); lctx.setTransform(lightScale, 0, 0, lightScale, 0, 0);
+      Lights.list = rest; Lights.draw(lctx, P.lights);
+      lctx.save(); lctx.setTransform(1, 0, 0, 1, 0, 0); lctx.globalCompositeOperation = 'destination-out'; lctx.drawImage(nearC, 0, 0, lightC.width, lightC.height); lctx.restore();
+      ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalCompositeOperation = 'lighter'; ctx.drawImage(lightC, 0, 0, cv.width, cv.height); ctx.restore();
+    }
+    if (pHalos.length) {
+      lctx.setTransform(1, 0, 0, 1, 0, 0); lctx.clearRect(0, 0, lightC.width, lightC.height); lctx.setTransform(lightScale, 0, 0, lightScale, 0, 0);
+      Lights.list = pHalos; Lights.draw(lctx, P.lights * 0.78);
+      ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalCompositeOperation = 'lighter'; ctx.drawImage(lightC, 0, 0, cv.width, cv.height); ctx.restore();
+    }
+    Lights.list = [];
   }
   _streetLights = bLights.concat(pLights);
   AREA.fore?.(ctx, cam, null, 'back', player.y);

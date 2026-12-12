@@ -185,7 +185,9 @@ function drawGround(c, P, cam) {
 }
 function drawSeam(c, P) {
   R(c, 0, GY, W, 22, vg(c, GY, GY + 22, [[0, rgba(P.seam[0], P.seam[1])], [1, rgba(P.seam[0], 0)]]));
-  c.save(); c.filter = 'blur(8px)'; R(c, 0, GY - 6, W, 12, rgba(P.seam[2], P.seam[3])); c.restore();
+  // Pure vertical gradient replaces full-width ctx.filter='blur(8px)' (eliminates 80ms+ CPU blur stall in Firefox!)
+  const a = P.seam[3] * 0.78;
+  if (a > 0.004) R(c, 0, GY - 15, W, 30, vg(c, GY - 15, GY + 15, [[0, rgba(P.seam[2], 0)], [0.5, rgba(P.seam[2], a)], [1, rgba(P.seam[2], 0)]]));
 }
 
 // ---------- sprites cached once (trees) ----------

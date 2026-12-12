@@ -504,7 +504,7 @@ function domField(kind, x, y, w, h) {
   let el = DOMF[kind];
   if (!el) {
     el = document.createElement(kind === 'name' ? 'input' : 'textarea'); DOMF[kind] = el;
-    Object.assign(el.style, { position: 'fixed', zIndex: 5, background: 'rgba(18,24,38,0.68)', backdropFilter: 'blur(14px)', color: '#f3f6fc', border: '1px solid rgba(255,255,255,0.26)', borderRadius: '10px', padding: '5px 10px', outline: 'none', resize: 'none', boxSizing: 'border-box', fontWeight: '500', fontFamily: kind === 'name' ? 'inherit' : 'monospace' });
+    Object.assign(el.style, { position: 'fixed', zIndex: 5, background: '#181e2c', color: '#f3f6fc', border: '1px solid rgba(255,255,255,0.22)', borderRadius: '10px', padding: '5px 10px', outline: 'none', resize: 'none', boxSizing: 'border-box', fontWeight: '500', fontFamily: kind === 'name' ? 'inherit' : 'monospace' });
     if (kind === 'name') { el.maxLength = 8; el.placeholder = '이름 (비우면 "나")'; } else el.spellcheck = false;
     document.body.appendChild(el);
   }

@@ -65,7 +65,12 @@ const CharRig = (() => {
   for (const name of PART_NAMES) {
     const img = new Image();
     img.onload = () => {
-      PARTS[name] = img;
+      // Rasterize SVG once to a bitmap canvas so Firefox never re-rasterizes vector SVGs on CPU during drawImage!
+      const bw = img.naturalWidth || img.width || 1, bh = img.naturalHeight || img.height || 1;
+      const bmp = document.createElement('canvas');
+      bmp.width = bw; bmp.height = bh;
+      bmp.getContext('2d').drawImage(img, 0, 0, bw, bh);
+      PARTS[name] = bmp;
       if (++loadedCount >= PART_NAMES.length) ready = true;
     };
     img.onerror = () => {
@@ -713,7 +718,7 @@ const CharRig = (() => {
 
     // The buffer is drawn at the screen's real pixel density (the game canvas is scaled up by window size × DPR);
     // a 1× buffer stretched onto it was what made the character look soft. bw/bh/footX/footY stay in game units.
-    const m0 = ctx.getTransform(), k = clamp(Math.hypot(m0.a, m0.b), 1, 3);
+    const m0 = ctx.getTransform(), k = clamp(Math.hypot(m0.a, m0.b), 1, 2);
     const bw = Math.min(MAX_BUF_W, Math.max(360, Math.ceil(targetH * 2.35)));
     const bh = Math.min(MAX_BUF_H, Math.max(260, Math.ceil(targetH * 1.42)));
     const pw = Math.ceil(bw * k), ph = Math.ceil(bh * k);
@@ -773,8 +778,8 @@ const CharRig = (() => {
 
         rigCtx.save();
         rigCtx.globalCompositeOperation = 'source-atop';
-        rigCtx.filter = `blur(${(0.8 * k).toFixed(2)}px)`;
-        rigCtx.globalAlpha = Math.min(0.45, baseA * rimScale);
+        // Avoid ctx.filter='blur()' in per-frame render loop (triggers synchronous CPU blur readback in Firefox!)
+        rigCtx.globalAlpha = Math.min(0.36, baseA * rimScale * 0.80);
         rigCtx.drawImage(rimBuf, 0, 0, pw, ph, 0, 0, pw, ph);
         rigCtx.restore();
       }
@@ -785,8 +790,7 @@ const CharRig = (() => {
         ctx.save();
         ctx.translate(x, y);
         ctx.transform(1, 0, light.longShadow, -0.22, 0, 0);
-        ctx.filter = 'blur(2.5px)';
-        ctx.globalAlpha = 0.24;
+        ctx.globalAlpha = 0.20;
         ctx.drawImage(rigBuf, 0, 0, pw, ph, -footX, -footY, bw, bh);
         ctx.restore();
       }
@@ -798,8 +802,7 @@ const CharRig = (() => {
         ctx.save();
         ctx.translate(x, y);
         ctx.scale(1, -0.78);
-        ctx.globalAlpha = light.refl;
-        ctx.filter = 'blur(1.2px)';
+        ctx.globalAlpha = light.refl * 0.85;
         ctx.drawImage(rigBuf, 0, 0, pw, ph, -footX, -footY, bw, bh);
         ctx.restore();
       }

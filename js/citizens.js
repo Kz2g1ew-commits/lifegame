@@ -430,7 +430,7 @@ function drawPoliceOfficer(c, a, sx, sy, tNow, pose) {
   const lights = typeof _streetLights !== 'undefined' ? _streetLights : null;
   const light = CharRig.sceneLight(P, lights, sx, sy, false, null, G.cam);
   c.save();
-  if (a.hitFlash > 0) c.filter = 'brightness(1.45)';
+  if (a.hitFlash > 0) c.globalAlpha = 0.72;
   CharRig.drawInScene(c, cfg, anim, tNow * 1.15 + a.idx, sx, sy, 158, a.face, light, poseState);
   c.restore();
 }

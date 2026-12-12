@@ -197,7 +197,7 @@ const Entities = (() => {
         buf.height = Math.max(buf.height, bh);
       }
       bctx.setTransform(1, 0, 0, 1, 0, 0);
-      bctx.clearRect(0, 0, buf.width, buf.height);
+      bctx.clearRect(0, 0, bw, bh);
       bctx.drawImage(img, 4, 4);
       bctx.globalCompositeOperation = 'source-atop';
       if (amb && amb[1] > 0.01) {
