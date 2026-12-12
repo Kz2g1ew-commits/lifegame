@@ -108,7 +108,8 @@ function openHomeDeskMenu() {
         D.code = true;
         fade(() => {
           const cSk = typeof skillOf === 'function' ? skillOf('coding') : ((G.skill && G.skill.coding) || 0);
-          const pay = round1000(40000 + Math.min(80000, cSk * 750 + Math.max(0, statOf('int') - 7) * 3500));
+          const restPay = typeof restedInfo === 'function' ? restedInfo().payMul : 1;
+          const pay = round1000((40000 + Math.min(80000, cSk * 750 + Math.max(0, statOf('int') - 7) * 3500)) * restPay);
           G.minutes += 120; G.sta = Math.max(0, G.sta - 20); addStress(5); G.money += pay;
           const ups = [['coding', gainSkill('coding', 2.2)], ['int', train('int', 0.8)]];
           say(`재택 외주 납품 완료! +${fmtMoney(pay)}${upText(ups)}`, 4);
@@ -186,27 +187,28 @@ PLACE_ACT.room.bed = () => {
   const premBed = hasHomeUp('home_bed');
   if (G.inside === 'rooftop') {
     const drop = premBed ? 55 : 36;
-    return sleepAt(premBed ? '옥탑방 메모리폼 침대에서 구름 위처럼 푹 잤다! 피로가 싹 사라졌다.' : '상점가 네온 불빛 너머로 야경을 보며 옥탑방에서 푹 잤다.', drop);
+    return sleepAt(premBed ? '옥탑방 메모리폼 침대에서 구름 위처럼 푹 잤다! 피로가 싹 사라졌다.' : '상점가 네온 불빛 너머로 야경을 보며 옥탑방에서 푹 잤다.', drop, premBed ? 2 : 1);
   }
   if (G.inside === 'farmhouse') {
     const owned = !!(G.farm && G.farm.lands && G.farm.lands.includes('land_house'));
-    return sleepAt(owned ? '내 시골 농가 방에서 맑은 공기를 마시며 푹 잤다.' : '시골 빈집 방바닥에 이불을 펴고 풀벌레 소리를 들으며 푹 잤다.', owned ? 45 : 34);
+    return sleepAt(owned ? '내 시골 농가 방에서 맑은 공기를 마시며 푹 잤다.' : '시골 빈집 방바닥에 이불을 펴고 풀벌레 소리를 들으며 푹 잤다.', owned ? 45 : 34, owned ? 2 : 1);
   }
   if (G.inside === 'minbak') {
-    return sleepAt('파도 소리를 자장가 삼아 바닷가 민박방에서 푹 잤다.', 35);
+    return sleepAt('파도 소리를 자장가 삼아 바닷가 민박방에서 푹 잤다.', 35, 1);
   }
   const ownHome = G.estate && G.estate.includes('home');
   const drop = premBed ? 55 : ownHome ? 45 : 30;
-  sleepAt(premBed ? '프리미엄 메모리폼 침대에서 구름 위처럼 푹 잤다! 피로가 싹 사라졌다.' : ownHome ? '내 집에서 마음 편히 푹 잤다. 피로와 스트레스가 싹 풀렸다.' : '기절하듯 푹 잤다. 몸이 한결 가볍다.', drop);
+  sleepAt(premBed ? '프리미엄 메모리폼 침대에서 구름 위처럼 푹 잤다! 피로가 싹 사라졌다.' : ownHome ? '내 집에서 마음 편히 푹 잤다. 피로와 스트레스가 싹 풀렸다.' : '기절하듯 푹 잤다. 몸이 한결 가볍다.', drop, (premBed || ownHome) ? 2 : 1);
 };
 PLACE_ACT.room.terrace = () => fade(() => {
   G.minutes += 20;
   say('옥탑방 창문을 열고 달빛 상점가 바람을 쐬며 숨을 돌렸다.' + calmMsg(relax(5)), 3);
 });
 PLACE_ACT.room.farmtea = () => fade(() => {
+  const r = restRecover(16, 4, 'farmtea', 2);
+  if (!r.ok) return say('주전자에 끓여 둔 보리차를 오늘 몫(2잔) 다 마셨다. 내일 새로 끓이자.', 2.8);
   G.minutes += 15;
-  G.sta = Math.min(staMaxOf(), G.sta + 14);
-  say('앉은뱅이 상 앞에서 구수한 보리차를 한 잔 마셨다. 스태미나 +14' + calmMsg(relax(4)), 3);
+  say(`앉은뱅이 상 앞에서 구수한 보리차를 한 잔 마셨다. (스태미나 +${r.sta} · 오늘 잔여 ${r.left}잔)` + calmMsg(r.calm), 3);
 });
 PLACE_ACT.room.washfeet = () => fade(() => {
   G.minutes += 10;

@@ -167,9 +167,11 @@ function openGiftMenu(npcId) {
       { label: `💖 선물 건네기 · 친해지기 (호감도 ${af}/100)`, sub: af >= 40 ? '패시브 활성: 하우스 칵테일 무료!' : '호감도 40: 칵테일 무료 / 60: 행운 부적 획득', price: 0, run: () => openGiftMenu('bunny') },
     ];
     if (af >= 40) {
-      opts.push({ label: '🍸 VIP 단골 무료 칵테일 한 잔', sub: '호감도 40+ 특전 · 무료 STA +25 + 스트레스 해소', price: 0, run: () => {
-        G.minutes += 10; G.sta = Math.min(staMaxOf(), G.sta + 25);
-        say('바니걸이 몰래 챙겨 준 VIP 칵테일! 피로와 스트레스가 풀렸다.' + calmMsg(relax(7)), 3);
+      opts.push({ label: '🍸 VIP 단골 무료 칵테일 한 잔 (1일 1회)', sub: '호감도 40+ 특전 · 무료 STA +25 + 스트레스 해소', price: 0, run: () => {
+        const r = restRecover(25, 7, 'bunny_vip', 1);
+        if (!r.ok) return say('바니걸: "오늘 VIP 서비스 칵테일은 이미 드렸어요~ 내일 또 챙겨 드릴게요♪"', 3);
+        G.minutes += 10;
+        say(`바니걸이 몰래 챙겨 준 VIP 칵테일! 피로와 스트레스가 풀렸다. (스태미나 +${r.sta})` + calmMsg(r.calm), 3);
       } });
     }
     if (af >= 60 && !(G.quests && G.quests.q_lucky_charm === 'done')) {

@@ -288,7 +288,8 @@ const stressMul = () => (hasTrait('steady') ? 0.75 : 1)
   * (hasTrait('pw_zen') ? 0.55 : 1)
   * (hasTrait('sensitive') ? 1.25 : 1)
   * (G.scenario === 'sc_hardcore' ? 1.20 : 1)
-  * (typeof outfitStyleFx === 'function' ? outfitStyleFx().stressMul : 1);
+  * (typeof outfitStyleFx === 'function' ? outfitStyleFx().stressMul : 1)
+  * (typeof restedInfo === 'function' ? restedInfo().stressMul : 1);
 const DEBT_INTEREST = 220000;
 
 // ---- CYOA state & point math ----

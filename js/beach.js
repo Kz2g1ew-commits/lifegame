@@ -457,7 +457,7 @@ PROP_ART.scope = (c, x) => { // coin-operated coastal binoculars: circular base,
 PROP_ART.white_alter = () => {};
 Object.assign(PROP_REACH, { barch: 160, parasol: 90, white_alter: 95 });
 PROP_ART.sbench = (c, x, p, st) => PROP_ART.bench(c, x, p, st);
-PLACE_ACT.prop.sbench = ['앉아서 쉬기', () => fade(() => { G.minutes += 30; G.sta = G.staMax; say('바닷바람을 쐬며 30분 쉬었다.' + calmMsg(relax(3))); })];
+PLACE_ACT.prop.sbench = ['앉아서 쉬기', () => fade(() => { G.minutes += 30; const r = restRecover(30, 3); say(`바닷바람을 쐬며 30분 쉬었다. (스태미나 +${r.sta})` + calmMsg(r.calm)); })];
 // ---- actions, items, shops (merged into main.js tables) ----
 PLACE_ACT.build.beachroad = () => ['해수욕장으로 내려가기', () => fade(() => { goArea('beach', 240); say('솔숲 사이 길을 내려오니 바다 냄새가 확 풍긴다.', 3); })];
 PLACE_ACT.build.bshop = () => ['매점 들르기', () => openShop('beachshop')];

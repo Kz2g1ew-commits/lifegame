@@ -172,6 +172,20 @@ function drawHUD(c, G, player, P, now) {
     T(c, cnt > 0 ? `${cnt}발` : '탄약 없음', sx + 230, ryHud + 15.5, 12.5, cnt > 0 ? '#ffffff' : UIC.bad, 800, 'right');
     ryHud += 35;
   }
+  if (!G.ui && typeof restedInfo === 'function') {
+    const ri = restedInfo();
+    if (ri.active) {
+      const col = ri.tier >= 2 ? '#7cc8a8' : '#e8c268';
+      const rh = Math.ceil(ri.remMin / 60);
+      const timeTxt = ri.remMin >= 60 ? `${rh}시간` : `${ri.remMin}분`;
+      const xpPct = Math.round((ri.xpMul - 1) * 100), payPct = Math.round((ri.payMul - 1) * 100);
+      panel(c, sx, ryHud, 242, 26, 0.90, 10);
+      RR(c, sx + 10, ryHud + 6, 3.5, 14, 2, col);
+      T(c, `${ri.label} · XP+${xpPct}% · 급여+${payPct}%`, sx + 20, ryHud + 13.5, 10.5, '#ffffff', 700, 'left');
+      T(c, timeTxt, sx + 230, ryHud + 13.5, 10.5, col, 700, 'right');
+      ryHud += 30;
+    }
+  }
   if (!G.ui && G.buffs) {
     for (const [bk, lbl, col] of [['atk', '전투 스팀팩', '#e86666'], ['speed', '아드레날린', '#56c2a8'], ['focus', '각성 집중제', '#6ca4e8']]) {
       const rem = (G.buffs[bk] || 0) - now;
@@ -891,7 +905,8 @@ function drawInfoTab(c, G, U, player, cx, cy) {
     RR(c, bx + 14, ty + 9, bw - 28, 5, 2.5, 'rgba(255,255,255,0.14)'); if (v > 0) RR(c, bx + 14, ty + 9, Math.max(5, (bw - 28) * clamp(v / max, 0, 1)), 5, 2.5, col);
   };
   bar('체력', G.hp, G.hpMax, G.hp / G.hpMax > 0.3 ? UIC.good : UIC.bad, cy + 32);
-  bar('스태미나', G.sta, G.staMax, G.tired ? UIC.bad : '#e8c040', cy + 60);
+  const curStaMax = typeof staMaxOf === 'function' ? staMaxOf() : G.staMax;
+  bar('스태미나', G.sta, curStaMax, G.tired ? UIC.bad : '#e8c040', cy + 60);
   bar('스트레스', G.stress, 100, G.stress > 50 ? UIC.bad : '#b89ad8', cy + 88);
   T(c, '공격력', bx + 14, cy + 118, 12, UIC.dim, 600, 'left'); T(c, String(attackOf()), bx + bw / 2 - 8, cy + 118, 12, UIC.text, 700, 'right');
   T(c, '방어력', bx + bw / 2 + 8, cy + 118, 12, UIC.dim, 600, 'left'); T(c, String(defenceOf()), bx + bw - 14, cy + 118, 12, UIC.text, 700, 'right');

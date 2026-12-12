@@ -60,26 +60,26 @@ const JOBS = {
     hire: ['크루 지원이요? 오, 환영해요! 손만 빠르면 누구나 할 수 있어요.', '그릴이랑 튀김기는 처음에 옆에서 보고 따라 하면 금방 감 잡힐 거예요.', '시급은 만 오천 원. 피크타임엔 주문 폭탄 쏟아지니까 마음 단단히 먹고요!'] },
   rider:  { id: 'rider',  place: '초아 배달',   role: '배달 라이더',      wage: 19000, stress: 2, skill: 'drive',  stats: ['dex', 'con'], req: { vehicle: 'scooter' } },
   site:   { id: 'site',   place: '재개발 공사장', role: '자재 나르기',    wage: 28000, skill: 'carry',  stats: ['str', 'con'], req: {} },
-  dept:   { id: 'dept',   place: '초아 백화점', role: '명품관·안내 사원', wage: 28000, stress: 5, game: 'cafe',   skill: 'sales',  stats: ['cha', 'int'], boss: '인사팀장', open: [10, 21],
-    req: { stats: { cha: 11 }, skills: { serve: 20 }, cert: 'barista' },
+  dept:   { id: 'dept',   place: '초아 백화점', role: '명품관·안내 사원', wage: 28000, stress: 5, game: 'sales',  skill: 'sales',  stats: ['cha', 'int'], boss: '인사팀장', open: [10, 21],
+    req: { stats: { cha: 11 }, skills: { serve: 28 }, cert: 'barista' },
     hire: ['초아 백화점 정직원 면접 합격하셨습니다! 인상도 좋고 서비스 경력도 깔끔하시네요.', '기본 시급 ₩28,000에 매력·지능·영업 숙련 배율이 붙습니다.', '영업시간(10~21시) 동안 안내 데스크에서 바로 출근하시면 돼요.'],
-    refuse: '백화점 명품관 사원은 고객 응대 경력과 서비스 자격, 단정한 매력이 모두 필요합니다.' },
+    refuse: '백화점 명품관 사원은 고객 응대 경력(접객 28)과 서비스 자격, 단정한 매력(11)이 모두 필요합니다.' },
   dev:    { id: 'dev',    place: '달빛게임즈',  role: '주니어 개발·QA',   wage: 40000, stress: 6, game: 'study',  skill: 'coding', stats: ['int', 'dex'], boss: '팀장', open: [9, 22],
     req: { stats: { int: 12 }, cert: 'office' },
     hire: ['달빛게임즈 입사를 환영합니다! 요즘 출시 직전이라 일손이 정말 귀했어요.', '기본 시급 ₩40,000이고, 정보처리기사를 따시면 시니어 수당(+30%)이 바로 붙어요!', '로비 데스크에서 언제든 근무 시작하시면 됩니다.'],
     refuse: '죄송하지만 개발·QA 직군은 기본 지능과 컴퓨터활용능력 1급 자격이 필수예요.' },
   plant:  { id: 'plant',  place: '바람곶 원전', role: '제어실 운전원',    wage: 65000, stress: 7, game: 'study',  skill: 'coding',  stats: ['int', 'con'], boss: '발전소장', open: [8, 20],
-    req: { stats: { int: 16, con: 12 }, cert: 'nuc' },
+    req: { stats: { int: 19, con: 15 }, cert: 'nuc' },
     hire: ['원전안전기사 합격자시군요! 바람곶 원자력발전소 정식 채용 확정입니다.', '기본 시급 ₩65,000의 고액 연봉 전문직입니다. 대신 집중력이 생명이에요.', '주간 교대(08~20시)에 정문이나 사무동에서 출근 보고하시면 됩니다.'],
-    refuse: '원자력발전소 운전원은 높은 지능·체질과 함께 원전안전기사 자격증이 반드시 필요합니다.' },
-  nurse:  { id: 'nurse',  place: '초아 연합병원', role: '병동 간호사',    wage: 45000, stress: 5, game: 'cafe',   skill: 'medical', stats: ['int', 'cha'], boss: '수간호사', open: [0, 24],
-    req: { stats: { int: 14, cha: 11 }, cert: 'nurse_lic' },
+    refuse: '원자력발전소 운전원은 높은 지능(19)·체질(15)과 함께 원전안전기사 자격증이 반드시 필요합니다.' },
+  nurse:  { id: 'nurse',  place: '초아 연합병원', role: '병동 간호사',    wage: 45000, stress: 5, game: 'medical', skill: 'medical', stats: ['int', 'con'], boss: '수간호사', open: [0, 24],
+    req: { stats: { int: 16, con: 13 }, cert: 'nurse_lic' },
     hire: ['간호사 면허 확인됐습니다! 초아 연합병원 병동 간호사로 채용되셨어요.', '기본 시급 ₩45,000에 24시간 교대 근무가 가능하고, 원내 진료·해독 치료비도 50% 할인됩니다.', '여기서 의학 숙련을 쌓고 의사 면허까지 따면 전문의로 승급할 수 있어요!'],
-    refuse: '병동 간호사는 높은 지능·매력과 함께 간호사 면허가 필수입니다.' },
-  doctor: { id: 'doctor', place: '초아 연합병원', role: '전문의 (최고직)', wage: 95000, stress: 7, game: 'study',  skill: 'medical', stats: ['int', 'con'], boss: '병원장',   open: [0, 24],
-    req: { stats: { int: 20, con: 14 }, skills: { medical: 40 }, cert: 'doc_lic' },
+    refuse: '병동 간호사는 높은 지능(16)·체질(13)과 함께 간호사 면허가 필수입니다.' },
+  doctor: { id: 'doctor', place: '초아 연합병원', role: '전문의 (최고직)', wage: 95000, stress: 7, game: 'medical', skill: 'medical', stats: ['int', 'con'], boss: '병원장',   open: [0, 24],
+    req: { stats: { int: 23, con: 16 }, skills: { medical: 55 }, cert: 'doc_lic' },
     hire: ['훌륭합니다! 초아 연합병원 정식 전문의로 임용되셨습니다.', '기본 시급 ₩95,000 — 초아동에서 가장 높은 합법 전문직 대우입니다.', '24시간 언제든 접수대에서 진료 교대를 시작하실 수 있습니다.'],
-    refuse: '전문의 임용에는 최상위 지능·체질, 실무 의학 숙련(40), 그리고 의사 면허가 필요합니다.' },
+    refuse: '전문의 임용에는 최상위 지능(23)·체질(16), 실무 의학 숙련(55), 그리고 의사 면허가 필요합니다.' },
 };
 
 function workAt(id) {
@@ -211,7 +211,12 @@ function trade(id, qSpec, buy) {
     if (h.n < q) return flash('보유 수량이 모자라다.');
     const gross = p * q, fee = Math.round(gross * SELL_FEE), rev = gross - fee, profit = rev - h.cost * q;
     G.money += rev; h.n -= q; if (!h.n) h.cost = 0;
-    if (profit > 0 && typeof gainSkill === 'function') gainSkill('finance', Math.min(2.5, Math.max(0.3, profit / 60000)));
+    if (profit >= 5000 && typeof gainSkill === 'function') {
+      const fd = G.finXpDay && G.finXpDay.day === G.day ? G.finXpDay : (G.finXpDay = { day: G.day, v: 0 });
+      const room = Math.max(0, 8.0 - fd.v);
+      const xp = Math.min(room, Math.min(2.5, profit / 60000));
+      if (xp > 0.01) { fd.v += xp; gainSkill('finance', xp); }
+    }
     const pTxt = profit >= 0 ? `+${fmtMoney(profit).slice(2)}` : `-${fmtMoney(Math.abs(profit)).slice(2)}`;
     flash(`매도 완료 · ${fmtMoney(rev)} (세금 ${fmtMoney(fee)} · ${pTxt})`);
   }
@@ -534,7 +539,7 @@ function drawPhone(c, G, U, now) {
         T(c, fitLine(c, ct.name, rowW - 76, 12, 700), L + 4, ry + 13, 12, owned ? UIC.good : UIC.text, 700, 'left');
         T(c, owned ? '취득 완료' : fmtMoney(effFee), rEdge, ry + 13, 10.5, owned ? UIC.good : UIC.accent, 700, 'right');
         T(c, fitLine(c, ct.desc, rowW - 10, 9.5, 500), L + 4, ry + 30, 9.5, UIC.dim, 500, 'left');
-        const stTxt = owned ? '보너스 적용 중' : (miss.length ? '부족: ' + miss.join(' · ') : '✓ 응시 가능 (클릭/E)');
+        const stTxt = owned ? '보너스 적용 중' : (miss.length ? '부족: ' + miss.join(' · ') : (G.inside === 'library' ? '✓ 시험장 응시 가능 (클릭/E)' : '✓ 자격 충족 · 도서관 시험장 방문'));
         wrapText(c, stTxt, L + 4, ry + 47, rowW - 10, 9.5, 13, owned ? UIC.good : miss.length ? UIC.bad : UIC.good, 600);
       }
       if (cn > MAX_C) {

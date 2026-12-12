@@ -33,7 +33,8 @@ ROOMS.library = {
   lamps: lampsEvery(560, 2700, 360, 'panel'), lampCol: '#fff2da',
   blocks: [{ x0: 420, x1: 640, y1: 578 }, { x0: 860, x1: 1120, y0: 594, y1: 636 }, { x0: 1240, x1: 1500, y0: 594, y1: 636 }],
   acts: [{ x: 280, id: 'exit', label: '나가기' }, { x: 530, id: 'librarian', label: '사서에게 묻기' }, { x: 990, id: 'study', label: '공부하기' }, { x: 1370, id: 'study', label: '공부하기' },
-    { x: 1885, id: 'reader_npc', label: '책 든 독서가에게 말 걸기' }, { x: 2040, id: 'books', label: '서가 둘러보기' }, { x: 2560, id: 'study', label: '열람실에서 공부하기' }],
+    { x: 1885, id: 'reader_npc', label: '책 든 독서가에게 말 걸기' }, { x: 2040, id: 'books', label: '서가 둘러보기' }, { x: 2540, id: 'study', label: '열람실에서 공부하기' },
+    { x: 2770, id: 'examhall', label: '자격증 시험장 응시하기' }],
 };
 ROOM_ART.library = {
   wall(c, RM, st, p, vx) {
@@ -67,7 +68,7 @@ ROOM_ART.library = {
     c.strokeStyle = '#9c7a56'; c.lineWidth = 3; c.beginPath(); for (let k = 1; k < 9; k++) { const t = k / 9; c.moveTo(lx + 40 * t, RT + 26 + (RF - RT - 28) * t); c.lineTo(lx + 22 + 40 * t, RT + 26 + (RF - RT - 28) * t); } c.stroke();
     // reading room behind a glass partition: rows of carrels with little lamps
     const g0 = 2380, g1 = 2840, gy = RT + 40;
-    sign(c, (g0 + g1) / 2 - 90, RT + 6, 180, 26, '제1 열람실 · 48석', 'navy', 13);
+    sign(c, (g0 + g1) / 2 - 118, RT + 6, 236, 26, '제1 열람실 · 자격증 시험장', 'navy', 13);
     R(c, g0 - 8, gy - 8, g1 - g0 + 16, RF - gy + 8, '#6a5440');
     R(c, g0, gy, g1 - g0, RF - gy, vg(c, gy, RF, [[0, '#e8dcc4'], [1, '#c8b898']])); R(c, g0, RF - 70, g1 - g0, 70, '#8a7058');
     for (let i = 0; i < 5; i++) { // carrels along the reading room's back wall: dividers, a hutch of books, a lamp strip, a chair pulled in
@@ -82,7 +83,8 @@ ROOM_ART.library = {
     }
     R(c, g0, gy, g1 - g0, RF - gy, rgba('#c8dce4', 0.14)); for (let gx = g0 + 115; gx < g1; gx += 115) R(c, gx - 2, gy, 4, RF - gy, '#6a5440'); // glass and mullions
     R(c, g0 + 20, gy + 14, 100, 2, rgba('#ffffff', 0.3));
-    R(c, g1 - 100, RF - 200, 86, 200, '#6a5440'); R(c, g1 - 94, RF - 194, 74, 194, rgba('#d8e4e8', 0.3)); R(c, g1 - 34, RF - 110, 4, 24, '#c8b890'); // reading room door
+    R(c, g1 - 100, RF - 200, 86, 200, '#6a5440'); R(c, g1 - 94, RF - 194, 74, 194, rgba('#d8e4e8', 0.3)); R(c, g1 - 34, RF - 110, 4, 24, '#c8b890'); // reading room & exam hall door
+    plate(c, g1 - 102, RF - 180, 90, '자격 시험장', '#1f3652', '#f2e8cc', 10);
   },
   floor(c, RM, st, p, vx) {
     const wood = { front: [[0, '#8a6a4c'], [1, '#62482e']], top: '#a88660', side: '#5a4230' };

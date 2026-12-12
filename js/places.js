@@ -142,13 +142,13 @@ ROOM_ART.games = {
   },
 };
 PLACE_ACT.room.gdesk = () => choose('달빛게임즈 안내 데스크', [
-  { label: G.jobs.dev ? '개발·QA 업무 시작하기' : '주니어 개발·QA 지원하기', sub: G.jobs.dev ? `기본 시급 ₩22,000${hasCert('devcert') ? ' · 정보처리기사 +40%' : ''}` : '조건: 지능 12 · 컴퓨터활용능력 1급', price: 0, run: () => workAt('dev') },
+  { label: G.jobs.dev ? '개발·QA 업무 시작하기' : '주니어 개발·QA 지원하기', sub: G.jobs.dev ? `기본 시급 ${fmtMoney(JOBS.dev.wage)}${hasCert('devcert') ? ' · 정보처리기사 +30%' : ''}` : '조건: 지능 12 · 컴퓨터활용능력 1급', price: 0, run: () => workAt('dev') },
   { label: '안내 직원과 이야기', sub: '달빛게임즈', price: 0, run: () => dialog('안내 직원', ['안녕하세요, 달빛게임즈입니다! 방문증은 여기서 받아 가세요.', '요즘 신작 출시 직전이라 사무실이 좀 어수선해요. 조용히만 둘러봐 주세요.', '개발·QA 지원은 지금 바로 데스크에서 접수받고 있어요!']) },
 ]);
 PLACE_ACT.room.arcade = () => fade(() => { G.minutes += 10; say('사내 오락기로 한 판 했다. 3스테이지에서 끝났다.' + calmMsg(relax(2)), 2.5); });
 PLACE_ACT.room.gdev = () => dialog('개발자', ['(모니터에서 눈을 떼지 못한 채 중얼거린다.)', '출시 2주 남았는데 버그가 고치면 두 개씩 생기네... 커피 좀 더 타 와야겠다.', '아, 「새로운 길」 후속작 만들고 있어요. 나오면 리뷰 좋게 써 주세요...']);
 PLACE_ACT.room.gmeet = () => say('유리벽 너머로 기획 회의가 한창이다. 화이트보드가 화살표로 가득하다.', 3);
-PLACE_ACT.room.gpantry = () => fade(() => { G.minutes += 10; G.sta = Math.min(G.staMax, G.sta + 12); say('탕비실에서 커피 한 잔 얻어 마셨다. (스태미나 +12)', 2.5); });
+PLACE_ACT.room.gpantry = () => fade(() => { const r = restRecover(15, 0, 'gpantry', 2); if (!r.ok) return say('탕비실 무료 커피는 하루 2잔까지만 마시자. 카페인이 과하다.', 2.8); G.minutes += 10; say(`탕비실에서 커피 한 잔 얻어 마셨다. (스태미나 +${r.sta} · 오늘 잔여 ${r.left}잔)`, 2.5); });
 
 // ================= 초아 디지털단지 (town.js segment 'digital') =================
 // 지식산업센터: a wide glass slab over a stone podium, a core strip with the name down it, a car park ramp at the side

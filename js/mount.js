@@ -1387,8 +1387,8 @@ PLACE_ACT.build.lookout = () => ['감시원에게 말 걸기', () => {
 Object.assign(PLACE_ACT.prop, {
   trailmap: ['안내도 보기', () => dialog('매봉산 등산 안내도', ['등산로 입구 → 매봉 계곡 (약수터) → 매봉 정상 812m', '정상 왕복 약 3시간. 일몰 1시간 전에는 하산하십시오.', '※ 등산로 외 출입 금지. 자연공원법에 따라 과태료가 부과됩니다.'])],
   airgun: ['신발 먼지 털기', () => say('치익. 에어건으로 신발과 바짓단의 흙을 털었다.', 2.5)],
-  spring: ['약수 마시기', () => fade(() => { G.minutes += 5; G.sta = Math.min(G.staMax, G.sta + 15); say('바가지로 약수를 떠 마셨다. 차고 달다. 스태미나 +15', 3); })],
-  mbench: ['앉아서 쉬기', () => fade(() => { G.minutes += 30; G.sta = G.staMax; say('산바람을 쐬며 30분 쉬었다.' + calmMsg(relax(3))); })],
+  spring: ['약수 마시기', () => fade(() => { const r = restRecover(18, 0, 'spring', 3); if (!r.ok) return say('배가 출렁거릴 만큼 약수를 마셨다(오늘 3/3회). 내일 또 마시자.', 2.8); G.minutes += 5; say(`바가지로 약수를 떠 마셨다. 차고 달다. (스태미나 +${r.sta} · 오늘 잔여 ${r.left}회)`, 3); })],
+  mbench: ['앉아서 쉬기', () => fade(() => { G.minutes += 30; const r = restRecover(30, 3); say(`산바람을 쐬며 30분 쉬었다. (스태미나 +${r.sta})` + calmMsg(r.calm)); })],
   nogo: ['안내판 읽기', () => say('"이 앞은 등산로가 아닙니다. 출입 시 과태료." 줄 너머로 희미한 짐승 길이 나 있다.', 4)],
   tcam: ['카메라 살펴보기', () => say('나무에 묶인 무인 카메라. 렌즈가 등산로 쪽을 보고 있다. 이쪽 숲 안은 안 비친다.', 3.5)],
   peak: ['정상석 사진 찍기', () => fade(() => { G.minutes += 15; say('휴대전화로 정상석 사진을 찍었다. 속이 후련하다.' + calmMsg(relax(6)), 3); })],
@@ -1406,7 +1406,7 @@ Object.assign(PLACE_ACT.prop, {
       fade(() => { G.minutes += 45; if (typeof Combat !== 'undefined') Combat.resetArea('huntground', G.minutes, true); say('숲 안쪽 새 발자국을 더듬었다. 어딘가 기척이 느껴진다.', 3); });
     }];
   },
-  cairn: ['돌탑에 돌 얹고 쉬기', () => fade(() => { G.minutes += 15; G.sta = G.staMax; say('심마니 터 돌탑에 작은 돌을 하나 얹고 숨을 돌렸다.' + calmMsg(relax(5)), 3); })],
+  cairn: ['돌탑에 돌 얹고 쉬기', () => fade(() => { G.minutes += 15; const r = restRecover(35, 5); say(`심마니 터 돌탑에 작은 돌을 하나 얹고 숨을 돌렸다. (스태미나 +${r.sta})` + calmMsg(r.calm), 3); })],
 });
 
 // ---------- herb patches (12-11) ----------

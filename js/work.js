@@ -11,25 +11,85 @@
 const SKILLS = [['serve', '접객'], ['cook', '조리'], ['carry', '운반'], ['drive', '운전'], ['sales', '영업'], ['coding', '개발'], ['finance', '재테크'], ['medical', '의학']];
 const SKILL_NAME = Object.fromEntries(SKILLS);
 const CERTS = [
-  { id: 'barista',   name: '서비스·바리스타 2급', fee: 50000,  req: { stats: { cha: 8 }, skills: { serve: 15 } },           desc: '카페 시급 +15% · 초아 백화점 지원 필수 자격' },
-  { id: 'office',    name: '컴퓨터활용능력 1급',   fee: 80000,  req: { stats: { int: 10 }, study: 8 },                       desc: '달빛게임즈 · 사무직 취업 필수 자격' },
-  { id: 'devcert',   name: '정보처리기사',         fee: 150000, req: { stats: { int: 15 }, study: 20, skills: { coding: 20 } }, desc: '달빛게임즈 시니어 승급 (시급 +30%)' },
-  { id: 'nuc',       name: '원전안전기사',         fee: 220000, req: { stats: { int: 16, con: 12 }, study: 30 },              desc: '바람곶 원자력발전소 제어실 취업 필수 자격' },
-  { id: 'nurse_lic', name: '간호사 면허',          fee: 180000, req: { stats: { int: 14, cha: 11 }, study: 20 },              desc: '초아 연합병원 간호사 취업 · 병원 진료/해독 50% 할인' },
-  { id: 'doc_lic',   name: '의사 면허 (전문의)',   fee: 500000, req: { stats: { int: 20, con: 14 }, study: 48, skills: { medical: 40 }, cert: 'nurse_lic' }, desc: '초아 연합병원 전문의 (초아동 최고 시급 ₩95,000/h!)' },
+  { id: 'barista',   name: '서비스·바리스타 2급', fee: 80000,  req: { stats: { cha: 10, dex: 9 }, skills: { serve: 28 }, study: 6 },
+    exam: { q: 6, pass: 65, diff: 1, sec: 28, subjects: ['추출이론', '고객응대', '위생관리', '원두배전', '서비스매너', '매장운영'] },
+    desc: '카페 시급 +15% · 초아 백화점 지원 필수 자격 (합격 65점)' },
+  { id: 'office',    name: '컴퓨터활용능력 1급',   fee: 120000, req: { stats: { int: 12, dex: 10 }, study: 16 },
+    exam: { q: 7, pass: 68, diff: 2, sec: 30, subjects: ['스프레드시트', '데이터베이스', '함수실무', '매크로', '문서자동화', '시스템기초', '전산실무'] },
+    desc: '달빛게임즈 · 사무직 취업 필수 자격 (합격 68점)' },
+  { id: 'devcert',   name: '정보처리기사',         fee: 220000, req: { stats: { int: 17 }, study: 34, skills: { coding: 35 }, cert: 'office' },
+    exam: { q: 8, pass: 72, diff: 3, sec: 32, subjects: ['자료구조', '운영체제', '네트워크', 'SQL최적화', '소프트웨어공학', '정보보안', '알고리즘', '시스템설계'] },
+    desc: '달빛게임즈 시니어 승급 (시급 +30% · 합격 72점)' },
+  { id: 'nurse_lic', name: '간호사 면허',          fee: 260000, req: { stats: { int: 16, con: 13, dex: 11 }, study: 34 },
+    exam: { q: 8, pass: 72, diff: 3, sec: 32, subjects: ['성인간호학', '기본간호학', '응급처치', '약리학', '감염관리', '해부생리', '병동실무', '의료법규'] },
+    desc: '초아 연합병원 간호사 취업 · 진료/해독 50% 할인 (합격 72점)' },
+  { id: 'nuc',       name: '원전안전기사',         fee: 350000, req: { stats: { int: 19, con: 15 }, study: 48, skills: { coding: 30 }, cert: 'office' },
+    exam: { q: 10, pass: 76, diff: 4, sec: 36, subjects: ['원자로이론', '방사선방호', '열수력학', '비상제어', '계측공학', '원자력법규', '냉각계통', '사고대응', '노심관리', '안전평가'] },
+    desc: '바람곶 원자력발전소 제어실 취업 필수 자격 (합격 76점)' },
+  { id: 'doc_lic',   name: '의사 면허 (전문의)',   fee: 750000, req: { stats: { int: 23, con: 16, dex: 14 }, study: 68, skills: { medical: 55 }, cert: 'nurse_lic' },
+    exam: { q: 12, pass: 80, diff: 5, sec: 42, subjects: ['내과학', '외과학', '응급의학', '임상약리', '영상판독', '중환자의학', '신경학', '병리학', '감염내과', '심장내과', '수술실무', '의료윤리'] },
+    desc: '초아 연합병원 전문의 (최고 시급 ₩95,000/h · 합격 80점)' },
 ];
 const hasCert = id => !!(G.certs && G.certs.includes(id));
+function certFeeOf(C) {
+  return Math.round(C.fee * (typeof hasSynergy === 'function' && hasSynergy('syn_scholar') ? 0.6 : 1));
+}
 function takeCert(id) {
   const C = CERTS.find(c => c.id === id); if (!C) return;
-  if (hasCert(id)) return flash('이미 취득한 자격증이다.');
+  const tell = m => { if (G.ui && G.ui.kind === 'phone') flash(m); else say(m, 3.2); };
+  if (hasCert(id)) return tell('이미 취득한 자격증이다.');
+  if (G.inside !== 'library') return tell('자격증 시험은 초아 시립도서관 내 [자격증 시험장]에서 직접 응시해야 합니다! (09~22시)');
+  const hr = (G.minutes / 60) % 24;
+  if (hr < 9 || hr >= 22) return tell('시험장 운영 시간(09~22시)이 끝났다. 내일 다시 응시하자.');
   const miss = unmet(C.req);
-  if (miss.length) return flash(`조건 부족: ${miss[0]}`);
-  const fee = Math.round(C.fee * (typeof hasSynergy === 'function' && hasSynergy('syn_scholar') ? 0.6 : 1));
-  if (G.money < fee) return flash(`응시료 ${fmtMoney(fee)}이 모자라다.`);
-  G.money -= fee; G.minutes += 60; G.sta = Math.max(0, G.sta - 15);
-  G.certs = G.certs || []; G.certs.push(id);
-  flash(`합격! [${C.name}] 취득 완료!`);
-  say(`축하합니다! [${C.name}] 자격증을 취득했습니다.`, 4);
+  if (miss.length) return tell(`응시 자격 부족: ${miss.join(', ')}`);
+  if (G.stress >= 90) return tell('스트레스가 극심해(90↑) 시험에 집중할 수 없다. 휴식 후 응시하자.');
+  if (G.sta < 22) return tell('스태미나가 부족하다(22 이상 필요). 컨디션을 챙기고 응시하자.');
+  const fee = certFeeOf(C);
+  if (G.money < fee) return tell(`응시료 ${fmtMoney(fee)}이 모자라다.`);
+  G.ui = null;
+  startMini('exam', `자격 검정 시험장 · ${C.name}`, null, (_g, U) => {
+    fade(() => {
+      G.money = Math.max(0, G.money - fee);
+      G.minutes += 90;
+      G.sta = clamp(G.sta - 22, 0, staMaxOf());
+      const score = Math.round((U.acc || 0) * 100);
+      const passed = score >= C.exam.pass;
+      if (passed) {
+        G.certs = G.certs || [];
+        if (!G.certs.includes(id)) G.certs.push(id);
+        addStress(-8);
+        dialog('자격 검정 시험 감독관', [
+          `채점 완료! 최종 성적 ${score}점 (합격 기준 ${C.exam.pass}점) — 정식 합격입니다!`,
+          `축하합니다. [${C.name}] 자격증이 발급되었습니다.`,
+        ]);
+        say(`🎉 [${C.name}] 합격! (${score}점 / 기준 ${C.exam.pass}점)`, 5);
+      } else {
+        addStress(12);
+        G.study = Math.round(((G.study || 0) + 0.5) * 10) / 10;
+        dialog('자격 검정 시험 감독관', [
+          `채점 결과 ${score}점으로 합격 기준(${C.exam.pass}점)에 아쉽게 미달했습니다.`,
+          `응시료(${fmtMoney(fee)})는 반환되지 않습니다. 실전 감각은 조금 익혔으니(공부 +0.5회) 더 준비해 재도전하세요.`,
+        ]);
+        say(`[${C.name}] 불합격 (${score}점 / 기준 ${C.exam.pass}점) · 공부 +0.5회`, 4.5);
+      }
+    });
+  }, 1, { cert: C, fee });
+}
+function openExamHall() {
+  const hr = (G.minutes / 60) % 24;
+  if (hr < 9 || hr >= 22) return say('자격증 시험장 운영 시간(09~22시)이 끝났다. 내일 다시 오자.', 3);
+  choose('국가·공인 자격증 시험장 · 응시 종목 선택', CERTS.map(C => {
+    const own = hasCert(C.id);
+    const miss = unmet(C.req);
+    const fee = certFeeOf(C);
+    return {
+      label: own ? `✓ ${C.name} (취득 완료)` : `${C.name} · 합격 ${C.exam.pass}점 (${C.exam.q}문항)`,
+      sub: own ? C.desc : (miss.length ? `조건 부족: ${miss.join(' · ')}` : `응시 가능! 응시료 ${fmtMoney(fee)} · 90분 · STA -22 · 실전 시험 미니게임`),
+      price: 0,
+      run: () => takeCert(C.id),
+    };
+  }));
 }
 const GRADES = { rough: ['대충', 0.5], C: ['C', 0.6], B: ['B', 0.85], A: ['A', 1], S: ['S', 1.2] }; // 12-11: lowered so shift work isn't easier than hauling
 const gradeLine = () => ['C', 'B', 'A', 'S'].map(g => `${g} ×${GRADES[g][1]}`).join(' · ');
@@ -60,17 +120,24 @@ const workMul = J => statMul(J.stats) * skillMul(J.skill)
   * (G.startLoc === 'st_shop' && ['cafe', 'burger', 'dept'].includes(J.id) ? 1.15 : 1)
   * (typeof hasAffPassive === 'function' && J.id === 'cafe' && hasAffPassive('cafe') ? 1.10 : 1)
   * (typeof codexIncomeMul === 'function' ? codexIncomeMul() : 1)
+  * (typeof restedInfo === 'function' ? restedInfo().payMul : 1)
   * (typeof hasTrait === 'function' ? (hasTrait('pw_aura') ? 1.18 : 1) * (hasTrait('tie_grey') ? 1.10 : 1) * (hasTrait('vow_pacifist') ? 1.08 : 1) * (hasTrait('vow_analog') && (J.id === 'site' || J.id === 'rider') ? 1.10 : 1) : 1);
 const round1000 = n => Math.max(1000, Math.round(n / 1000) * 1000), round500 = n => Math.max(500, Math.round(n / 500) * 500);
 const mulText = m => `×${m.toFixed(2)}`;
 // how much a meal calms you down: the dearer, the more (김밥 3, 찌개 6, 파스타 10, 스테이크 17). Medicine doesn't.
 const calmOf = it => (it.cat === 'use' && (it.hp || it.sta) && !it.med ? Math.min(18, Math.round(2 + (it.price || 0) / 2000)) : 0);
 
-function gainSkill(s, v) { const a = G.skill[s]; G.skill[s] = Math.min(100, a + v); return Math.floor(G.skill[s]) - Math.floor(a); }
+function gainSkill(s, v) {
+  const mul = typeof restedInfo === 'function' ? restedInfo().xpMul : 1;
+  const a = G.skill[s] || 0;
+  G.skill[s] = Math.min(100, a + v * mul);
+  return Math.floor(G.skill[s]) - Math.floor(a);
+}
 const STAT_NEED = v => (v < 10 ? 4 : v < 15 ? 9 : v < 20 ? 18 : v < 25 ? 30 : 48); // smooth long-term progression up to STAT_MAX = 30!
 function train(k, h) { // returns how many points went up
   if (k === 'luk') return 0;
-  G.xp[k] = (G.xp[k] || 0) + h; let up = 0;
+  const mul = typeof restedInfo === 'function' ? restedInfo().xpMul : 1;
+  G.xp[k] = (G.xp[k] || 0) + h * mul; let up = 0;
   while (G.stats[k] < STAT_MAX && G.xp[k] >= STAT_NEED(G.stats[k])) { G.xp[k] -= STAT_NEED(G.stats[k]); G.stats[k]++; up++; }
   return up;
 }
@@ -80,8 +147,12 @@ const upText = ups => ups.filter(([, n]) => n > 0).map(([k, n]) => ` · ${STAT_N
 function shiftOptions(id) {
   const J = JOBS[id];
   const b = BUILDINGS.find(q => q.inside === id || q.id === id);
-  const closeH = (b && b.open) ? b.open[1] : (J.open ? J.open[1] : 24);
-  const left = J.open && J.open[0] === 0 && J.open[1] === 24 ? 24 : (((closeH - G.minutes / 60) % 24 + 24) % 24);
+  const openRange = (b && b.open) ? b.open : (J.open || [0, 24]);
+  const [openH, closeH] = openRange;
+  const hr = (G.minutes / 60) % 24;
+  const allDay = openH === 0 && closeH === 24;
+  if (!allDay && !isOpen({ open: openRange }, hr)) return [];
+  const left = allDay ? 24 : (openH <= closeH ? (closeH - hr) : (hr >= openH ? (24 - hr + closeH) : (closeH - hr)));
   const m = workMul(J);
   return [2, 4, 6].filter(n => n <= left).map(n => {
     const rounds = MINI[J.game].timed ? 1 : (J.game === 'study' ? Math.min(3, Math.ceil(n / 2)) : Math.min(4, Math.ceil(n * 0.7)));
@@ -91,7 +162,7 @@ function shiftOptions(id) {
       run: () => {
         if (G.sta < n * 9) return say('너무 지쳐서 일할 수 없다. 좀 쉬고 오자.', 3);
         const M = MINI[J.game];
-        startMini(J.game, `${J.place} · ${n}시간`, J.skill, g => finishShift(id, n, g), rounds, M.timed ? { dur: Math.min(32, n * M.SEC_PER_HOUR) } : {});
+        startMini(J.game, `${J.place} · ${n}시간`, J.skill, g => finishShift(id, n, g), rounds, M.timed ? { dur: Math.min(32, n * M.SEC_PER_HOUR) } : { isDoctor: id === 'doctor' });
       },
     };
   });
@@ -369,6 +440,312 @@ const MINI = {
       T(c, `핵심 원 ${U.gold} / ${Math.floor(U.n / 4)}`, gx, y + 240, 11, UIC.dim, 500);
     },
   },
+  medical: {
+    // 병동 처치 · 활력징후 체크 (간호사 / 전문의 전용 — 커피 샷 맞추기 제거!)
+    title: '병동 진료 · 처치', roundLabel: '회진', how: '심전도 처치 커서가 녹색 정상 구간에 들어올 때 정확히 눌러 환자를 처치하세요.', rough: '대충 하기 · ×0.5',
+    info: U => `지능 ${statOf('int')} · 의학 ${Math.floor(typeof skillOf === 'function' ? skillOf('medical') : (G.skill.medical || 0))}  ·  ${U.isDoctor ? '전문의 정밀 처치 모드' : '병동 활력징후 처치'} (${U.rounds}회진)`,
+    key: () => '처치하기',
+    CASES: [
+      ['수액 점적 조절', 'HR 76', 'SpO₂ 99%', 'BP 118/76'],
+      ['혈압·맥박 안정화', 'HR 94', 'SpO₂ 97%', 'BP 138/88'],
+      ['정맥 투약 처치', 'HR 82', 'SpO₂ 98%', 'BP 122/80'],
+      ['응급 심전도 판독', 'HR 108', 'SpO₂ 95%', 'BP 144/92'],
+      ['수술 후 회복 체크', 'HR 70', 'SpO₂ 99%', 'BP 114/74'],
+    ],
+    init(U) {
+      const pool = MINI.medical.CASES;
+      const o = Math.floor(Math.random() * pool.length);
+      U.cases = [0, 1, 2].map(i => {
+        const c0 = pool[(o + i) % pool.length];
+        const tgt = 0.24 + Math.random() * 0.52;
+        const baseSpd = (U.isDoctor ? 0.92 : 0.72) + i * 0.14;
+        return { name: c0[0], hr: c0[1], spo2: c0[2], bp: c0[3], tgt, spd: baseSpd, pos: Math.random() < 0.5 ? 0.05 : 0.95, dir: 1, done: false, sc: 0 };
+      });
+      U.cases.forEach(cs => { cs.dir = cs.pos < 0.5 ? 1 : -1; });
+      Object.assign(U, { i: 0, el: 0, wait: 0, pop: null, acc: 0 });
+    },
+    win(U) {
+      const mSk = typeof skillOf === 'function' ? skillOf('medical') : (G.skill.medical || 0);
+      const k = judgeMul('medical') * (U.isDoctor ? 0.90 : 1.0);
+      const perf = clamp((0.042 + statOf('int') * 0.0014 + mSk * 0.0003) * k, 0.032, 0.085);
+      const good = clamp(perf * 2.1, 0.075, 0.17);
+      const ok = clamp(perf * 3.2, 0.12, 0.25);
+      return [perf, good, ok];
+    },
+    step(U, dt, hit) {
+      U.el += dt;
+      if (U.wait > 0) { U.wait -= dt; return U.wait <= 0 && U.i >= U.cases.length; }
+      const cs = U.cases[U.i];
+      cs.pos += cs.dir * cs.spd * dt;
+      if (cs.pos >= 1) { cs.pos = 1; cs.dir = -1; }
+      else if (cs.pos <= 0) { cs.pos = 0; cs.dir = 1; }
+      U.say = `환자 ${U.i + 1}/3 · ${cs.name} — 녹색 구간에서 누르기`;
+      if (hit) {
+        const d = Math.abs(cs.pos - cs.tgt), [wp, wg, wo] = MINI.medical.win(U);
+        let sc, txt, col;
+        if (d <= wp) { sc = 1; txt = 'PERFECT'; col = UIC.good; U.shakeT = now; }
+        else if (d <= wg) { sc = 0.78; txt = 'GOOD'; col = '#86c5ff'; }
+        else if (d <= wo) { sc = 0.45; txt = 'OK'; col = UIC.accent; }
+        else { sc = 0.12; txt = '처치 지연'; col = UIC.bad; }
+        cs.sc = sc; cs.done = true;
+        U.pop = { txt, col, t: U.el };
+        U.i++; U.wait = 0.36;
+        U.acc = U.cases.reduce((n, q) => n + q.sc, 0) / U.cases.length;
+      }
+      return false;
+    },
+    draw(c, U, x, y, w, h) {
+      const cur = U.cases[Math.min(U.i, U.cases.length - 1)];
+      // Left: matte hospital vital-sign ECG monitor
+      const mx = x + 12, my = y + 18, mw = 230, mh = 148;
+      RR(c, mx, my, mw, mh, 6, '#141c24');
+      c.strokeStyle = 'rgba(110,200,165,0.35)'; c.lineWidth = 1.2;
+      c.beginPath(); c.roundRect(mx + 0.5, my + 0.5, mw - 1, mh - 1, 6); c.stroke();
+      T(c, U.isDoctor ? 'CLINICAL MONITOR · MD' : 'WARD MONITOR · RN', mx + 12, my + 16, 10, '#6ec8a0', 700, 'left');
+      T(c, `${Math.min(3, U.i + 1)} / 3`, mx + mw - 12, my + 16, 10.5, UIC.dim, 700, 'right');
+      // Subtle grid + scrolling ECG trace
+      for (let gx = mx + 20; gx < mx + mw - 10; gx += 24) R(c, gx, my + 28, 1, 66, 'rgba(110,200,165,0.08)');
+      for (let gy = my + 34; gy < my + 94; gy += 18) R(c, mx + 10, gy, mw - 20, 1, 'rgba(110,200,165,0.08)');
+      c.save(); c.strokeStyle = '#62d49a'; c.lineWidth = 1.8; c.beginPath();
+      for (let px = 0; px <= mw - 24; px += 4) {
+        const ph = ((px / 54) - U.el * 1.6) % 1;
+        const p0 = ph < 0 ? ph + 1 : ph;
+        let dy = 0;
+        if (p0 > 0.44 && p0 < 0.48) dy = 6;
+        else if (p0 >= 0.48 && p0 < 0.52) dy = -22;
+        else if (p0 >= 0.52 && p0 < 0.56) dy = 10;
+        else if (p0 >= 0.62 && p0 < 0.72) dy = -5 * Math.sin((p0 - 0.62) / 0.10 * Math.PI);
+        const sx = mx + 12 + px, sy = my + 66 + dy;
+        if (px === 0) c.moveTo(sx, sy); else c.lineTo(sx, sy);
+      }
+      c.stroke(); c.restore();
+      // Vital badges
+      R(c, mx + 10, my + 102, mw - 20, 1, 'rgba(255,255,255,0.10)');
+      T(c, cur.hr, mx + 14, my + 120, 11.5, '#78e0a8', 700, 'left');
+      T(c, cur.spo2, mx + mw / 2, my + 120, 11.5, '#86c5ff', 700);
+      T(c, cur.bp, mx + mw - 14, my + 120, 11, '#e8c268', 700, 'right');
+      T(c, cur.name, mx + 14, my + 140, 11, UIC.text, 600, 'left');
+
+      // Right: Patient treatment queue (hidden on end screen so grade panel sits cleanly on right)
+      const rx = mx + mw + 20, rw = w - (rx - x) - 10;
+      if (U.phase !== 'end') {
+        U.cases.forEach((cs, idx) => {
+          const cy = my + idx * 32;
+          const act = idx === U.i;
+          RR(c, rx, cy, rw, 26, 5, act ? 'rgba(110,200,165,0.18)' : 'rgba(255,255,255,0.05)');
+          if (act) { c.strokeStyle = '#6ec8a0'; c.lineWidth = 1.2; c.beginPath(); c.roundRect(rx + 0.5, cy + 0.5, rw - 1, 25, 5); c.stroke(); }
+          T(c, `${idx + 1}. ${cs.name}`, rx + 10, cy + 13.5, 11.5, cs.done ? UIC.dim : act ? '#ffffff' : UIC.dim, 600, 'left');
+          if (cs.done) T(c, `${Math.round(cs.sc * 100)}%`, rx + rw - 10, cy + 13.5, 11, cs.sc >= 0.75 ? UIC.good : UIC.accent, 700, 'right');
+        });
+      }
+
+      // Calibration bar at bottom
+      const bx = x + 16, bw = U.phase === 'end' ? mw : (w - 32), by = y + h - 40, bh = 24;
+      RR(c, bx, by, bw, bh, 6, '#18202a');
+      const [wp, wg] = MINI.medical.win(U);
+      const gx0 = bx + clamp(cur.tgt - wg, 0, 1) * bw, gx1 = bx + clamp(cur.tgt + wg, 0, 1) * bw;
+      const px0 = bx + clamp(cur.tgt - wp, 0, 1) * bw, px1 = bx + clamp(cur.tgt + wp, 0, 1) * bw;
+      RR(c, gx0, by + 2, Math.max(4, gx1 - gx0), bh - 4, 3, 'rgba(98,212,154,0.28)');
+      RR(c, px0, by + 2, Math.max(4, px1 - px0), bh - 4, 3, 'rgba(98,212,154,0.68)');
+      const cx0 = bx + cur.pos * bw;
+      RR(c, cx0 - 3, by - 4, 6, bh + 8, 2, '#f4f7fb');
+      miniPop(c, U, rx + rw / 2, my + 132);
+    },
+  },
+  sales: {
+    // 초아 백화점 명품관 VIP 응대 · 상품 큐레이션 (커피 샷 맞추기 제거!)
+    title: 'VIP 응대 · 큐레이션', roundLabel: '응대', how: '고객의 눈빛이 머무는 황금 타이밍 구간에 맞춰 명품 상품을 제안하세요.', rough: '대충 하기 · ×0.5',
+    info: U => `매력 ${statOf('cha')} · 영업 ${Math.floor(typeof skillOf === 'function' ? skillOf('sales') : (G.skill.sales || 0))}  ·  VIP 고객 3명 응대 (${U.rounds}라운드)`,
+    key: () => '상품 제안',
+    ITEMS_VIP: [
+      ['스위스 오토매틱 시계', 'VIP 기념일 선물'],
+      ['시그니처 니치 향수', '트렌드 신상품 문의'],
+      ['이탈리아 캐시미어 코트', '겨울 시즌 아우터'],
+      ['수제 가죽 브리프케이스', '임원 승진 선물'],
+      ['리미티드 실크 스카프', '포장·스타일링 요청'],
+    ],
+    init(U) {
+      const pool = MINI.sales.ITEMS_VIP, o = Math.floor(Math.random() * pool.length);
+      U.guests = [0, 1, 2].map(i => {
+        const g0 = pool[(o + i) % pool.length];
+        return { item: g0[0], need: g0[1], tgt: 0.22 + Math.random() * 0.56, spd: 0.70 + i * 0.15, pos: i % 2 ? 0.96 : 0.04, dir: i % 2 ? -1 : 1, done: false, sc: 0 };
+      });
+      Object.assign(U, { i: 0, el: 0, wait: 0, pop: null, acc: 0 });
+    },
+    win() {
+      const sSk = typeof skillOf === 'function' ? skillOf('sales') : (G.skill.sales || 0);
+      const k = judgeMul('sales');
+      const perf = clamp((0.044 + statOf('cha') * 0.0014 + sSk * 0.0003) * k, 0.034, 0.088);
+      return [perf, clamp(perf * 2.1, 0.08, 0.17), clamp(perf * 3.2, 0.12, 0.26)];
+    },
+    step(U, dt, hit) {
+      U.el += dt;
+      if (U.wait > 0) { U.wait -= dt; return U.wait <= 0 && U.i >= U.guests.length; }
+      const g = U.guests[U.i];
+      g.pos += g.dir * g.spd * dt;
+      if (g.pos >= 1) { g.pos = 1; g.dir = -1; }
+      else if (g.pos <= 0) { g.pos = 0; g.dir = 1; }
+      U.say = `VIP 고객 ${U.i + 1}/3 · ${g.item} — 황금 구간에서 제안`;
+      if (hit) {
+        const d = Math.abs(g.pos - g.tgt), [wp, wg, wo] = MINI.sales.win();
+        let sc, txt, col;
+        if (d <= wp) { sc = 1; txt = 'PERFECT'; col = '#f0c868'; U.shakeT = now; }
+        else if (d <= wg) { sc = 0.78; txt = 'GOOD'; col = '#86c5ff'; }
+        else if (d <= wo) { sc = 0.45; txt = 'OK'; col = UIC.accent; }
+        else { sc = 0.12; txt = '응대 미흡'; col = UIC.bad; }
+        g.sc = sc; g.done = true;
+        U.pop = { txt, col, t: U.el };
+        U.i++; U.wait = 0.36;
+        U.acc = U.guests.reduce((n, q) => n + q.sc, 0) / U.guests.length;
+      }
+      return false;
+    },
+    draw(c, U, x, y, w, h) {
+      const cur = U.guests[Math.min(U.i, U.guests.length - 1)];
+      const cx = x + 14, cy = y + 18, cw = U.phase === 'end' ? w - 180 : w - 28;
+      // Boutique VIP request card
+      RR(c, cx, cy, cw, 78, 7, '#1c202a');
+      c.strokeStyle = 'rgba(232,196,124,0.34)'; c.lineWidth = 1.2;
+      c.beginPath(); c.roundRect(cx + 0.5, cy + 0.5, cw - 1, 77, 7); c.stroke();
+      T(c, `VIP SALON · 고객 ${Math.min(3, U.i + 1)} / 3`, cx + 16, cy + 20, 10.5, '#e8c268', 700, 'left');
+      T(c, cur.item, cx + 16, cy + 44, 16, '#ffffff', 700, 'left');
+      T(c, cur.need, cx + 16, cy + 64, 11.5, UIC.dim, 500, 'left');
+      // Score pills on top-right (active play only)
+      if (U.phase !== 'end') U.guests.forEach((g, idx) => {
+        const px = cx + cw - 16 - (2 - idx) * 56;
+        RR(c, px - 46, cy + 18, 48, 42, 6, g.done ? 'rgba(232,196,124,0.16)' : idx === U.i ? 'rgba(255,255,255,0.10)' : 'rgba(255,255,255,0.04)');
+        T(c, `#${idx + 1}`, px - 22, cy + 31, 10, UIC.dim, 600);
+        T(c, g.done ? `${Math.round(g.sc * 100)}` : idx === U.i ? '응대' : '대기', px - 22, cy + 49, 11.5, g.done ? (g.sc >= 0.75 ? UIC.good : UIC.accent) : '#ffffff', 700);
+      });
+      // Golden timing gauge
+      const bx = x + 16, bw = U.phase === 'end' ? cw : (w - 32), by = y + h - 54, bh = 26;
+      T(c, 'VIP 최적 제안 타이밍', bx, by - 14, 11, UIC.dim, 600, 'left');
+      RR(c, bx, by, bw, bh, 6, '#181c26');
+      const [wp, wg] = MINI.sales.win();
+      const gx0 = bx + clamp(cur.tgt - wg, 0, 1) * bw, gx1 = bx + clamp(cur.tgt + wg, 0, 1) * bw;
+      const px0 = bx + clamp(cur.tgt - wp, 0, 1) * bw, px1 = bx + clamp(cur.tgt + wp, 0, 1) * bw;
+      RR(c, gx0, by + 2, Math.max(4, gx1 - gx0), bh - 4, 3, 'rgba(232,196,124,0.28)');
+      RR(c, px0, by + 2, Math.max(4, px1 - px0), bh - 4, 3, 'rgba(240,204,104,0.75)');
+      const cx0 = bx + cur.pos * bw;
+      RR(c, cx0 - 3, by - 4, 6, bh + 8, 2, '#ffffff');
+      miniPop(c, U, x + w / 2, y + 124);
+    },
+  },
+  exam: {
+    // 국가·공인 자격증 시험장 · OMR 실전 시험 (대충 하기 불가 · 실제 커트라인 합불!)
+    title: '국가·공인 자격 시험', noRough: true,
+    how: '제한 시간 안에 OMR 정답 구간을 정확히 마킹하세요. 커트라인 미달 시 불합격(응시료 미반환)!',
+    info: U => `응시 종목: ${U.cert.name} · ${U.cert.exam.q}문항 · 합격 기준 ${U.cert.exam.pass}점 · 응시료 ${fmtMoney(U.fee)}`,
+    key: () => 'OMR 마킹',
+    init(U) {
+      const E = U.cert.exam;
+      const subs = E.subjects || ['전공필기'];
+      U.qs = Array.from({ length: E.q }, (_, i) => ({
+        sub: subs[i % subs.length],
+        tgt: 0.18 + Math.random() * 0.64,
+        spd: 0.62 + E.diff * 0.11 + (i / E.q) * 0.22,
+        pos: i % 2 ? 0.96 : 0.04,
+        dir: i % 2 ? -1 : 1,
+        done: false, sc: 0, mark: '',
+      }));
+      Object.assign(U, { i: 0, el: 0, left: E.sec, dur: E.sec, wait: 0, pop: null, acc: 0 });
+    },
+    win(U) {
+      const d = U.cert.exam.diff;
+      const intBonus = Math.max(0, statOf('int') - 10) * 0.0014;
+      const base = clamp(0.056 - d * 0.0045 + intBonus, 0.028, 0.072) * judgeMul('study');
+      return [base, clamp(base * 2.0, 0.062, 0.145), clamp(base * 3.0, 0.095, 0.21)];
+    },
+    step(U, dt, hit) {
+      U.el += dt;
+      U.left = Math.max(0, U.left - dt);
+      if (U.left <= 0) {
+        U.acc = U.qs.reduce((n, q) => n + q.sc, 0) / U.qs.length;
+        return true;
+      }
+      if (U.wait > 0) { U.wait -= dt; return U.wait <= 0 && U.i >= U.qs.length; }
+      const q = U.qs[U.i];
+      q.pos += q.dir * q.spd * dt;
+      if (q.pos >= 1) { q.pos = 1; q.dir = -1; }
+      else if (q.pos <= 0) { q.pos = 0; q.dir = 1; }
+      U.say = `문항 ${U.i + 1}/${U.qs.length} [${q.sub}] · 합격 기준 ${U.cert.exam.pass}점`;
+      if (hit) {
+        const dist = Math.abs(q.pos - q.tgt), [wp, wg, wo] = MINI.exam.win(U);
+        let sc, txt, col, mk;
+        if (dist <= wp) { sc = 1; txt = '정확 마킹!'; col = UIC.good; mk = 'P'; U.shakeT = now; }
+        else if (dist <= wg) { sc = 0.78; txt = '정답'; col = '#86c5ff'; mk = 'G'; }
+        else if (dist <= wo) { sc = 0.48; txt = '부분점수'; col = UIC.accent; mk = 'O'; }
+        else { sc = 0; txt = '오답'; col = UIC.bad; mk = 'X'; }
+        q.sc = sc; q.done = true; q.mark = mk;
+        U.pop = { txt, col, t: U.el };
+        U.i++; U.wait = 0.24;
+        U.acc = U.qs.reduce((n, item) => n + item.sc, 0) / U.qs.length;
+      }
+      return false;
+    },
+    draw(c, U, x, y, w, h) {
+      const cur = U.qs[Math.min(U.i, U.qs.length - 1)];
+      const ex = U.cert.exam;
+      // Top timer bar
+      const tw = w - 24, tf = clamp(U.left / U.dur, 0, 1);
+      RR(c, x + 12, y + 2, tw, 6, 3, 'rgba(255,255,255,0.14)');
+      RR(c, x + 12, y + 2, Math.max(4, tw * tf), 6, 3, U.left < 6 ? UIC.bad : '#86c5ff');
+      T(c, `남은 시간 ${Math.ceil(U.left)}초`, x + w - 12, y + 18, 11.5, U.left < 6 ? UIC.bad : UIC.dim, 700, 'right');
+      const liveScore = Math.round(U.acc * 100);
+      T(c, `현재 환산 ${liveScore}점 / 합격 기준 ${ex.pass}점`, x + 12, y + 18, 11.5, liveScore >= ex.pass ? UIC.good : UIC.text, 700, 'left');
+
+      // Left: Matte OMR Answer Sheet card
+      const ox = x + 12, oy = y + 32, ow = 196, oh = 132;
+      RR(c, ox, oy, ow, oh, 6, '#e6e2d8');
+      R(c, ox, oy, ow, 20, '#2a3448');
+      T(c, 'OMR 답안 카드', ox + ow / 2, oy + 10.5, 10, '#eef2f8', 700);
+      const rows = Math.ceil(U.qs.length / 2);
+      U.qs.forEach((q, idx) => {
+        const col = idx < rows ? 0 : 1, row = idx < rows ? idx : idx - rows;
+        const qx = ox + 10 + col * 92, qy = oy + 28 + row * 16;
+        T(c, String(idx + 1).padStart(2, '0'), qx, qy + 5, 9.5, idx === U.i ? '#1a2438' : '#646874', 700, 'left');
+        for (let b = 0; b < 4; b++) {
+          const bx0 = qx + 22 + b * 14, by0 = qy + 5;
+          const fill = q.done && b === (idx % 4)
+            ? (q.mark === 'P' ? '#2e8a5e' : q.mark === 'G' ? '#3a72b8' : q.mark === 'O' ? '#c89430' : '#c44a44')
+            : 'rgba(40,48,64,0.14)';
+          E(c, bx0, by0, 4.5, 4.5, fill);
+        }
+      });
+
+      // Right: Current Question Subject + Sweeping OMR Answer Bar (active play only; end screen owns right half!)
+      const rx = ox + ow + 18, rw = w - (rx - x) - 12;
+      if (U.phase !== 'end') {
+        RR(c, rx, oy, rw, 70, 6, '#1a202c');
+        c.strokeStyle = 'rgba(134,197,255,0.28)'; c.lineWidth = 1;
+        c.beginPath(); c.roundRect(rx + 0.5, oy + 0.5, rw - 1, 69, 6); c.stroke();
+        T(c, `제 ${Math.min(U.qs.length, U.i + 1)} 문항 / ${U.qs.length}`, rx + 14, oy + 18, 11, UIC.dim, 600, 'left');
+        T(c, cur.sub, rx + 14, oy + 44, 18, '#ffffff', 800, 'left');
+        T(c, `난이도 ${'★'.repeat(ex.diff)}`, rx + rw - 14, oy + 18, 10.5, '#e8c268', 700, 'right');
+
+        const bx = rx, bw = rw, by = oy + 92, bh = 28;
+        RR(c, bx, by, bw, bh, 6, '#141822');
+        const [wp, wg] = MINI.exam.win(U);
+        const gx0 = bx + clamp(cur.tgt - wg, 0, 1) * bw, gx1 = bx + clamp(cur.tgt + wg, 0, 1) * bw;
+        const px0 = bx + clamp(cur.tgt - wp, 0, 1) * bw, px1 = bx + clamp(cur.tgt + wp, 0, 1) * bw;
+        RR(c, gx0, by + 2, Math.max(4, gx1 - gx0), bh - 4, 3, 'rgba(134,197,255,0.30)');
+        RR(c, px0, by + 2, Math.max(4, px1 - px0), bh - 4, 3, 'rgba(98,212,154,0.76)');
+        const cx0 = bx + cur.pos * bw;
+        RR(c, cx0 - 3, by - 4, 6, bh + 8, 2, '#ffffff');
+        miniPop(c, U, rx + rw / 2, oy + 144);
+      }
+    },
+    end(c, U, x, y, w) {
+      const score = Math.round((U.acc || 0) * 100);
+      const pass = score >= U.cert.exam.pass;
+      const gx = x + w - 165;
+      T(c, pass ? '합격 (PASS)' : '불합격 (FAIL)', gx, y + 132, 34, pass ? UIC.good : UIC.bad, 800);
+      T(c, `최종 성적 ${score}점  /  합격 기준 ${U.cert.exam.pass}점`, gx, y + 174, 13.5, '#ffffff', 700);
+      const perfN = U.qs.filter(q => q.mark === 'P').length;
+      const okN = U.qs.filter(q => q.mark === 'G' || q.mark === 'O').length;
+      T(c, `정확 마킹 ${perfN} · 정답 ${okN} / 총 ${U.qs.length}문항`, gx, y + 200, 12, UIC.dim, 600);
+    },
+  },
 };
 // a judgement word that jumps out and settles (PERFECT bigger), drawn by each game where it happened
 function miniPop(c, U, x, y) {
@@ -381,8 +758,9 @@ const WORK_UI = {
   mini(U, I) {
     const dt = Math.min(0.05, now - U.last); U.last = now; const M = MINI[U.game];
     if (U.phase === 'intro') {
-      U.sel = cycle(U.sel, 2, I);
-      if (I.act) { if (U.sel === 0) { U.phase = 'play'; M.init(U); U.t0 = now; } else { G.ui = null; U.done('rough', U); } }
+      const nOpts = M.noRough ? 1 : 2;
+      U.sel = M.noRough ? 0 : cycle(U.sel, nOpts, I);
+      if (I.act) { if (U.sel === 0 || M.noRough) { U.phase = 'play'; M.init(U); U.t0 = now; } else { G.ui = null; U.done('rough', U); } }
       else if (I.cancel || I.menu) G.ui = null;
     } else if (U.phase === 'play') {
       if (I.cancel && M.canCancel && M.canCancel(U)) { G.ui = null; return; }
@@ -409,7 +787,8 @@ function drawMini(c, G, U, now) {
     const jk = U.skill && Object.keys(JOBS).find(k => JOBS[k].skill === U.skill), m = jk ? workMul(JOBS[jk]) : null;
     if (M.info) T(c, M.info(U), x + w / 2, y + 126, 12, UIC.dim, 500);
     else if (m) T(c, `내 배율 ${mulText(m)} (능력치 · ${SKILL_NAME[U.skill]} ${Math.floor(G.skill[U.skill])})  ·  ${U.rounds > 1 ? `${U.rounds}판 평균 · ` : ''}${gradeLine()}`, x + w / 2, y + 126, 12, UIC.dim, 500);
-    ['직접 하기', M.rough].forEach((s, i) => {
+    const introOpts = M.noRough ? ['시험 시작 (실전 응시)'] : ['직접 하기', M.rough];
+    introOpts.forEach((s, i) => {
       const ry = y + 160 + i * 56, sel = i === U.sel;
       if (sel) { RR(c, x + 120, ry, w - 240, 44, 5, rgba(UIC.frame, 0.75)); R(c, x + 120, ry + 10, 3, 24, UIC.accent); }
       T(c, s, x + w / 2, ry + 22, 16, sel ? UIC.text : UIC.dim, 600);
@@ -431,8 +810,9 @@ function drawMini(c, G, U, now) {
     hintRowHit(c, x + w - 20, fy, [[key('act'), '계속']], { '계속': I => { I.act = true; } });
   } else {
     uiHit(x + 16, y + 56, w - 32, h - 108, I => { I.act = true; });
-    T(c, U.gap > 0 ? `${U.accs.length}판 끝 · 정확도 ${Math.round(U.accs[U.accs.length - 1] * 100)}% · 다음 주문` : U.say || '', x + 24, fy + 0.5, 14, UIC.text, 600, 'left');
-    if (U.rounds > 1) T(c, `주문 ${Math.min(U.rounds, U.accs.length + (U.gap > 0 ? 0 : 1))} / ${U.rounds}`, x + w - 24, y + 72, 12, UIC.dim, 600, 'right');
+    const rLbl = M.roundLabel || '주문';
+    T(c, U.gap > 0 ? `${U.accs.length}판 끝 · 정확도 ${Math.round(U.accs[U.accs.length - 1] * 100)}% · 다음 ${rLbl}` : U.say || '', x + 24, fy + 0.5, 14, UIC.text, 600, 'left');
+    if (U.rounds > 1) T(c, `${rLbl} ${Math.min(U.rounds, U.accs.length + (U.gap > 0 ? 0 : 1))} / ${U.rounds}`, x + w - 24, y + 66, 11.5, UIC.dim, 600, 'right');
     const actLbl = M.key ? M.key(U) : U.game === 'study' ? '깨달음' : U.game === 'burger' ? '내려놓기' : '멈추기';
     const hints = [[key('act'), actLbl]];
     if (M.canCancel && M.canCancel(U)) hints.push([key('cancel'), '그만두기']);
@@ -494,13 +874,13 @@ PLACE_ACT.prop.matpile = p => (G.site.on && !G.site.carrying ? [`${LOADS[p.mat].
 }] : null);
 PLACE_ACT.prop.hoist = () => (G.site.on && G.site.carrying ? ['자재 내려놓기', () => {
   const S = G.site, m = S.carrying, pay = sitePay(m); S.carrying = false; S.trips++; S.earned += pay;
-  G.sta = clamp(G.sta - LOADS[m].sta + (hasTrait('back') ? 1 : 0), 0, G.staMax); addStress(0.4);
+  G.sta = clamp(G.sta - LOADS[m].sta + (hasTrait('back') ? 1 : 0), 0, staMaxOf()); addStress(0.4);
   const ups = [['carry', gainSkill('carry', m === 'rebar' ? 1.6 : 1.2)], ['str', train('str', m === 'rebar' ? 0.45 : 0.3)], ['con', train('con', 0.15)]];
   if (G.equip.head !== 'hardhat') {
     const risk = Math.max(0.035, 0.085 - statOf('luk') * 0.003); // ~7% at luk 5 without a hardhat!
     if (Math.random() < risk) {
       const J = G.jobs.site || (G.jobs.site = { shifts: 0, earned: 0 });
-      G.money += S.earned; J.shifts++; J.earned += S.earned;
+      G.money += S.earned; if (J.lastShiftDay !== G.day) { J.shifts++; J.lastShiftDay = G.day; } J.earned += S.earned;
       S.on = false; S.carrying = false;
       say(`💥 위층 비계에서 벽돌 파편이 떨어졌다! 안전모를 안 써서 머리를 정통으로 맞았다… (일당 ${fmtMoney(S.earned)} 정산)`, 4);
       return hospitalize('site_accident');

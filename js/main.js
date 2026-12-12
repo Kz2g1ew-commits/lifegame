@@ -340,7 +340,42 @@ const relax = v => {
   const d = Math.max(0.5, v * mul * 0.7 ** R.n); R.n++; addStress(-d); return Math.round(d * 10) / 10;
 };
 const calmMsg = d => (d >= 1 ? ` 스트레스 -${Math.round(d)}` : ' 기분은 그대로다.');
-const staMaxOf = () => Math.max(40, (G.staMax || 100) - ((G.addict || 0) >= 80 ? 25 : (G.addict || 0) >= 50 ? 15 : 0));
+const restedInfo = () => {
+  const r = G.rested;
+  if (!r || !r.until) return { active: false, tier: 0, remMin: 0, xpMul: 1, payMul: 1, stressMul: 1, staBonus: 0, label: '' };
+  const cur = (G.day - 1) * 1440 + G.minutes;
+  const rem = Math.max(0, Math.round(r.until - cur));
+  if (rem <= 0) return { active: false, tier: 0, remMin: 0, xpMul: 1, payMul: 1, stressMul: 1, staBonus: 0, label: '' };
+  const t2 = r.tier >= 2;
+  return {
+    active: true, tier: t2 ? 2 : 1, remMin: rem,
+    xpMul: t2 ? 1.35 : 1.25,
+    payMul: t2 ? 1.15 : 1.10,
+    stressMul: t2 ? 0.70 : 0.80,
+    staBonus: t2 ? 25 : 15,
+    label: t2 ? '특급 숙면' : '숙면 버프',
+  };
+};
+const staMaxOf = () => Math.max(40, (G.staMax || 100) + restedInfo().staBonus - ((G.addict || 0) >= 80 ? 25 : (G.addict || 0) >= 50 ? 15 : 0));
+function restRecover(baseSta, baseCalm = 0, capKey = null, maxUses = 0) {
+  if (capKey && maxUses > 0) {
+    const D = G.dailyCap && G.dailyCap.day === G.day ? G.dailyCap : (G.dailyCap = { day: G.day, counts: {} });
+    const used = D.counts[capKey] || 0;
+    if (used >= maxUses) return { ok: false, sta: 0, calm: 0, left: 0 };
+    D.counts[capKey] = used + 1;
+    const prev = G.sta;
+    G.sta = Math.min(staMaxOf(), G.sta + baseSta);
+    const calm = baseCalm ? relax(baseCalm) : 0;
+    return { ok: true, sta: Math.round(G.sta - prev), calm, left: maxUses - D.counts[capKey] };
+  }
+  const R = G.restDay && G.restDay.day === G.day ? G.restDay : (G.restDay = { day: G.day, n: 0 });
+  const gain = Math.max(4, Math.round(baseSta * 0.7 ** R.n));
+  R.n++;
+  const prev = G.sta;
+  G.sta = Math.min(staMaxOf(), G.sta + gain);
+  const calm = baseCalm ? relax(baseCalm) : 0;
+  return { ok: true, sta: Math.round(G.sta - prev), calm, left: -1, decayed: R.n > 2 };
+}
 const hpMaxOf = () => Math.max(40, Math.round(100 + (G.stats.con - 6) * 5 - Math.max(0, G.stress - 50) * 0.6
   + (typeof hasTrait === 'function' ? (hasTrait('pw_ironbody') ? 40 : 0) - (hasTrait('fragile') ? 20 : 0) : 0)
   - ((G.addict || 0) >= 80 ? 25 : 0)));
@@ -390,7 +425,7 @@ function onNewDay() {
     }
   }
 }
-function sleepAt(msg, stressDrop = 30) {
+function sleepAt(msg, stressDrop = 30, tier = 1) {
   const curAbs = (G.day - 1) * 1440 + G.minutes;
   if (G.lastSleepAt > -9000 && curAbs - G.lastSleepAt < 360) {
     return say('방금 일어나서 아직 눈이 말똥말똥하다. 최소 6시간은 활동하고 자자.', 3);
@@ -400,10 +435,14 @@ function sleepAt(msg, stressDrop = 30) {
     if (G.minutes >= 8 * 60) { G.day++; rolled = true; }
     G.minutes = 8 * 60;
     G.lastSleepAt = (G.day - 1) * 1440 + G.minutes;
+    G.rested = { until: G.lastSleepAt + 720, tier: tier >= 2 ? 2 : 1 };
     addStress(-stressDrop);
-    G.relax = null; G.studyDay = null; G.hpMax = hpMaxOf(); G.hp = G.hpMax; G.sta = staMaxOf(); G.tvOn = false;
+    G.relax = null; G.studyDay = null; G.gymDay = null; G.restDay = null;
+    G.hpMax = hpMaxOf(); G.hp = G.hpMax; G.sta = staMaxOf(); G.tvOn = false;
     if (rolled) onNewDay();
-    say(msg, 3);
+    const ri = restedInfo();
+    const buffMsg = ` [${ri.label} 12시간: XP +${Math.round((ri.xpMul - 1) * 100)}% · 급여 +${Math.round((ri.payMul - 1) * 100)}% · 스트레스 -${Math.round((1 - ri.stressMul) * 100)}% · 최대 STA +${ri.staBonus}]`;
+    say(msg + buffMsg, 4.8);
   });
 }
 const shopPriceOf = (U, it) => {
@@ -582,7 +621,7 @@ const PROP_ACT = {
     const mins = 4 + 3 * Math.abs(i - G.metroStation);
     return { label: m.name, sub: `초아선 · 약 ${mins}분`, price: 0, run: () => startTransit({ kind: 'subway', fromName: METRO[G.metroStation].name, toName: m.name, destArea: 'metro', destX: 1580, destMetroIdx: i, mins, fare: 0, arriveMsg: `${m.name} 승강장에 내렸다.` }) };
   }))],
-  bench: ['앉아서 쉬기', () => fade(() => { G.minutes += 30; G.sta = G.staMax; say('강바람을 쐬며 30분 쉬었다.' + calmMsg(relax(3))); })],
+  bench: ['앉아서 쉬기', () => fade(() => { G.minutes += 30; const r = restRecover(30, 3); say(`강바람을 쐬며 30분 쉬었다. (스태미나 +${r.sta})` + calmMsg(r.calm)); })],
   vending: ['음료 뽑기 ₩1,000', () => { if (G.money < 1000) return say('돈이 모자라다.'); if (!bagRoom('drink')) return say('가방이 꽉 찼다.'); G.money -= 1000; addItem('drink'); say('덜컹. 이온음료를 뽑았다.', 2); }],
   npc_rat_girl: ['하수구 쥐 수인에게 말 걸기', () => {
     const q = G.quests || (G.quests = {});
@@ -741,7 +780,7 @@ const BUILD_ACT = {
       if (G.minutes < 9 * 60 || G.minutes >= 18 * 60) return dialog('경비원', ['견학은 낮 9시부터 저녁 6시까지만 받습니다.', '그때 다시 오세요.']);
       fade(() => { goArea('plant', 300); say('방문객 출입증을 목에 걸고 본관 로비로 들어왔다.', 3); });
     } },
-    { label: G.jobs.plant ? '제어실 교대 근무하기' : '발전 운전원 지원하기', sub: G.jobs.plant ? '시급 ₩65,000 · 08~20시' : '조건: 지능 14 · 체질 10 · 원전안전기사', price: 0, run: () => workAt('plant') },
+    { label: G.jobs.plant ? '제어실 교대 근무하기' : '발전 운전원 지원하기', sub: G.jobs.plant ? '시급 ₩65,000 · 08~20시' : '조건: 지능 19 · 체질 15 · 원전안전기사', price: 0, run: () => workAt('plant') },
   ])],
   lotto: () => ['복권 사기', () => choose(`행운 복권방 · 현재 행운 ${statOf('luk')}`, [
     { label: '즉석 스피또 복권 긁기', sub: '행운 스탯 반영 · 최대 1등 ₩5,000,000', price: 5000, run: () => scratchLotto(1) },
@@ -827,22 +866,28 @@ const ROOM_ACT = {
   },
   sandbag: () => {
     if (G.sta < 3) return say('팔이 안 올라간다. 숨 좀 돌리고 치자.');
-    G.sbag.v += 1.5; G.bagHits++; G.sta = clamp(G.sta - 3, 0, G.staMax); G.minutes += 2;
+    const gd = G.gymDay && G.gymDay.day === G.day ? G.gymDay : (G.gymDay = { day: G.day, n: 0 });
+    if (gd.n >= 40) return say('오늘은 팔 근육이 한계에 달했다(40/40회). 근성장을 위해 푹 자고 내일 다시 치자.', 3);
+    G.sbag.v += 1.5; G.bagHits++; gd.n++;
+    G.sta = clamp(G.sta - 3, 0, staMaxOf()); G.minutes += 2;
     player.actAnim = 'punch'; player.actT = 0; player.actDur = 0.42;
-    const uStr = typeof train === 'function' ? train('str', 0.16) : 0;
-    const uCon = typeof train === 'function' ? train('con', 0.08) : 0;
-    say(`퍽! 샌드백 ${G.bagHits}번째.${upText([['str', uStr], ['con', uCon]])}`, uStr || uCon ? 3 : 1.4);
+    const over = gd.n > 25;
+    if (over) addStress(0.6);
+    const uStr = typeof train === 'function' ? train('str', over ? 0.08 : 0.16) : 0;
+    const uCon = typeof train === 'function' ? train('con', over ? 0.04 : 0.08) : 0;
+    say(`퍽! 샌드백 ${G.bagHits}번째 (오늘 ${gd.n}/40${over ? ' · 근피로' : ''}).${upText([['str', uStr], ['con', uCon]])}`, uStr || uCon ? 3 : 1.5);
   },
   ring: () => say('빈 링에 로프만 팽팽하다. 아직 스파링 상대는 없다.'),
   coach: () => dialog('관장님', ['자세부터 잡자. 샌드백 100개 채워 봐.', `지금 ${G.bagHits}개 쳤네. ${G.bagHits >= 100 ? '오, 꽤 버티는데? 폼 좀 올라왔다.' : '아직 한참 남았어. 어깨 힘 빼고!'}`, '지치면 무리하지 말고 편의점 가서 뭐 좀 먹고 와.']),
   tv: () => { G.tvOn = !G.tvOn; say(G.tvOn ? 'TV ' + TV_LINES[(Math.random() * TV_LINES.length) | 0] : 'TV를 껐다.', 4); },
   desk: () => dialog('', ['책상 위 가계부를 슬쩍 훑어봤다.', `현재 수중에 ${fmtMoney(G.money)}. ${G.money >= 200000 ? '일단 이번 주 방세 걱정은 덜었다.' : '방세 날 전까지 좀 더 벌어야겠다.'}`]),
-  librarian: () => dialog('사서', ['안녕하세요, 열람실은 밤 10시까지 열어요.', '공부하실 거면 안쪽 책상 아무 데나 편하게 앉으세요.', '조용히만 해 주시면 오래 계셔도 괜찮아요.']),
+  librarian: () => dialog('사서', ['안녕하세요, 열람실과 자격증 시험장은 밤 10시까지 운영해요.', '공부는 책상 어디서나 가능하고, 국가·공인 자격증 시험은 오른쪽 끝 [자격증 시험장] 문에서 바로 응시하실 수 있어요.', '조용히만 해 주시면 오래 계셔도 괜찮아요.']),
   study: () => studyAt(), // work.js: the 깨달음 minigame
+  examhall: () => openExamHall(), // work.js: official certification exam hall minigame
   books: () => dialog('', ['책장에 꽂힌 책들을 훑어봤다.', '「자격증 벼락치기」, 「초보 귀농 일지」, 「현장 안전 실무」... 꽤 낡았는데 손때가 많이 탔다.']),
   bed: () => {
     const ownHome = G.estate && G.estate.includes('home');
-    sleepAt(ownHome ? '내 집에서 마음 편히 푹 잤다. 피로와 스트레스가 싹 풀렸다.' : '기절하듯 푹 잤다. 몸이 한결 가볍다.', ownHome ? 45 : 30);
+    sleepAt(ownHome ? '내 집에서 마음 편히 푹 잤다. 피로와 스트레스가 싹 풀렸다.' : '기절하듯 푹 잤다. 몸이 한결 가볍다.', ownHome ? 45 : 30, ownHome ? 2 : 1);
   },
   order: a => openShop(a.shop),
   shopOpen: a => openShop(a.shop),
@@ -859,18 +904,18 @@ const ROOM_ACT = {
     if ((G.addict || 0) > 0) {
       opts.push({ label: `약물 해독 치료 (현재 중독도 ${Math.round(G.addict)}%)`, sub: `약 90분 · 중독 증세 완전 제거 + 체력·스태미나 회복${isStaff ? ' (직원 50% 할인)' : ''}`, price: detoxPrice, run: () => fade(() => { G.minutes += 90; G.addict = 0; G.hpMax = hpMaxOf(); G.hp = G.hpMax; G.sta = staMaxOf(); say('혈액 해독 처치를 마쳤다! 약물 중독 증세가 깨끗이 사라졌다.' + calmMsg(relax(10)), 4); }) });
     }
-    opts.push({ label: G.jobs.nurse ? '병동 간호사 교대 근무' : '병동 간호사 지원하기', sub: G.jobs.nurse ? '기본 시급 ₩45,000 · 24시간 교대 · 의학 숙련' : '조건: 지능 14 · 매력 11 · 간호사 면허', price: 0, run: () => workAt('nurse') });
-    opts.push({ label: G.jobs.doctor ? '전문의 진료 근무 (최고직)' : '전문의 지원하기 (최고 전문직)', sub: G.jobs.doctor ? '기본 시급 ₩95,000 · 24시간 교대 · 의학 숙련' : '조건: 지능 20 · 체질 14 · 의학 40 · 의사 면허', price: 0, run: () => workAt('doctor') });
+    opts.push({ label: G.jobs.nurse ? '병동 간호사 교대 근무' : '병동 간호사 지원하기', sub: G.jobs.nurse ? '기본 시급 ₩45,000 · 24시간 교대 · 의학 숙련' : '조건: 지능 16 · 체질 13 · 간호사 면허', price: 0, run: () => workAt('nurse') });
+    opts.push({ label: G.jobs.doctor ? '전문의 진료 근무 (최고직)' : '전문의 지원하기 (최고 전문직)', sub: G.jobs.doctor ? '기본 시급 ₩95,000 · 24시간 교대 · 의학 숙련' : '조건: 지능 23 · 체질 16 · 의학 55 · 의사 면허', price: 0, run: () => workAt('doctor') });
     choose(`초아 연합병원 · 접수${(G.addict || 0) >= 50 ? ` [중독 ${Math.round(G.addict)}%]` : ''}`, opts);
   },
   locker: a => baseLocker(a.box),
   deptinfo: () => choose('초아 백화점 안내 데스크', [
-    { label: G.jobs.dept ? '명품관 근무 시작하기' : '백화점 정직원 지원하기', sub: G.jobs.dept ? '기본 시급 ₩24,000 · 영업 숙련' : '조건: 매력 11 · 접객 20 · 서비스·바리스타 2급', price: 0, run: () => workAt('dept') },
+    { label: G.jobs.dept ? '명품관 근무 시작하기' : '백화점 정직원 지원하기', sub: G.jobs.dept ? `기본 시급 ${fmtMoney(JOBS.dept.wage)} · 영업 숙련` : '조건: 매력 11 · 접객 28 · 서비스·바리스타 2급', price: 0, run: () => workAt('dept') },
     { label: '층별 안내 묻기', sub: '안내 직원', price: 0, run: () => dialog('안내 직원', ['어서 오세요, 초아 백화점입니다.', '화장품이랑 시계는 1층 매대에 있고, 옷이랑 선글라스는 안쪽 코너로 가시면 돼요.', '위층은 한창 리뉴얼 공사 중이라 좀 시끄러울 수 있어요.']) },
   ]),
   escal: () => say('위층은 리뉴얼 공사 가림막으로 막혀 있다.', 2.5),
   clinic: () => say('내과·정형외과·영상의학과 진료실 문이다. 접수와 상담은 앞쪽 카운터 간호사에게 문의하자.', 3),
-  rest: () => fade(() => { G.minutes += 30; G.sta = Math.min(G.staMax, G.sta + 40); say('대기실 의자에서 30분 쉬었다.' + calmMsg(relax(2)), 2); }),
+  rest: () => fade(() => { G.minutes += 30; const r = restRecover(25, 2); say(`대기실 의자에서 30분 쉬었다. (스태미나 +${r.sta})` + calmMsg(r.calm), 2.5); }),
   slot: () => openSlot(),
   bunny: () => {
     const cLeft = casinoPlaysLeft();
@@ -894,7 +939,7 @@ const ROOM_ACT = {
         else { addStress(4.5); dialog('바니걸 딜러', ['흐앗, 한 칸 옆으로 굴러갔네요... 잠깐 숨 돌리고 다시 노려 봐요!']); }
       } },
       { label: '하우스 칵테일 한 잔', sub: '스태미나 +25 · 스트레스 해소', price: 15000, run: () => {
-        G.minutes += 10; G.sta = Math.min(G.staMax, G.sta + 25);
+        G.minutes += 10; G.sta = Math.min(staMaxOf(), G.sta + 25);
         say('시원한 칵테일 한 잔으로 기분이 한결 풀렸다.' + calmMsg(relax(6)), 3);
       } },
       { label: '이야기 나누기', sub: '바니걸 딜러', price: 0, run: () => dialog('바니걸 딜러', [
@@ -923,7 +968,20 @@ function findAction() {
   let best = null, bd = 1e9;
   const near = (x, r, get) => { const d = G.inside ? Math.abs(player.x - x) : wdist(player.x, x); if (d < r && d < bd) { bd = d; best = get; } };
   const rd = riderAction(); if (rd) return { label: rd[0], run: rd[1], ride: true }; // delivery steps come first and keep you on the scooter
-  if (G.inside) for (const a of roomOf(G.inside).acts) { if (!a.when || a.when()) near(a.x, 54, () => [typeof a.label === 'function' ? a.label() : a.label, () => ROOM_ACT[a.id](a)]); }
+  if (G.inside) {
+    const parentB = BUILDINGS.find(q => q.inside === G.inside);
+    const closedRoom = parentB && parentB.open && !isOpen(parentB, G.minutes / 60);
+    for (const a of roomOf(G.inside).acts) {
+      if (!a.when || a.when()) {
+        near(a.x, 54, () => {
+          if (closedRoom && a.id !== 'exit') {
+            return [`${parentB.name} 영업 종료`, () => say(`${parentB.name}: 영업 시간(${parentB.open[0]}~${parentB.open[1]}시)이 끝났다. 이제 나가자.`, 3)];
+          }
+          return [typeof a.label === 'function' ? a.label() : a.label, () => ROOM_ACT[a.id](a)];
+        });
+      }
+    }
+  }
   else {
     for (const b of BUILDINGS) if (b.door != null) near(b.door, 46, () => buildingAction(b));
     for (const p of PROPS) if (PROP_ACT[p.kind]) { const a = typeof PROP_ACT[p.kind] === 'function' ? PROP_ACT[p.kind](p) : PROP_ACT[p.kind]; if (a) near(p.x, 50, () => a); } // a function gets the prop (per-spot state) and may return null
@@ -1283,10 +1341,10 @@ function update(dt) {
       marketTick(dt); ordersTick(); weekTick();
       if (!T.evDone && T.t >= T.dur * 0.44) {
         T.evDone = true;
-        if (T.kind === 'bus' && !T.rush) { G.sta = Math.min(G.staMax, G.sta + 8); say('창가 빈자리에 앉아 잠깐 눈을 붙였다. (스태미나 +8)', 2.6); }
+        if (T.kind === 'bus' && !T.rush) { G.sta = Math.min(staMaxOf(), G.sta + 8); say('창가 빈자리에 앉아 잠깐 눈을 붙였다. (스태미나 +8)', 2.6); }
         else if (T.kind === 'bus' && T.rush) { say('출퇴근 만원 버스... 손잡이를 꽉 잡고 버텼다.', 2.4); }
         else if (T.kind === 'subway') { relax(1); say('터널 불빛이 창밖으로 스쳐 지나간다. 잠깐 숨을 돌렸다.', 2.4); }
-        else if (T.kind === 'taxi') { G.sta = Math.min(G.staMax, G.sta + 6); say('뒷좌석에 기대 창밖을 바라보며 편하게 이동 중이다. (스태미나 +6)', 2.4); }
+        else if (T.kind === 'taxi') { G.sta = Math.min(staMaxOf(), G.sta + 6); say('뒷좌석에 기대 창밖을 바라보며 편하게 이동 중이다. (스태미나 +6)', 2.4); }
       }
       if (I.phone) openPhone();
       else if (T.t >= 1.2 && I.act) finishTransit(true);

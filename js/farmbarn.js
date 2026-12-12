@@ -289,11 +289,12 @@ function deliverBarnFeed(stallIdx) {
   const held = G.barn.carrying;
   if (!held) return say('왼쪽 창고에서 🌾 건초 · 🌽 배합사료 · 💧 물을 먼저 챙겨 오자!', 2.2);
   if (!st || !st.need) return say('이 칸 소는 아직 배가 부르다. 요구가 뜬 칸에 넣어 주자!', 2);
-  if (G.sta < 2) return say('숨이 너무 차다. 잠깐 숨을 돌리자.', 2);
+  if (G.sta < 4) return say('숨이 너무 차다. 잠깐 숨을 돌리자.', 2);
 
   G.barn.carrying = null;
-  G.sta = Math.max(0, G.sta - 2);
+  G.sta = Math.max(0, G.sta - 4);
   G.minutes += 6;
+  addStress(0.5);
 
   if (held === st.need) {
     G.barn.combo++;
@@ -301,7 +302,8 @@ function deliverBarnFeed(stallIdx) {
     G.barn.fed++;
     const comboMul = Math.min(1.6, 1 + (G.barn.combo - 1) * 0.10);
     const analogMul = (typeof hasTrait === 'function' && hasTrait('vow_analog') ? 1.12 : 1) * (typeof hasTrait === 'function' && hasTrait('pk_farmer') ? 1.20 : 1);
-    const pay = round500(BARN_FEEDS[held].base * comboMul * statMul(['dex', 'con']) * skillMul('carry') * analogMul);
+    const restPay = typeof restedInfo === 'function' ? restedInfo().payMul : 1;
+    const pay = round500(BARN_FEEDS[held].base * comboMul * statMul(['dex', 'con']) * skillMul('carry') * analogMul * restPay);
     G.barn.earned += pay;
     st.need = null;
     st.lastFeed = held;
