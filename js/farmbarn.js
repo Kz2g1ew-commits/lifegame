@@ -321,6 +321,7 @@ function finishBarnWork(reason = '축사 소여물 알바를 마쳤다.') {
   if (!G.barn || !G.barn.on) return;
   const earned = G.barn.earned, fed = G.barn.fed, best = G.barn.bestCombo;
   G.barn.on = false; G.barn.carrying = null;
+  if (G.ui && G.ui.kind === 'choice') G.ui = null;
   fade(() => {
     G.money += earned;
     goArea('farm', doorOf('farm', 'barn'), 1);
@@ -329,7 +330,7 @@ function finishBarnWork(reason = '축사 소여물 알바를 마쳤다.') {
 }
 
 function barnTick(dt) {
-  if (AREA.id !== 'barnwork' || !G.barn || !G.barn.on) return;
+  if (AREA.id !== 'barnwork' || !G.barn || !G.barn.on || G.fade) return;
   if (G.minutes >= 19 * 60) return finishBarnWork('저녁 7시, 축사 일과가 마감됐다.');
 
   const keys = ['hay', 'grain', 'water'];

@@ -637,6 +637,7 @@ MINI.fish = {
     const retryCast = (popTxt, msg) => {
       U.recasts = (U.recasts || 0) + 1;
       G.minutes += 5; G.sta = Math.max(0, G.sta - 1);
+      while (G.minutes >= 1440) { G.minutes -= 1440; G.day++; if (typeof onNewDay === 'function') onNewDay(); }
       U.pop = { txt: popTxt, col: UIC.bad, t: U.el };
       if (G.sta < 1) return end(false, '기운이 다 빠져 낚싯대를 거두었다.');
       U.st = 'recast'; U.t = 0; U.say = msg;
@@ -657,7 +658,7 @@ MINI.fish = {
         U.splashT = U.el;
         Object.assign(U, {
           st: 'reel', t: 0, got: 0, slip: 0, m: 0, dir: 1, F,
-          zw: (F.zone + statOf('dex') * 0.003 + fSk * 0.0006) * judgeMul('fish'),
+          zw: Math.min(0.42, (F.zone + statOf('dex') * 0.003 + fSk * 0.0006) * judgeMul('fish')),
           say: `걸렸다! ${F.feel}`,
         });
       } else if (U.t > win) {
@@ -805,10 +806,10 @@ MINI.fish = {
       c.strokeStyle = 'rgba(255,255,255,0.12)'; c.lineWidth = 1;
       c.beginPath(); c.roundRect(gx + 0.5, gy + 0.5, gw - 1, 15, 7); c.stroke();
       if (U.st === 'reel') {
-        const z0 = gx + gw * clamp(U.zc - U.zw / 2, 0, 1), zw = gw * U.zw;
-        const p0 = gx + gw * clamp(U.zc - U.zw / 6, 0, 1), pw = gw * (U.zw / 3);
-        RR(c, z0, gy + 1, zw, 14, 4, 'rgba(98,196,144,0.48)');
-        RR(c, p0, gy + 1, pw, 14, 3, 'rgba(138,232,178,0.75)'); // PERFECT center band
+        const zL = clamp(U.zc - U.zw / 2, 0, 1), zR = clamp(U.zc + U.zw / 2, 0, 1);
+        const pL = clamp(U.zc - U.zw / 6, 0, 1), pR = clamp(U.zc + U.zw / 6, 0, 1);
+        RR(c, gx + gw * zL, gy + 1, Math.max(4, gw * (zR - zL)), 14, 4, 'rgba(98,196,144,0.48)');
+        RR(c, gx + gw * pL, gy + 1, Math.max(4, gw * (pR - pL)), 14, 3, 'rgba(138,232,178,0.75)'); // PERFECT center band
         RR(c, gx + gw * U.m - 2.5, gy - 4, 5, 24, 2, '#f2d480'); // crisp timing needle
       }
       // Left: Catch progress pips | Right: Line integrity pips

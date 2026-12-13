@@ -1424,10 +1424,10 @@ function drawSlot(c, G, U, now) {
   panel(c, x, y, w, h, 1.12, 24);
   RR(c, x + 16, y + 14, w - 32, 56, 16, 'rgba(255,255,255,0.07)');
   T(c, '★ GOLDEN SLOT LOUNGE ★', x + w / 2, y + 32, 19, '#ffffff', 800);
-  T(c, `소지금 ${fmtMoney(G.money)}   ·   행운(LUK) ${statOf('luk')} 보정 적용 중`, x + w / 2, y + 54, 12, UIC.dim, 500);
+  T(c, `소지금 ${fmtMoney(G.money)}   ·   행운 ${statOf('luk')}   ·   오늘 잔여 ${casinoPlaysLeft()}/${CASINO_DAILY_CAP}회`, x + w / 2, y + 54, 12, UIC.dim, 500);
 
   RR(c, x + 28, y + 82, w - 56, 28, 10, 'rgba(255,255,255,0.06)');
-  T(c, '777 ×55   ·   💎×3 ×18   ·   🔔×3 ×7   ·   🍋×3 ×4   ·   🍒×3 ×3   ·   2개 일치 ×1.2', x + w / 2, y + 96.5, 11.5, UIC.dim, 600);
+  T(c, '777 ×50 · 💎×3 ×18 · 🔔×3 ×8 · 🍋×3 ×4.5 · 🍒×3 ×3 · 7×2 ×2.0 · 2개 ×0.72', x + w / 2, y + 96.5, 11, UIC.dim, 600);
 
   const rx0 = x + 64, ry0 = y + 122, rw = 152, rh = 148, rgap = 28;
   for (let i = 0; i < 3; i++) {

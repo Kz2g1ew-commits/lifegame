@@ -251,15 +251,17 @@ const MINI = {
       const L = cup.lines[cup.j];
       if (hit || cup.lv >= 1) {
         const px = Math.abs(Math.min(cup.lv, 1) - L) * GH, tol = MINI.cafe.tol();
+        const overNext = cup.j + 1 < cup.lines.length && cup.lv >= cup.lines[cup.j + 1] - 0.03;
         let pts, txt, col;
         if (cup.lv >= 1) { pts = 0; txt = '넘쳤다'; col = UIC.bad; cup.spoilt = true; cup.lv = 1; }
+        else if (overNext) { pts = 0.05; txt = '샷 과다!'; col = UIC.bad; cup.spoilt = true; }
         else if (px <= tol) { pts = 1; txt = 'PERFECT'; col = UIC.good; U.shakeT = now; }
         else if (px <= tol * 2.2) { pts = 0.7; txt = 'GOOD'; col = '#a8c8f0'; }
         else if (px <= 14) { pts = 0.35; txt = 'OK'; col = UIC.accent; }
         else { pts = 0.1; txt = cup.lv < L ? '모자라다' : '많다'; col = UIC.bad; }
-        U.pts.push(pts); cup.parts.push([cup.from, cup.lv]); U.pop = { txt, col, t: U.el, x: U.i };
+        U.pts.push(pts); cup.parts.push([cup.from, Math.min(cup.lv, 1)]); U.pop = { txt, col, t: U.el, x: U.i };
         if (cup.spoilt) for (let k = cup.j + 1; k < cup.lines.length; k++) U.pts.push(0);
-        cup.j++; cup.from = cup.lv;
+        cup.j++; cup.from = Math.min(cup.lv, 1);
         if (cup.spoilt || cup.j >= cup.lines.length) { cup.done = true; U.wait = 0.6; } else U.wait = 0.3;
       }
       U.acc = U.pts.reduce((n, v) => n + v, 0) / U.cups.reduce((n, c) => n + c.lines.length, 0);
@@ -272,9 +274,9 @@ const MINI = {
         RR(c, gx - gw / 2 - 2, top - 2, gw + 4, GH + 14, 6, rgba(UIC.frame, cur ? 0.9 : 0.5));
         RR(c, gx - gw / 2, top, gw, GH + 10, 5, '#101a3a');
         const lvY = v => gy - 5 - v * GH;
-        cup.parts.forEach(([a, b], k) => R(c, gx - gw / 2 + 4, lvY(b), gw - 8, lvY(a) - lvY(b), pours[k][1]));
-        if (cur && cup.lv > cup.from) R(c, gx - gw / 2 + 4, lvY(cup.lv), gw - 8, lvY(cup.from) - lvY(cup.lv), pours[cup.j][1]);
-        if (cur && U.wait <= 0) R(c, gx - 2, top - 10, 4, lvY(cup.lv) - top + 10, rgba(pours[cup.j][1], 0.9)); // the stream
+        cup.parts.forEach(([a, b], k) => R(c, gx - gw / 2 + 4, lvY(Math.min(b, 1)), gw - 8, lvY(a) - lvY(Math.min(b, 1)), pours[k][1]));
+        if (cur && cup.lv > cup.from) { const clv = Math.min(cup.lv, 1); R(c, gx - gw / 2 + 4, lvY(clv), gw - 8, lvY(cup.from) - lvY(clv), pours[cup.j][1]); }
+        if (cur && U.wait <= 0) R(c, gx - 2, top - 10, 4, lvY(Math.min(cup.lv, 1)) - top + 10, rgba(pours[cup.j][1], 0.9)); // the stream
         const tol = MINI.cafe.tol();
         cup.lines.forEach((L, k) => { const ly = lvY(L), on = cur && k === cup.j;
           if (on) R(c, gx - gw / 2 - 8, ly - tol, gw + 16, tol * 2, rgba(UIC.accent, 0.18));
@@ -310,13 +312,20 @@ const MINI = {
       if (U.left <= 0) { U.say = '시간 끝'; return true; }
       if (U.slide) return false;
       if (U.wait > 0) { U.wait -= dt; return false; }
-      if (U.k >= 6) { U.made++; U.slide = { t: 0, stack: U.stack }; U.pop = { txt: `${U.made}개째 완성`, col: UIC.good, t: U.el }; U.acc = MINI.burger.score(U); return false; }
+      if (U.k >= 6) {
+        const okBurger = U.stack.length >= 4;
+        if (okBurger) U.made++;
+        U.slide = { t: 0, stack: U.stack };
+        U.pop = { txt: okBurger ? `${U.made}개째 완성` : '재료 부족 · 폐기', col: okBurger ? UIC.good : UIC.bad, t: U.el };
+        U.acc = MINI.burger.score(U);
+        return false;
+      }
       const sp = MINI.burger.speed(U.k);
       U.x += U.dir * sp * dt; if (Math.abs(U.x) > 160) { U.x = Math.sign(U.x) * 160; U.dir *= -1; }
       if (hit) {
         const base = U.stack[U.stack.length - 1][1], d = U.x - base, ad = Math.abs(d), [wp, wg, wo] = MINI.burger.win(sp);
         let pts, txt, col, off = U.x, fell = false;
-        if (ad > Math.max(75, wo + 12)) { pts = 0; txt = '떨어졌다'; col = UIC.bad; fell = true; U.drop = { i: U.k, x: U.x, y: 0, vx: Math.sign(d) * 140, vy: -120, r: 0, vr: Math.sign(d) * 5 }; }
+        if (ad > Math.max(75, wo + 12) || Math.abs(U.x) > 105) { pts = 0; txt = '떨어졌다'; col = UIC.bad; fell = true; U.drop = { i: U.k, x: U.x, y: 0, vx: (Math.sign(d) || Math.sign(U.x) || 1) * 140, vy: -120, r: 0, vr: (Math.sign(d) || 1) * 5 }; }
         else if (ad <= wp) { pts = 1; txt = 'PERFECT'; col = UIC.good; off = base; U.shakeT = now; }
         else if (ad <= wg) { pts = 0.7; txt = 'GOOD'; col = '#a8c8f0'; }
         else if (ad <= wo) { pts = 0.35; txt = 'OK'; col = UIC.accent; }
@@ -381,11 +390,12 @@ const MINI = {
       U.shown += (U.p - U.shown) * Math.min(1, dt * 9); // the bar catches up, so a hit reads as a jump
       U.fx = U.fx.filter(f => U.el - f.t < 0.6);
       U.next -= dt;
-      if (!U.ev && U.next <= 0) { U.n++; const gold = U.n % 4 === 0; U.ev = { t: 0, dur: gold ? 0.95 : Math.max(1.05, 1.35 - U.combo * 0.05), gold }; U.tries++; }
+      if (!U.ev && U.next <= 0 && U.p < 97) { U.n++; const gold = U.n % 4 === 0; U.ev = { t: 0, dur: gold ? 0.95 : Math.max(1.05, 1.35 - U.combo * 0.05), gold }; }
       const pop = (txt, col, big) => { U.pop = { txt, col, t: U.el, big }; };
       if (U.ev) {
         const E0 = U.ev; E0.t += dt; const r = 80 * (1 - E0.t / E0.dur), [wp, wg] = MINI.study.win(), d = Math.abs(r - 24);
         if (hit) {
+          U.tries++;
           if (d <= wg) {
             const perf = d <= wp, mul = 1 + 0.15 * Math.min(U.combo, 4), gain = (perf ? 6 : 4) * mul * (E0.gold ? 2 : 1);
             U.p += gain; U.hits++; if (E0.gold) U.gold++; U.combo++; U.best = Math.max(U.best, U.combo); if (perf) U.perf++; U.marks++;
@@ -394,7 +404,7 @@ const MINI = {
             U.say = E0.gold ? '핵심을 꿰뚫었다!' : perf ? '머릿속이 환해진다.' : '아, 그런 거구나.';
           } else { U.stall = 0.7; U.combo = 0; pop('헷갈림', UIC.bad); U.say = '헷갈렸다. 잠깐 다시 읽는다.'; }
           U.ev = null; U.next = 0.55 + Math.random() * 0.45;
-        } else if (r < 6) { U.ev = null; U.next = 0.5 + Math.random() * 0.4; U.combo = 0; pop('놓침', UIC.dim); U.say = '흘려 읽었다.'; }
+        } else if (r < 6) { U.tries++; U.ev = null; U.next = 0.5 + Math.random() * 0.4; U.combo = 0; pop('놓침', UIC.dim); U.say = '흘려 읽었다.'; }
       }
       U.acc = U.tries ? (U.perf * 2 + (U.hits - U.perf)) / (U.tries * 2) : 0.5;
       return U.p >= 100 && U.shown >= 99.5;
@@ -443,7 +453,7 @@ const MINI = {
       T(c, GRADES[g][0], gx, y + 118, 52, g === 'S' || g === 'A' ? UIC.good : g === 'B' ? UIC.accent : UIC.bad, 700);
       T(c, `PERFECT ${U.perf} · GOOD ${U.hits - U.perf}`, gx, y + 160, 12, UIC.text, 500);
       T(c, `최대 콤보 ${U.best}`, gx, y + 178, 12, UIC.text, 500);
-      T(c, `${Math.max(45, Math.round(120 * U.el / STUDY_SEC / 5) * 5)}분 만에 끝`, gx, y + 196, 12, UIC.dim, 500);
+      T(c, `${clamp(Math.round(120 * U.el / STUDY_SEC / 5) * 5, 45, 120)}분 만에 끝`, gx, y + 196, 12, UIC.dim, 500);
       T(c, `지능 연습 +${studyXp(g, U).toFixed(1)}시간`, gx, y + 222, 13, UIC.good, 700);
       T(c, `핵심 원 ${U.gold} / ${Math.floor(U.n / 4)}`, gx, y + 240, 11, UIC.dim, 500);
     },
@@ -967,7 +977,7 @@ const WORK_UI = {
       const nOpts = noRough ? 1 : 2;
       U.sel = noRough ? 0 : cycle(U.sel, nOpts, I);
       if (I.act) { if (U.sel === 0 || noRough) { U.phase = 'play'; M.init(U); U.t0 = now; } else { G.ui = null; U.done('rough', U); } }
-      else if (I.cancel || I.menu) G.ui = null;
+      else if (I.cancel || I.menu) { G.ui = null; if (U.onCancel) U.onCancel(U); }
     } else if (U.phase === 'play') {
       if (I.cancel && M.canCancel && M.canCancel(U)) { G.ui = null; return; }
       if (U.gap > 0) { U.gap -= dt; if (U.gap <= 0) { const keep = U.accs; M.init(U); U.accs = keep; } } // next order
@@ -1019,7 +1029,8 @@ function drawMini(c, G, U, now) {
   } else {
     uiHit(x + 16, y + 56, w - 32, h - 108, I => { I.act = true; });
     const rLbl = M.roundLabel || '주문';
-    T(c, U.gap > 0 ? `${U.accs.length}판 끝 · 정확도 ${Math.round(U.accs[U.accs.length - 1] * 100)}% · 다음 ${rLbl}` : U.say || '', x + 24, fy + 0.5, 14, UIC.text, 600, 'left');
+    const sayTxt = U.gap > 0 ? `${U.accs.length}판 끝 · 정확도 ${Math.round(U.accs[U.accs.length - 1] * 100)}% · 다음 ${rLbl}` : U.say || '';
+    T(c, typeof fitLine === 'function' ? fitLine(c, sayTxt, w - 210, 13.5, 600) : sayTxt, x + 24, fy + 0.5, 13.5, UIC.text, 600, 'left');
     if (U.rounds > 1) T(c, `${rLbl} ${Math.min(U.rounds, U.accs.length + (U.gap > 0 ? 0 : 1))} / ${U.rounds}`, x + w - 24, y + 66, 11.5, UIC.dim, 600, 'right');
     const actLbl = M.key ? M.key(U) : U.game === 'study' ? '깨달음' : U.game === 'burger' ? '내려놓기' : '멈추기';
     const hints = [[key('act'), actLbl]];

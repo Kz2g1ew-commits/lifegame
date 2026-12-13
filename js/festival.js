@@ -93,8 +93,8 @@ Object.assign(PROP_REACH, { fest_food: 140, fest_shoot: 140, fest_deal: 140 });
 // ---- MINI.shoot: 5-Shot Night Market Shooting Gallery ----
 MINI.shoot = {
   title: '야시장 사격장',
-  how: '움직이는 인형 과녁이 가운데 조준선(붉은 원)에 겹칠 때 사격! 총 5발.',
-  rough: '대충 쏘기 · 참가비 환불 없음',
+  noRough: true,
+  how: '3단 선반의 인형 과녁이 가운데 붉은 세로 조준선에 겹칠 때 사격! 총 5발.',
   key: () => '발사!',
   info: () => `민첩 ${statOf('dex')} · 행운 ${statOf('luk')} · 5발 모두 명중 시 ₩180,000!`,
   init(U) {
@@ -106,7 +106,7 @@ MINI.shoot = {
       { x: 0.85, dir: -1, spd: 0.88, y: 0.68, hit: false, name: '고양이', col: '#9aa4b8' },
       { x: 0.55, dir: 1, spd: 1.02, y: 0.52, hit: false, name: '황금곰', col: '#f0cc58' },
     ];
-    U.say = '조준선 중앙에 과녁이 올 때 발사!';
+    U.say = '가운데 세로 조준선에 인형이 겹칠 때 발사!';
   },
   step(U, dt, hit) {
     U.el += dt;
@@ -118,7 +118,12 @@ MINI.shoot = {
     if (hit && U.shots > 0) {
       U.shots--;
       const tol = (0.068 + statOf('dex') * 0.0022) * judgeMul('shoot');
-      const found = U.targets.find(tg => !tg.hit && Math.abs(tg.x - 0.5) <= tol);
+      let found = null, bestD = tol + 1;
+      for (const tg of U.targets) {
+        if (tg.hit) continue;
+        const d = Math.abs(tg.x - 0.5);
+        if (d <= tol && d < bestD) { bestD = d; found = tg; }
+      }
       if (found) {
         found.hit = true; U.hits++;
         U.shakeT = now;
@@ -153,17 +158,20 @@ MINI.shoot = {
       E(c, tx - 4, ty - 4, 2, 2, '#1c1816');
       E(c, tx + 4, ty - 4, 2, 2, '#1c1816');
     }
-    // Center red shooting reticle crosshair
+    // Center vertical red sight line + reticle markers on ALL 3 shelves so all rows clearly read as targetable
     const cx = x + w / 2;
-    R(c, cx - 1, y + 18, 2, h - 36, 'rgba(240,92,84,0.38)');
-    c.strokeStyle = '#ff685c'; c.lineWidth = 2;
-    c.beginPath(); c.arc(cx, y + h * 0.52, 26, 0, Math.PI * 2); c.stroke();
+    R(c, cx - 1.5, y + 26, 3, h - 46, 'rgba(240,92,84,0.45)');
+    c.strokeStyle = '#ff685c'; c.lineWidth = 1.8;
+    for (const fy of [0.36, 0.52, 0.68]) {
+      c.beginPath(); c.arc(cx, y + h * fy - 2, 19, 0, Math.PI * 2); c.stroke();
+    }
     T(c, `남은 탄: ${'●'.repeat(U.shots)}${'○'.repeat(5 - U.shots)} · 명중 ${U.hits}/5`, x + w / 2, y + 16, 12.5, '#ffe898', 700);
-    miniPop(c, U, cx, y + h - 26);
+    miniPop(c, U, cx, y + h - 24);
   },
   end(c, U, x, y, w) {
     const prizes = [0, 10000, 30000, 65000, 120000, 180000];
-    const p = prizes[clamp(U.hits || 0, 0, 5)];
+    const shopMul = G.startLoc === 'st_shop' ? 1.15 : 1;
+    const p = Math.round(prizes[clamp(U.hits || 0, 0, 5)] * shopMul / 500) * 500;
     T(c, `${U.hits || 0}/5 명중`, x + w - 82, y + 122, 34, U.hits >= 4 ? UIC.good : UIC.accent, 800);
     T(c, p ? fmtMoney(p) : '아쉬운 빈손', x + w - 82, y + 164, 14, p ? '#f0cc68' : UIC.dim, 700);
   },
@@ -189,6 +197,13 @@ function startFestShoot() {
       const ups = [['dex', train('dex', 0.35)]];
       say(`사격장 ${hits}/5 명중! ${prize ? `상금 ${fmtMoney(prize)} 획득!` : '아쉽지만 다음 기회에!'}${calmMsg(cm)}${upText(ups)}`, 4);
     });
+  }, 1, {
+    startLabel: '사격 시작 (5발 도전)',
+    onCancel: () => {
+      G.money += 15000;
+      if (G.festShootDay && G.festShootDay.n > 0) G.festShootDay.n--;
+      say('사격장 도전을 취소했다. 참가비 ₩15,000 환불.', 2.5);
+    },
   });
 }
 

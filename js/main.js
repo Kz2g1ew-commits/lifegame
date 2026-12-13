@@ -1620,11 +1620,12 @@ function update(dt) {
   const I = Input.state;
   if (typeof TouchUI !== 'undefined') TouchUI.sync(now);
   if (G.fade) { const f = G.fade; f.t += dt; if (!f.done && f.t >= 0.35) { f.fn(); f.done = true; } if (f.t >= 0.7) G.fade = null; }
-  if (!G.ui) { G.minutes += dt * TIME_RATE; if (G.minutes >= 1440) { G.minutes -= 1440; G.day++; onNewDay(); } }
+  if (!G.ui) G.minutes += dt * TIME_RATE;
   const locked = !!G.ui || !!G.fade || player.actAnim === 'pull'; // crouched over a plant: stand still until it's out
   if (I.click && !G.fade) { const h = hitAt(Input.mouse.x, Input.mouse.y); if (h) h.fn(I); } // menus AND live quickslots take mouse clicks
   { const cur = Input.mouse.on && hitAt(Input.mouse.x, Input.mouse.y) ? 'pointer' : ''; if (cv.style.cursor !== cur) cv.style.cursor = cur; }
   if (G.ui && !G.fade) UI_INPUT[G.ui.kind](G.ui, I);
+  while (G.minutes >= 1440) { G.minutes -= 1440; G.day++; onNewDay(); }
 
   // Live "인생게임 6"-style cutaway side-scrolling transit ride (bus / subway / taxi)!
   if (G.transit) {
