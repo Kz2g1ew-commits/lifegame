@@ -19,21 +19,27 @@ const CROPS = {
 for (const [id, cr] of Object.entries(CROPS)) {
   PLACE_ITEMS[id] = { cat: 'misc', icon: 'herb', name: `${cr.name} 씨앗`, price: cr.seedPrice, stackMax: 20, color: cr.col, desc: cr.desc };
 }
-PLACE_ITEMS.fertilizer = { cat: 'misc', icon: 'pack', name: '고급 복합비료', price: 20000, stackMax: 20, color: '#8a6c44', desc: '심어 둔 작물의 남은 성장 기간을 1일 단축한다.' };
+PLACE_ITEMS.fertilizer = { cat: 'misc', icon: 'pack', name: '고급 복합비료', price: 20000, stackMax: 20, color: '#8a6c44', desc: '2일 이상 작물 1구획의 성장 기간을 1일 단축한다. (모종당 1회 한정)' };
 PLACE_SHOPS.coop = { title: '들녘 농자재 판매소', items: ['seed_lettuce', 'seed_straw', 'seed_melon', 'seed_ginseng', 'fertilizer'] };
 
 function ensureFarm() {
-  G.farm ||= { lands: [], plots: [] };
+  G.farm ||= { lands: [], plots: [], soilWater: [] };
+  G.farm.soilWater ||= [];
   const maxP = FARM_LANDS.filter(l => G.farm.lands.includes(l.id)).reduce((n, l) => n + l.plots, 0);
   while (G.farm.plots.length < maxP) G.farm.plots.push(null);
+  while (G.farm.soilWater.length < maxP) G.farm.soilWater.push(0);
   return G.farm;
+}
+
+function isCropReady(pl) {
+  return !!pl && pl.prog >= CROPS[pl.seed].days && G.day > (pl.plantDay || 0);
 }
 
 function farmCropStage(pl) {
   if (!pl) return null;
   const cr = CROPS[pl.seed];
   const need = cr.days;
-  const ready = pl.prog >= need;
+  const ready = isCropReady(pl);
   return { cr, need, ready };
 }
 
@@ -50,14 +56,22 @@ function openFarmPlotMenu() {
   if (!F.plots.length) {
     return dialog('비어 있는 밭', ['아직 내 소유의 농지가 없다.', '들녘역 앞 "들녘 부동산"에서 밭이나 논을 매입하면 여기서 씨앗을 심고 수확할 수 있다.']);
   }
+  const canWaterAt = i => {
+    const p = F.plots[i];
+    return !!p && p.prog < CROPS[p.seed].days && p.waterDay < G.day && (F.soilWater[i] || 0) < G.day;
+  };
+  const canFertPlot = p => !!p && !p.fert && CROPS[p.seed].days > 1 && p.prog < CROPS[p.seed].days;
+
   const emptyN = F.plots.filter(p => !p).length;
-  const needWaterN = F.plots.filter(p => p && p.prog < CROPS[p.seed].days && p.waterDay < G.day).length;
-  const readyN = F.plots.filter(p => p && p.prog >= CROPS[p.seed].days).length;
+  const needWaterN = F.plots.filter((_, i) => canWaterAt(i)).length;
+  const needFertN = F.plots.filter(p => canFertPlot(p)).length;
+  const readyN = F.plots.filter(p => isCropReady(p)).length;
+  const waitDayN = F.plots.filter(p => p && p.prog >= CROPS[p.seed].days && G.day <= (p.plantDay || 0)).length;
   const growingN = F.plots.length - emptyN - readyN;
 
   const opts = [];
   if (readyN > 0) {
-    const est = Math.round(F.plots.reduce((n, p) => n + (p && p.prog >= CROPS[p.seed].days ? CROPS[p.seed].sell : 0), 0) * farmSellMul() / 100) * 100;
+    const est = Math.round(F.plots.reduce((n, p) => n + (isCropReady(p) ? CROPS[p.seed].sell : 0), 0) * farmSellMul() / 100) * 100;
     opts.push({
       label: `🧺 다 자란 작물 일괄 수확 & 출하 (${readyN}구획)`,
       sub: `예상 수확 대금 ${fmtMoney(est)} · 30분 소요`,
@@ -66,7 +80,7 @@ function openFarmPlotMenu() {
         let sum = 0, cnt = 0;
         for (let i = 0; i < F.plots.length; i++) {
           const p = F.plots[i];
-          if (p && p.prog >= CROPS[p.seed].days) {
+          if (isCropReady(p)) {
             sum += CROPS[p.seed].sell; cnt++;
             if (typeof codexMark === 'function') codexMark(p.seed.replace('seed_', 'crop_'));
             F.plots[i] = null;
@@ -82,20 +96,24 @@ function openFarmPlotMenu() {
   if (needWaterN > 0) {
     opts.push({
       label: `💧 전체 물 주기 (${needWaterN}구획 성장 진행)`,
-      sub: '오늘 분량 관수 완료 → 작물 성장 +1일 진행 · 20분 · STA -6',
+      sub: '구획당 1일 1회 관수 → 작물 성장 +1일 진행 · 20분 · STA -6',
       price: 0,
       run: () => {
         if (G.sta < 6) return say('기운이 없어 물뿌리개를 들기 힘들다.', 2);
         fade(() => {
           const bonus = typeof hasTrait === 'function' && hasTrait('pk_farmer') ? 0.25 : 0;
-          for (const p of F.plots) {
-            if (p && p.prog < CROPS[p.seed].days && p.waterDay < G.day) {
+          let cnt = 0;
+          for (let i = 0; i < F.plots.length; i++) {
+            if (canWaterAt(i)) {
+              const p = F.plots[i];
               p.waterDay = G.day;
+              F.soilWater[i] = G.day;
               p.prog += 1 + bonus;
+              cnt++;
             }
           }
           G.minutes += 20; G.sta = Math.max(0, G.sta - 6); addStress(3.5);
-          say(`밭 ${needWaterN}구획에 정성껏 물을 줬다! 작물이 쑥쑥 자란다.`, 3.5);
+          say(`밭 ${cnt}구획에 정성껏 물을 줬다! 작물이 쑥쑥 자란다.`, 3.5);
         });
       },
     });
@@ -104,7 +122,7 @@ function openFarmPlotMenu() {
     const ownedSeeds = Object.keys(CROPS).filter(id => countItem(id) > 0);
     opts.push({
       label: `🌱 빈 구획에 씨앗 심기 (빈 칸 ${emptyN}/${F.plots.length})`,
-      sub: ownedSeeds.length ? '보유한 씨앗을 빈 밭에 일괄 파종' : '농자재 판매소에서 씨앗을 먼저 사 오자',
+      sub: ownedSeeds.length ? '보유한 씨앗을 빈 밭에 일괄 파종 (최소 다음 날부터 수확 가능)' : '농자재 판매소에서 씨앗을 먼저 사 오자',
       price: 0,
       run: () => {
         if (!ownedSeeds.length) return say('가방에 씨앗이 없다. 들녘 농자재 판매소에서 씨앗을 구매하자.', 3);
@@ -117,36 +135,52 @@ function openFarmPlotMenu() {
             run: () => {
               let left = plantN;
               for (let i = 0; i < F.plots.length && left > 0; i++) {
-                if (!F.plots[i]) { F.plots[i] = { seed: id, prog: 0, waterDay: 0 }; left--; }
+                if (!F.plots[i]) { F.plots[i] = { seed: id, prog: 0, waterDay: 0, plantDay: G.day, fert: false }; left--; }
               }
               takeItem(id, plantN);
               G.minutes += 15;
-              say(`${CROPS[id].name} 씨앗을 ${plantN}구획에 심었다! 오늘 물을 주면 성장이 시작된다.`, 3.5);
+              const wateredAlready = F.plots.some((p, i) => p && p.plantDay === G.day && (F.soilWater[i] || 0) >= G.day);
+              say(`${CROPS[id].name} 씨앗을 ${plantN}구획에 심었다! ${wateredAlready ? '오늘 이미 관수한 흙은 내일부터 물을 줄 수 있다.' : '오늘 물을 주면 성장이 시작된다.'}`, 3.8);
             },
           };
         }));
       },
     });
   }
-  if (growingN > 0 && countItem('fertilizer') > 0) {
+  if (needFertN > 0 && countItem('fertilizer') > 0) {
+    const haveF = countItem('fertilizer'), applyN = Math.min(haveF, needFertN);
     opts.push({
-      label: `🧪 고급 복합비료 뿌리기 (보유 ${countItem('fertilizer')}개)`,
-      sub: '자라는 모든 작물의 성장 +1일 즉시 가속 (비료 1포 소모)',
+      label: `🧪 고급 복합비료 시비 (${applyN}구획 · 비료 ${applyN}포 소모)`,
+      sub: `모종당 1회 한정 · 2일↑ 미시비 작물 성장 +1일 단축 (보유 ${haveF}포 / 대상 ${needFertN}구획)`,
       price: 0,
       run: () => {
-        takeItem('fertilizer', 1);
-        for (const p of F.plots) if (p && p.prog < CROPS[p.seed].days) p.prog += 1;
+        let used = 0;
+        for (const p of F.plots) {
+          if (used >= applyN) break;
+          if (canFertPlot(p)) { p.fert = true; p.prog += 1; used++; }
+        }
+        if (!used) return say('비료를 줄 수 있는 미시비 작물이 없다. (모종당 1회 한정)', 2.8);
+        takeItem('fertilizer', used);
         G.minutes += 10;
-        say('복합비료를 고르게 뿌렸다! 자라는 작물들이 한 뼘 더 자랐다.', 3);
+        say(`작물 ${used}구획에 복합비료를 뿌렸다! (성장 +1일 단축 · 모종당 1회 적용 완료)`, 3.5);
       },
     });
   }
   opts.push({
     label: '구획 현황 살펴보기',
-    sub: `총 ${F.plots.length}구획 · 수확 가능 ${readyN} · 성장 중 ${growingN} · 빈 땅 ${emptyN}`,
+    sub: `총 ${F.plots.length}구획 · 수확 가능 ${readyN}${waitDayN ? ` · 내일 수확 ${waitDayN}` : ''} · 성장 중 ${growingN - waitDayN} · 빈 땅 ${emptyN}`,
     price: 0,
     run: () => {
-      const desc = F.plots.map((p, i) => !p ? `${i + 1}번: 빈 땅` : `${i + 1}번: ${CROPS[p.seed].name} (${Math.min(CROPS[p.seed].days, Math.floor(p.prog))}/${CROPS[p.seed].days}일${p.prog >= CROPS[p.seed].days ? ' ★수확가능' : p.waterDay >= G.day ? ' · 물줌' : ' · 물필요'})`);
+      const desc = F.plots.map((p, i) => {
+        if (!p) return `${i + 1}번: 빈 땅`;
+        const cr = CROPS[p.seed];
+        const stTxt = isCropReady(p)
+          ? ' ★수확가능'
+          : p.prog >= cr.days
+            ? ' · 내일수확'
+            : (p.waterDay >= G.day || (F.soilWater[i] || 0) >= G.day) ? ' · 물줌' : ' · 물필요';
+        return `${i + 1}번: ${cr.name} (${Math.min(cr.days, Math.floor(p.prog))}/${cr.days}일${p.fert ? '·비료✓' : ''}${stTxt})`;
+      });
       dialog('내 농지 현황', [desc.slice(0, 5).join(' / '), ...(desc.length > 5 ? [desc.slice(5).join(' / ')] : [])]);
     },
   });
