@@ -195,23 +195,34 @@ function openFarmPlotMenu() {
     const F = typeof G !== 'undefined' && G.farm;
     if (!F || !F.plots || !F.plots.length) return;
     const n = Math.min(F.plots.length, 10);
-    for (let i = 0; i < n; i++) {
-      const p = F.plots[i];
-      if (!p) continue;
-      const cr = CROPS[p.seed];
-      const frac = clamp(p.prog / cr.days, 0.15, 1);
-      const px = x + 36 + (i % 5) * Math.floor((b.w - 72) / 5);
-      const py = GY - 14 - Math.floor(i / 5) * 16;
-      const h = 10 + frac * 18;
-      // Lush crop mound + ripe fruit/flower accents when ready!
-      E(c, px, py - h * 0.4, 10 + frac * 7, h * 0.5, '#468a3e');
-      if (frac >= 0.85) {
-        E(c, px - 5, py - h * 0.6, 4.5, 4.5, cr.col);
-        E(c, px + 6, py - h * 0.5, 4.5, 4.5, cr.col);
+    const step = Math.floor((b.w - 160) / 4.5);
+    // Draw back row (5..9) first, centered & staggered horizontally so all 10 plots span the full field clearly!
+    for (let row = 1; row >= 0; row--) {
+      for (let col = 0; col < 5; col++) {
+        const i = row * 5 + col;
+        if (i >= n) continue;
+        const p = F.plots[i];
+        const px = x + (row ? 52 + Math.round(step * 0.5) : 52) + col * step;
+        const py = GY - (row ? 26 : 12);
+        if (!p) {
+          // Subtle tilled soil mound for owned empty plot so 4 vs 10 plots is visually obvious
+          E(c, px, py - 2, 11, 3.5, row ? '#5b4636' : '#68503e');
+          continue;
+        }
+        const cr = CROPS[p.seed];
+        const frac = clamp(p.prog / cr.days, 0.15, 1);
+        const h = 10 + frac * 16;
+        E(c, px, py - h * 0.4, 9 + frac * 6.5, h * 0.48, row ? '#3c7a36' : '#4a9042');
+        if (frac >= 0.85) {
+          E(c, px - 4.5, py - h * 0.58, 4.2, 4.2, cr.col);
+          E(c, px + 5.2, py - h * 0.48, 4.2, 4.2, cr.col);
+        }
       }
     }
-    RR(c, x + b.w / 2 - 48, GY - 98, 96, 22, 5, '#1c2a22');
-    T(c, `내 농지 (${F.plots.length}구획)`, x + b.w / 2, GY - 86.5, 11, '#8ce49c', 700);
+    RR(c, x + b.w / 2 - 58, GY - 100, 116, 30, 5, '#1a2520');
+    c.strokeStyle = 'rgba(140,228,156,0.45)'; c.lineWidth = 1;
+    c.beginPath(); c.roundRect(x + b.w / 2 - 57.5, GY - 99.5, 115, 29, 5); c.stroke();
+    T(c, `내 농지 (${F.plots.length}구획)`, x + b.w / 2, GY - 84.5, 11.5, '#8ce49c', 700);
   };
 }
 

@@ -581,7 +581,7 @@ function sleepAt(msg, stressDrop = 30, tier = 1) {
     G.lastSleepAt = (G.day - 1) * 1440 + G.minutes;
     G.rested = { until: G.lastSleepAt + 720, tier: tier >= 2 ? 2 : 1 };
     addStress(-stressDrop);
-    G.relax = null; G.mealCalmDay = null; G.studyDay = null; G.gymDay = null; G.restDay = null;
+    G.relax = null; G.mealCalmDay = null; G.studyDay = null; G.gymDay = null; G.restDay = null; G.waitDay = null;
     G.hpMax = hpMaxOf(); G.hp = G.hpMax; G.sta = staMaxOf(); G.tvOn = false;
     if (rolled) onNewDay();
     const ri = restedInfo();
@@ -647,14 +647,124 @@ function enterRoom(b, x) {
   }
 }
 function exitRoom() {
-  G.inside = null; player.x = G.street.x; player.y = 600; G.cam = G.street.cam;
+  G.inside = null; player.x = G.street.x; player.y = 600; G.cam = G.street.cam; player.autoWalk = 0;
 }
 // switch to another area (walking off an edge, or riding there)
 function goArea(id, x, face = 1) {
+  player.autoWalk = 0;
   if (G.barn && id !== 'barnwork') { G.barn.carrying = null; G.barn.on = false; }
   setArea(id); G.inside = null; player.x = x; player.face = face; player.y = clamp(player.y, WALK_MIN, WALK_MAX);
   G.wrapOff = 0; G.cam = camFor(x); G.seg = null;
   if (typeof Combat !== 'undefined') Combat.resetArea(id, G.minutes);
+}
+
+// Balanced Time-Wait & Time-Speed Controls (T: wait up to 6h/day without crossing midnight; B: 1x / 2x / 4x passive clock speed)
+const TIME_SCALES = [1, 2, 4];
+const WAIT_DAILY_CAP = 360;
+function waitLeftToday() {
+  const Wd = G.waitDay && G.waitDay.day === G.day ? G.waitDay : (G.waitDay = { day: G.day, mins: 0 });
+  return Math.max(0, WAIT_DAILY_CAP - Wd.mins);
+}
+function timeControlBlockReason() {
+  if (G.prison || AREA.id === 'prison') return '교도소 수감 중에는 정해진 일과에 따라야 한다.';
+  if (AREA.id === 'deepsea' || (G.dive && !G.dive.done)) return '심해 탐사 중에는 시간을 조작할 수 없다!';
+  if (AREA.id === 'ringarena' || (G.spar && !G.spar.done)) return '스파링 경기 중에는 시간을 조작할 수 없다!';
+  if (G.site && G.site.on) return '건설 현장 근무 중에는 시간을 건너뛸 수 없다. 반장이나 사무소에서 정산하자.';
+  if (AREA.id === 'barnwork' || (G.barn && G.barn.on)) return '축사 알바 진행 중에는 시간을 조작할 수 없다. 농장 주인에게 정산하자.';
+  if (typeof Combat !== 'undefined' && Combat.inCombat && Combat.inCombat()) return '전투 중에는 시간을 조작할 수 없다!';
+  return '';
+}
+function cycleTimeScale() {
+  if (G.ui || G.fade || G.transit) return;
+  const blk = timeControlBlockReason();
+  if (blk) return say(blk, 2.4);
+  const cur = G.timeScale || 1;
+  const idx = TIME_SCALES.indexOf(cur);
+  G.timeScale = TIME_SCALES[(idx + 1) % TIME_SCALES.length];
+  say(`시간 배속: ${G.timeScale}× (이동·전투 속도는 유지 · B 키로 변경)`, 2.2);
+}
+function passTimeSafe(mins, label) {
+  const curMin = Math.floor(G.minutes) % 1440;
+  const toMidnight = Math.max(0, 1435 - curMin);
+  const maxNow = Math.min(waitLeftToday(), toMidnight);
+  const mTot = Math.min(Math.round(mins), maxNow);
+  if (mTot < 10) return say(toMidnight < 10 ? '자정이 코앞이다. 다음 날로 넘기려면 집이나 숙소에서 잠을 자자.' : '오늘 시간 보내기 한도(6시간)를 모두 사용했다. 취침하거나 배속(B)을 활용하자.', 3);
+  G.waitDay.mins += mTot;
+  player.autoWalk = 0;
+  fade(() => {
+    let rem = mTot;
+    while (rem > 0) {
+      const step = Math.min(30, rem);
+      G.minutes += step;
+      rem -= step;
+      marketTick(0);
+      ordersTick();
+    }
+    say(`${label} (${mTot}분 경과 · 현재 ${clockStr(G.minutes)} · 오늘 잔여 대기 ${waitLeftToday()}분)`, 3.4);
+  });
+}
+function openWaitMenu() {
+  if (G.ui || G.fade || G.transit) return;
+  const blk = timeControlBlockReason();
+  if (blk) return say(blk, 2.6);
+  player.autoWalk = 0;
+  const curMin = Math.floor(G.minutes) % 1440;
+  const leftCap = waitLeftToday();
+  const toMidnight = Math.max(0, 1435 - curMin);
+  const maxNow = Math.min(leftCap, toMidnight);
+  const opts = [];
+  for (const [d, name, txt] of [
+    [30, '30분 기다리기', '잠시 숨을 고르며 시간을 보냈다.'],
+    [60, '1시간 기다리기', '거리를 거닐며 1시간을 보냈다.'],
+    [120, '2시간 기다리기', '느긋하게 시간을 보내며 2시간을 기다렸다.'],
+  ]) {
+    if (maxNow >= d) {
+      opts.push({
+        label: name,
+        sub: `${clockStr(G.minutes + d)}까지 · 무료 체력·스트레스 회복 없음 (오늘 잔여 ${leftCap}분)`,
+        price: 0,
+        run: () => passTimeSafe(d, txt),
+      });
+    }
+  }
+  const marks = [
+    [5 * 60, '05:00 (첫차 · 공사 현장 출근)'],
+    [9 * 60, '09:00 (개점 · 도서관 · 증시 개장)'],
+    [10 * 60, '10:00 (백화점 개장)'],
+    [14 * 60, '14:00 (오후 시간대)'],
+    [18 * 60, '18:00 (저녁 · 야간 영업·야시장)'],
+    [22 * 60, '22:00 (심야 시간대)'],
+  ];
+  let addedMarks = 0;
+  for (const [mAt, desc] of marks) {
+    const diff = mAt - curMin;
+    if (diff >= 20 && diff <= maxNow && addedMarks < 2) {
+      addedMarks++;
+      opts.push({
+        label: `${desc}까지 기다리기`,
+        sub: `약 ${diff}분 경과 (당일 한정 · 자정 넘김 불가 · 숙면은 침대에서만)`,
+        price: 0,
+        run: () => passTimeSafe(diff, `${desc.split(' ')[0]}까지 시간을 보냈다.`),
+      });
+    }
+  }
+  if (!opts.length) {
+    opts.push({
+      label: leftCap < 10 ? '오늘 시간 보내기 한도 완료 (6시간/일)' : '자정 전 대기 가능 시간 부족',
+      sub: '다음 날로 넘기거나 한도를 초기화하려면 집·숙소에서 취침하세요.',
+      price: 0,
+      run: () => say('다음 날로 넘기려면 집이나 숙소에서 잠을 자자.', 2.6),
+    });
+  }
+  const curS = G.timeScale || 1;
+  const nextS = TIME_SCALES[(TIME_SCALES.indexOf(curS) + 1) % TIME_SCALES.length];
+  opts.push({
+    label: `⏱ 실시간 시간 배속 변경 (현재 ${curS}× → ${nextS}×)`,
+    sub: '시계 흐름만 배속 (이동·전투·미니게임 속도 불변 · B 키로도 즉시 변경)',
+    price: 0,
+    run: () => { G.timeScale = nextS; say(`시간 배속: ${nextS}×`, 2.2); },
+  });
+  choose(`시간 보내기 · 배속 (${G.day}일차 ${clockStr(G.minutes)} · 대기 잔여 ${leftCap}분)`, opts);
 }
 const travel = (id, x, mins, msg) => fade(() => { goArea(id, x); G.minutes += mins; say(msg); });
 const doorOf = (area, id) => AREAS[area].buildings.find(b => b.id === id).door;
@@ -1620,7 +1730,11 @@ function update(dt) {
   const I = Input.state;
   if (typeof TouchUI !== 'undefined') TouchUI.sync(now);
   if (G.fade) { const f = G.fade; f.t += dt; if (!f.done && f.t >= 0.35) { f.fn(); f.done = true; } if (f.t >= 0.7) G.fade = null; }
-  if (!G.ui) G.minutes += dt * TIME_RATE;
+  const timeBlocked = !!timeControlBlockReason();
+  if (timeBlocked && (G.timeScale || 1) > 1) G.timeScale = 1;
+  const effTimeMul = (!G.ui && !G.transit && !timeBlocked) ? (G.timeScale || 1) : 1;
+  const dtMin = dt * TIME_RATE * effTimeMul;
+  if (!G.ui) G.minutes += dtMin;
   const locked = !!G.ui || !!G.fade || player.actAnim === 'pull'; // crouched over a plant: stand still until it's out
   if (I.click && !G.fade) { const h = hitAt(Input.mouse.x, Input.mouse.y); if (h) h.fn(I); } // menus AND live quickslots take mouse clicks
   { const cur = Input.mouse.on && hitAt(Input.mouse.x, Input.mouse.y) ? 'pointer' : ''; if (cv.style.cursor !== cur) cv.style.cursor = cur; }
@@ -1668,20 +1782,34 @@ function update(dt) {
     return;
   }
 
-  const vx = locked ? 0 : I.x, vy = locked ? 0 : I.y;
+  // Auto-walk control (G key / double-tap A·D·←·→ / mobile auto button): cleanly cancels on manual tap, action, UI, combat hurt, or wall!
+  if (locked || G.transit || (typeof Combat !== 'undefined' && Combat.isPlayerHurt && Combat.isPlayerHurt())) {
+    player.autoWalk = 0;
+  } else {
+    if (I.auto) {
+      player.autoWalk = player.autoWalk ? 0 : (player.face || 1);
+      say(player.autoWalk ? `자동 이동 켜짐 (${player.autoWalk > 0 ? '→' : '←'} · G 또는 방향키로 정지)` : '자동 이동 정지', 1.8);
+    } else if (I.dblDir) {
+      player.autoWalk = I.dblDir;
+      say(`자동 이동 켜짐 (${player.autoWalk > 0 ? '→' : '←'} · G 또는 방향키로 정지)`, 1.8);
+    } else if (player.autoWalk && (I.left || I.right || I.cancel || I.act || I.punch || I.dodge || (Math.abs(I.x) > 0.25 && Math.sign(I.x) !== Math.sign(player.autoWalk)) || (typeof TouchUI !== 'undefined' && TouchUI.isActive && TouchUI.isActive() && Math.abs(I.x) > 0.15))) {
+      player.autoWalk = 0;
+    }
+  }
+  const vx = locked ? 0 : (Math.abs(I.x) > 0.05 ? I.x : (player.autoWalk || 0)), vy = locked ? 0 : I.y;
   if (G.sta <= 0) G.tired = true; else if (G.sta >= 8) G.tired = false; // snappy ~16s recovery instead of 90s lockout!
   if (G.ui && G.ui.kind === 'phone') marketTick(dt);
   if (G.ui && G.ui.kind === 'slot') slotTick(dt);
   if (!G.ui) {
-    marketTick(dt); ordersTick(); riderTick(); siteTick(); weekTick();
+    marketTick(dt * effTimeMul); ordersTick(); riderTick(); siteTick(); weekTick();
     const ws = !G.inside && AREA.workStress || 0;
     const hNow = (G.minutes / 60) % 24;
     const insom = typeof hasTrait === 'function' && hasTrait('insomnia');
     const addict = G.addict || 0;
-    if (addict > 0) G.addict = Math.max(0, addict - (dt * TIME_RATE) * (8 / 1440));
+    if (addict > 0) G.addict = Math.max(0, addict - dtMin * (8 / 1440));
     const addictStress = addict >= 80 ? 4 / 60 : 0;
     const basePassive = ws ? ws / 60 : (insom || addict >= 50) ? (insom && (hNow >= 22 || hNow < 5) ? 1 / 120 : 0) : -(G.species === 'sp_dog' ? 1.5 : 1) / 240;
-    addStress(dt * TIME_RATE * (basePassive + addictStress));
+    addStress(dtMin * (basePassive + addictStress));
     if (typeof checkGoals === 'function') checkGoals();
     if (typeof storyTick === 'function') storyTick();
   }
@@ -1747,17 +1875,19 @@ function update(dt) {
   } else if (G.inside) {
     const RM = roomOf(G.inside);
     player.x = clamp(player.x + vx * spd * 0.8 * dt, RM.side + 50, RM.w - RM.side - 50);
+    if (player.autoWalk && ((player.autoWalk < 0 && player.x <= RM.side + 51) || (player.autoWalk > 0 && player.x >= RM.w - RM.side - 51))) player.autoWalk = 0;
     player.y = clamp(player.y + vy * spd * 0.45 * dt, ROOM_MIN, ROOM_MAX);
     pushOut(RM, player);
   } else {
     const px0 = player.x;
     const minX = AREA.minWalkX ?? 60, maxX = AREA.maxWalkX ?? (WORLD_W - 60);
     player.x = AREA.loop ? player.x + vx * spd * dt : clamp(player.x + vx * spd * dt, minX, maxX);
+    if (!AREA.loop && player.autoWalk && ((player.autoWalk < 0 && player.x <= minX + 1) || (player.autoWalk > 0 && player.x >= maxX - 1))) player.autoWalk = 0;
     if (AREA.loop && (player.x < 0 || player.x >= WORLD_W)) { const d = player.x < 0 ? WORLD_W : -WORLD_W; player.x += d; G.cam += d; G.wrapOff -= d; } // walk around the loop
     const gt = AREA.gate; // fare gates: closed to the right until paid; walking back out through them uses the fare up
     if (gt) {
       const gl = gt.x - 52;
-      if (!G.metroPaid && px0 <= gl && player.x > gl) { player.x = gl; if (!G.msg.text || now > G.msg.until) say('개찰구가 닫혀 있다. 교통카드를 찍어야 한다.', 2); }
+      if (!G.metroPaid && px0 <= gl && player.x > gl) { player.x = gl; player.autoWalk = 0; if (!G.msg.text || now > G.msg.until) say('개찰구가 닫혀 있다. 교통카드를 찍어야 한다.', 2); }
       if (G.metroPaid && px0 >= gl && player.x < gl) G.metroPaid = false;
       if (Math.abs(player.x - gt.x) < 70) { const ln = GATE_LANES.reduce((a, l) => (Math.abs(l - player.y) < Math.abs(a - player.y) ? l : a)); player.y = ln + clamp(player.y - ln, -8, 8); } // walk through a lane, not a cabinet
     }
@@ -1788,6 +1918,8 @@ function update(dt) {
     else if (I.menu) openMenu();
     else if (I.phone) openPhone();
     else if (I.car) toggleCar();
+    else if (I.wait) openWaitMenu();
+    else if (I.speed) cycleTimeScale();
   }
 }
 

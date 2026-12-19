@@ -227,8 +227,12 @@ BUILD_ART.plot = (c, b, st, x, cam) => {
   for (let i = 0; i < 40; i++) { const wx = x + 10 + hash01(i + 77) * (b.w - 20), wy = GY - 24 + hash01(i + 88) * 22; PG(c, [wx - 3, wy, wx + 3, wy, wx, wy - 5 - hash01(i + 99) * 5], '#5a6a3a'); }
   for (let px = x; px <= x + b.w; px += 76) R(c, px - 2, GY - 34, 4, 34, '#6a5240');
   R(c, x, GY - 28, b.w, 1.2, 'rgba(200,190,170,0.6)');
-  R(c, ex - 2, GY - 70, 4, 70, '#6a5240'); RR(c, ex - 56, GY - 112, 112, 46, 3, '#e8e2d4');
-  T(c, '매매', ex, GY - 98, 15, '#b8342c', 800); T(c, '문의: 들녘 부동산', ex, GY - 78, 10, '#3a3a4a', 700);
+  R(c, ex - 2, GY - 70, 4, 70, '#6a5240');
+  const ownedPlot = typeof G !== 'undefined' && G.farm && G.farm.plots && G.farm.plots.length > 0;
+  if (!ownedPlot) {
+    RR(c, ex - 56, GY - 112, 112, 46, 3, '#e8e2d4');
+    T(c, '매매', ex, GY - 98, 15, '#b8342c', 800); T(c, '문의: 들녘 부동산', ex, GY - 78, 10, '#3a3a4a', 700);
+  }
 };
 
 // small country station: rendered walls on a stone base, hipped roof, entrance canopy, clock, timetable, bench

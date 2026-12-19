@@ -72,6 +72,8 @@
     font-weight: 800;
     color: #f0f4fc;
     white-space: nowrap;
+    cursor: pointer;
+    pointer-events: auto;
   }
   .mh-day {
     font-size: 12px;
@@ -481,7 +483,7 @@
   }
   .t-stick.active { border-color: rgba(134, 197, 255, 0.65); }
   .t-stick.active .t-knob { background: #364b6e; border-color: #86c5ff; }
-  .t-run { height: 34px; min-width: 96px; border-radius: 17px; flex-direction: row; gap: 6px; font-size: 12px; }
+  .t-run { height: 34px; min-width: 74px; padding: 0 10px; border-radius: 17px; flex-direction: row; gap: 5px; font-size: 11.5px; }
 
   /* Right Action Cluster (generous bezel inset, clean spacing away from quickbar!) */
   .t-right {
@@ -623,7 +625,7 @@
     body.mobile-mode.mobile-portrait .t-qbtn { height: 40px; }
     body.mobile-mode.mobile-portrait .t-stick { width: 110px; height: 110px; }
     body.mobile-mode.mobile-portrait .t-knob { width: 44px; height: 44px; margin: -22px 0 0 -22px; }
-    body.mobile-mode.mobile-portrait .t-run { height: 30px; min-width: 88px; font-size: 11px; }
+    body.mobile-mode.mobile-portrait .t-run { height: 30px; min-width: 68px; padding: 0 8px; font-size: 11px; }
     body.mobile-mode.mobile-portrait .t-left { gap: 8px; }
     body.mobile-mode.mobile-portrait .t-right { grid-template-columns: 56px 76px; grid-template-rows: 56px 56px; gap: 8px; }
     body.mobile-mode.mobile-portrait .t-act { width: 76px; height: 76px; }

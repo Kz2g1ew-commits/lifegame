@@ -16,7 +16,7 @@ const UIC = {
   bad: '#e07a7a',
   good: '#6ec898',
 };
-const KEYS = { act: ['E', 'A'], run: ['Shift', 'B'], dodge: ['V', 'RB'], menu: ['Tab', '≡'], cancel: ['Esc', 'B'], tabs: ['1~5', 'LB RB'], sort: ['R', 'X'], car: ['C', 'View'], phone: ['P', 'LT'], move: ['방향키', '십자키'], pick: ['↑↓', '▲▼'] };
+const KEYS = { act: ['E', 'A'], run: ['Shift', 'B'], dodge: ['V', 'RB'], menu: ['Tab', '≡'], cancel: ['Esc', 'B'], tabs: ['1~5', 'LB RB'], sort: ['R', 'X'], car: ['C', 'View'], phone: ['P', 'LT'], auto: ['G', 'L3'], wait: ['T', '시계'], speed: ['B', '배속'], move: ['방향키', '십자키'], pick: ['↑↓', '▲▼'] };
 const key = k => KEYS[k][Input.state.pad ? 1 : 0];
 const pad2 = n => String(n).padStart(2, '0');
 const fmtMoney = n => '₩ ' + Math.round(n).toLocaleString('ko-KR');
@@ -110,8 +110,9 @@ function drawHUD(c, G, player, P, now) {
   const h = G.minutes / 60;
   const mobHUD = typeof TouchUI !== 'undefined' && TouchUI.isActive && TouchUI.isActive();
   if (!mobHUD) {
-  // clock pill (Apple Liquid Glass)
+  // clock pill (matte dark-slate — click to open Time Wait menu; side chip toggles 1x/2x/4x speed!)
   panel(c, 22, 18, 206, 58, 0.92, 16);
+  if (!G.ui && !G.transit && typeof openWaitMenu === 'function') uiHit(22, 18, 206, 58, () => openWaitMenu());
   RR(c, 30, 26, 42, 42, 12, 'rgba(255,255,255,0.10)');
   const ix = 51, iy = 47;
   if (P.k < 0.5) {
@@ -121,7 +122,20 @@ function drawHUD(c, G, player, P, now) {
     c.save(); c.beginPath(); c.rect(ix - 20, iy - 20, 40, 40); c.arc(ix + 5, iy - 3, 9, 0, Math.PI * 2, true); c.clip('evenodd'); E(c, ix, iy, 10, 10, '#f4f0dc'); c.restore();
   }
   T(c, clockStr(G.minutes), 84, 39, 23, UIC.text, 700, 'left');
-  T(c, `${G.day}일차 · ${phaseName(h)}`, 85, 61, 12, UIC.dim, 500, 'left');
+  T(c, `${G.day}일차 · ${phaseName(h)} · T대기`, 85, 61, 11, UIC.dim, 500, 'left');
+  // Compact matte speed & auto-walk chips beside the clock pill (zero visual clutter!)
+  if (!G.ui && !G.transit) {
+    const tSc = G.timeScale || 1;
+    panel(c, 234, 18, 52, 28, 0.90, 9);
+    if (tSc > 1) RR(c, 235, 19, 50, 26, 8, 'rgba(122,176,224,0.22)');
+    T(c, `${tSc}×`, 260, 32.5, 12.5, tSc > 1 ? UIC.accent : UIC.text, 700);
+    if (typeof cycleTimeScale === 'function') uiHit(234, 18, 52, 28, () => cycleTimeScale());
+    const aw = player.autoWalk || 0;
+    panel(c, 234, 50, 52, 26, 0.90, 9);
+    if (aw) RR(c, 235, 51, 50, 24, 8, 'rgba(110,200,152,0.22)');
+    T(c, aw ? (aw > 0 ? '자동→' : '←자동') : 'G자동', 260, 63.5, 10.5, aw ? UIC.good : UIC.dim, 700);
+    uiHit(234, 50, 52, 26, () => { Input.tapVirt('auto'); });
+  }
   // location pill
   const inB = G.inside && BUILDINGS.find(q => q.inside === G.inside), loc = areaLoc(G, player) + locName(G, player), lw = textW(c, loc, 13, 600) + 34;
   panel(c, 22, 86, lw, 30, 0.88, 14); RR(c, 32, 94, 4, 14, 2, inB ? UIC.accent : segAt(player.x).color); T(c, loc, 44, 101.5, 13, UIC.text, 600, 'left');
@@ -521,7 +535,8 @@ function drawChoice(c, G, U, now) {
   if (portrait && !(typeof TouchUI !== 'undefined' && TouchUI.isActive && TouchUI.isActive())) R(c, 0, 0, W, H, 'rgba(8,13,23,0.24)');
   panel(c, x, y, w + (portrait ? TALK_ART_WIDTH : 0), h, 1.08, 20);
   RR(c, x + 10, y + 10, w - 20, 40, 12, 'rgba(255,255,255,0.08)');
-  T(c, U.title, x + 24, y + 30, 16, '#ffffff', 700, 'left');
+  const titleMaxW = w - (visible < U.opts.length ? 112 : 44);
+  T(c, typeof fitLine === 'function' ? fitLine(c, U.title, titleMaxW, 16, 700) : U.title, x + 24, y + 30, 16, '#ffffff', 700, 'left');
   if (visible < U.opts.length) {
     T(c, `${U.sel + 1} / ${U.opts.length}`, x + w - 62, y + 30, 12, UIC.dim, 600, 'right');
     for (const [step, label] of [[-1, '▲'], [1, '▼']]) {
@@ -535,7 +550,9 @@ function drawChoice(c, G, U, now) {
     const ry = y + 60 + (i - first) * 54, sel = i === U.sel;
     uiHit(x + 14, ry, w - 28, 48, I => { if (sel) I.act = true; else U.sel = i; });
     if (sel) { RR(c, x + 14, ry, w - 28, 48, 12, 'rgba(134,197,255,0.16)'); RR(c, x + 16, ry + 10, 3.5, 28, 2, UIC.accent); }
-    T(c, o.label, x + 32, ry + 17, 14, UIC.text, 700, 'left'); T(c, o.sub, x + 32, ry + 35, 11, UIC.dim, 500, 'left');
+    const textMaxW = w - (o.price ? 132 : 52);
+    T(c, typeof fitLine === 'function' ? fitLine(c, o.label, textMaxW, 14, 700) : o.label, x + 32, ry + 17, 14, UIC.text, 700, 'left');
+    T(c, typeof fitLine === 'function' ? fitLine(c, o.sub || '', textMaxW, 11, 500) : (o.sub || ''), x + 32, ry + 35, 11, UIC.dim, 500, 'left');
     if (o.price) T(c, fmtMoney(o.price), x + w - 28, ry + 25, 14, G.money >= o.price ? UIC.text : UIC.bad, 700, 'right');
   });
   const fy = y + h - 27;

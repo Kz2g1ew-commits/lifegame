@@ -316,7 +316,10 @@ function drawBuildings(c, cam, st, rec) { // rec: optional list of {s, bx, i0, i
     const x = scr(b.x, cam); if (x > W + BPAD || x + b.w < -BPAD) continue;
     const ks = Math.round(st.k * K_STEPS), open = isOpen(b, st.hour);
     const ownTag = b.kind === 'farmhouse' && typeof G !== 'undefined' && (G.startLoc === 'st_farm' || (G.farm && G.farm.lands && G.farm.lands.includes('land_house'))) ? '|own' : '';
-    const s = slot('b:' + AREA.id + ':' + b.id, ks + '|' + open + ownTag, b.w + 2 * BPAD, GY + 4, cc => { cc.translate(BPAD, 0); BUILD_ART[b.kind](cc, b, { k: ks / K_STEPS, open }, 0, b.x, open); });
+    const plotTag = b.kind === 'plot' && typeof G !== 'undefined' && G.farm && Array.isArray(G.farm.plots)
+      ? '|p' + G.farm.plots.length + ':' + G.farm.plots.map(p => p ? `${p.seed.slice(5, 7)}${Math.round(p.prog * 4)}${p.fert ? 'f' : ''}` : '_').join('')
+      : '';
+    const s = slot('b:' + AREA.id + ':' + b.id, ks + '|' + open + ownTag + plotTag, b.w + 2 * BPAD, GY + 4, cc => { cc.translate(BPAD, 0); BUILD_ART[b.kind](cc, b, { k: ks / K_STEPS, open }, 0, b.x, open); });
     const bx = Math.round((x - BPAD) * pxScale) / pxScale;
     c.drawImage(s.cv, bx, 0, s.w, s.h);
     const i0 = Lights.list.length; Lights.replay(s.lights, bx + BPAD); // lights were queued in un-padded local coordinates

@@ -162,7 +162,7 @@ function shiftOptions(id) {
   if (!allDay && !isOpen({ open: openRange }, hr)) return [];
   const left = allDay ? 24 : (openH <= closeH ? (closeH - hr) : (hr >= openH ? (24 - hr + closeH) : (closeH - hr)));
   const m = workMul(J);
-  return [2, 4, 6].filter(n => n <= left).map(n => {
+  const opts = [2, 4, 6].filter(n => n <= left).map(n => {
     const rounds = MINI[J.game].timed ? 1 : (n <= 2 ? 1 : 2); // compressed shift rounds: 2h=1 round, 4h/6h=2 rounds (no 4-round repetition grind!)
     return {
       label: `${n}시간 근무`, price: 0,
@@ -170,48 +170,126 @@ function shiftOptions(id) {
       run: () => {
         if (G.sta < n * 9) return say('너무 지쳐서 일할 수 없다. 좀 쉬고 오자.', 3);
         const M = MINI[J.game];
-        startMini(J.game, `${J.place} · ${n}시간`, J.skill, g => finishShift(id, n, g), rounds, M.timed ? { dur: Math.min(28, n * M.SEC_PER_HOUR), jobId: id } : { isDoctor: id === 'doctor', jobId: id });
+        startMini(J.game, `${J.place} · ${n}시간`, J.skill, g => finishShift(id, n, g, false), rounds, M.timed ? { dur: Math.min(28, n * M.SEC_PER_HOUR), jobId: id } : { isDoctor: id === 'doctor', jobId: id });
       },
     };
   });
+  // High-Risk Daily Extreme Rush Shift (1x/day across all jobs: 3x intense rounds / x1.50 speed / x0.52 window / no auto-skip -> S: x2.50 pay, x2.5 skill, x1.8 stat, +2 shift credit; C: x0.35 pay + 12 stress)
+  const exH = left >= 6 ? 6 : (left >= 4 ? 4 : 0);
+  if (exH > 0 && MINI[J.game]) {
+    const exLeft = extremeShiftLeftToday();
+    const exSta = Math.round(exH * 9.5);
+    const M = MINI[J.game];
+    const exMaxPay = round1000(exH * J.wage * m * 2.50);
+    opts.push({
+      label: exLeft > 0 ? `🔥 오늘의 극한 특근 · ${exH}시간 (일 1회 · 대박 보상)` : '🔥 극한 특근 · 오늘 도전 완료 (내일 재도전)',
+      price: 0,
+      sub: exLeft > 0
+        ? `${clockStr(G.minutes + exH * 60)}까지 · 수동 · 속도×1.5 · STA -${exSta} · S급 ${fmtMoney(exMaxPay)} · C감봉`
+        : '전 직장 통합 1일 1회 한정 고난도 특근 · 내일 재도전 가능',
+      run: () => {
+        if (extremeShiftLeftToday() <= 0) return say('오늘의 극한 특근은 이미 마쳤다. 내일 다시 도전하자!', 2.8);
+        if (G.sta < exSta) return say(`극한 특근은 체력이 많이 든다. 스태미나 ${exSta} 이상 필요하다.`, 3);
+        if (G.stress >= 80) return say('스트레스가 너무 높아 극한 특근을 버티기 어렵다(80↑).', 3);
+        startMini(J.game, `🔥 ${J.place} · 극한 특근 ${exH}시간`, J.skill, g => finishShift(id, exH, g, true), M.timed ? 1 : 3, M.timed ? { dur: 26, jobId: id, extreme: true, noRough: true, startLabel: '🔥 극한 특근 시작 (수동 전용 · 일 1회)' } : { isDoctor: id === 'doctor', jobId: id, extreme: true, noRough: true, startLabel: '🔥 극한 특근 시작 (3연전 · 수동 전용 · 일 1회)' });
+      },
+    });
+  }
+  return opts;
 }
-function finishShift(id, n, g) {
+function extremeShiftLeftToday() {
+  const day = G.day || 1;
+  const used = G.extremeShiftDay === day ? (G.extremeShiftsToday || 0) : 0;
+  return Math.max(0, 1 - used);
+}
+function finishShift(id, n, g, extreme = false) {
   const J = JOBS[id];
   fade(() => {
     const prevRank = jobTierOf(id).rank;
-    const pay = round1000(n * J.wage * workMul(J) * gradeMul(g, J.skill)), s = G.jobs[id], gm = { rough: 0.5, C: 0.8, B: 1, A: 1.2, S: 1.5 }[g];
+    const s = G.jobs[id];
+    if (extreme) {
+      const day = G.day || 1;
+      G.extremeShiftsToday = (G.extremeShiftDay === day ? (G.extremeShiftsToday || 0) : 0) + 1;
+      G.extremeShiftDay = day;
+    }
+    const exPayMul = { C: 0.35, B: 1.20, A: 1.80, S: 2.50 }[g] ?? 0.35;
+    const exSkillMul = { C: 0.50, B: 1.25, A: 1.90, S: 2.50 }[g] ?? 0.50;
+    const exStatMul = { C: 0.55, B: 1.15, A: 1.50, S: 1.80 }[g] ?? 0.55;
+    const exShiftCnt = { C: 1, B: 1, A: 2, S: 2 }[g] ?? 1;
+    const pay = round1000(n * J.wage * workMul(J) * (extreme ? exPayMul : gradeMul(g, J.skill)));
+    const gm = extreme ? exSkillMul : ({ rough: 0.5, C: 0.8, B: 1, A: 1.2, S: 1.5 }[g] || 1);
+    const statM = extreme ? exStatMul : 1;
     const focusMul = typeof hasBuff === 'function' && hasBuff('focus') ? 1.30 : 1;
     const merchMul = (typeof hasSynergy === 'function' && hasSynergy('syn_merchant') && ['serve', 'cook', 'sales'].includes(J.skill)) ? 1.4 : 1;
-    G.minutes += n * 60; G.sta -= n * 9; addStress(n * J.stress); G.money += pay; s.shifts++; s.earned += pay;
-    const ups = [[J.skill, gainSkill(J.skill, n * 1.2 * gm * focusMul * merchMul)], ...J.stats.map(k => [k, train(k, n * 0.5 * focusMul)])];
+    const staCost = extreme ? Math.round(n * 9.5) : n * 9;
+    const stressCost = extreme ? (n * J.stress * 1.35 + (g === 'C' ? 12 : 0)) : n * J.stress;
+    G.minutes += n * 60; G.sta = Math.max(0, G.sta - staCost); addStress(stressCost); G.money += pay;
+    s.shifts += extreme ? exShiftCnt : 1; s.earned += pay;
+    const ups = [[J.skill, gainSkill(J.skill, n * 1.2 * gm * focusMul * merchMul)], ...J.stats.map(k => [k, train(k, n * 0.5 * statM * focusMul)])];
     const newTier = jobTierOf(id);
     const promo = newTier.rank !== prevRank ? ` · 🎉 [${newTier.rank}] 승급 (시급 ×${newTier.mul})!` : '';
-    say(`${n}시간 일했다. ${GRADES[g][0]} · ${fmtMoney(pay)}${upText(ups)}${promo}`, promo ? 5.5 : 4);
+    const exTag = extreme ? (g === 'S' ? ' 🔥극한 완벽 클리어!' : g === 'A' ? ' 🔥극한 특근 성공!' : g === 'C' ? ' (극한 실수 감봉 · 스트레스 +12)' : ' (극한 특근)') : '';
+    say(`${n}시간 ${extreme ? '극한 특근' : '근무'} 완료. ${GRADES[g][0]}${exTag} · ${fmtMoney(pay)}${upText(ups)}${promo}`, promo || extreme ? 5.5 : 4);
   });
 }
 
-// ---------- study (library desks) ----------
+// ---------- study (library desks: 1~4 batch sessions balanced by open hours, STA & exact burnout!) ----------
 function studyAt() {
   const hr = (G.minutes / 60) % 24;
   if (hr >= 22 || hr < 9) return say('열람실 운영 시간(09~22시)이 끝났다. 내일 다시 오자.', 3);
   if (G.stress >= 85) return say('머리가 지끈거릴 정도로 스트레스가 쌓였다(85↑). 휴식·식사나 잠으로 머리를 식히고 오자.', 3.5);
   if (G.sta < 30) return say('너무 지쳐서 글자가 눈에 안 들어온다.');
-  startMini('study', '공부 · 두 시간 분량', null, (g, U) => {
-    const mins = g === 'rough' ? 120 : clamp(Math.round(120 * U.el / STUDY_SEC / 5) * 5, 45, 120);
-    fade(() => {
-      const credit = g === 'rough' ? 0.5 : g === 'S' ? 1.5 : 1;
-      const sd = G.studyDay && G.studyDay.day === G.day ? G.studyDay : (G.studyDay = { day: G.day, n: 0 });
-      const baseSt = Math.max(11, Math.round(16 * mins / 120));
-      const burnout = sd.n * 5;
-      const stGain = Math.round((baseSt + burnout) * (hasTrait('bookworm') ? 0.75 : 1));
-      sd.n++;
-      G.minutes += mins; G.study = Math.round(((G.study || 0) + credit) * 10) / 10;
-      G.sta = clamp(G.sta - Math.round(30 * mins / 120), 0, staMaxOf());
-      addStress(stGain);
-      const xp = studyXp(g, U), up = train('int', xp);
-      say(`${mins < 120 ? `${mins}분 만에 ` : ''}공부 완료 (+${credit}회 · 누적 ${G.study}회). 지능 +${xp.toFixed(1)}h · 스트레스 +${Math.round(stGain * stressMul())}${sd.n >= 3 ? ' (연속 공부 피로)' : ''}${up ? ' · 지능 +' + up : ` (다음까지 ${(STAT_NEED(G.stats.int) - G.xp.int).toFixed(1)}h)`}`, 4.2);
-    });
-  });
+  const leftHrs = 22 - hr;
+  const batches = [
+    { n: 1, sta: 30, eff: 1.00, rounds: 1, secMul: 1.00, label: '1회 공부 (2시간)' },
+    { n: 2, sta: 54, eff: 0.96, rounds: 1, secMul: 1.25, label: '2회 연속 공부 (4시간)' },
+    { n: 3, sta: 74, eff: 0.92, rounds: 2, secMul: 1.00, label: '3회 집중 공부 (6시간)' },
+    { n: 4, sta: 88, eff: 0.88, rounds: 2, secMul: 1.00, label: '4회 몰아치기 (8시간)' },
+  ].filter(b => b.n === 1 || b.n * 2 <= leftHrs + 0.05);
+
+  const calcStudyStress = (n, pm, sdStart) => {
+    let sum = 0;
+    for (let i = 0; i < n; i++) {
+      const baseSt = Math.max(11, Math.round(16 * pm / 120));
+      const burnout = (sdStart + i) * 5; // exact same +5/session daily burnout ladder as single study!
+      sum += Math.round((baseSt + burnout) * (hasTrait('bookworm') ? 0.75 : 1));
+    }
+    return sum;
+  };
+
+  const runBatch = b => {
+    if (G.sta < b.sta) return say(`스태미나가 부족하다. (${b.n}회 공부에는 STA ${b.sta} 필요 · 현재 ${Math.round(G.sta)})`, 3);
+    if (b.n >= 3 && G.stress >= 70) return say('스트레스가 높아(70↑) 3~4회 연속 몰아치기는 무리다. 1~2회씩 나누거나 쉬고 오자.', 3.2);
+    startMini('study', `공부 · ${b.n}회 (${b.n * 2}시간 분량)`, null, (g, U) => {
+      const durBase = STUDY_SEC * (b.secMul || 1);
+      const avgEl = ((U._prevEl || 0) + (U.el || 0)) / Math.max(1, U.rounds || 1);
+      const perMins = g === 'rough' ? 120 : clamp(Math.round(120 * (avgEl / durBase) / 5) * 5, 45, 120);
+      const mins = Math.min(Math.max(45, Math.round((22 - ((G.minutes / 60) % 24)) * 60)), perMins * b.n);
+      fade(() => {
+        const creditRaw = (g === 'rough' ? 0.5 : g === 'S' ? 1.5 : 1) * b.n * b.eff;
+        const credit = Math.round(creditRaw * 10) / 10;
+        const sd = G.studyDay && G.studyDay.day === G.day ? G.studyDay : (G.studyDay = { day: G.day, n: 0 });
+        const stSum = calcStudyStress(b.n, perMins, sd.n);
+        sd.n += b.n;
+        G.minutes += mins; G.study = Math.round(((G.study || 0) + credit) * 10) / 10;
+        G.sta = clamp(G.sta - Math.round(b.sta * Math.max(0.75, perMins / 120)), 0, staMaxOf());
+        addStress(stSum);
+        const xp = Math.round(studyXp(g, U) * b.n * b.eff * 10) / 10, up = train('int', xp);
+        say(`${b.n}회 공부 완료 (${mins}분 · +${credit}회 · 누적 ${G.study}회). 지능 +${xp.toFixed(1)}h · 스트레스 +${Math.round(stSum * stressMul())}${sd.n >= 3 ? ' (연속 공부 피로)' : ''}${up ? ' · 지능 +' + up : ` (다음까지 ${(STAT_NEED(G.stats.int) - G.xp.int).toFixed(1)}h)`}`, 4.5);
+      });
+    }, b.rounds, { batchN: b.n, batchEff: b.eff, secMul: b.secMul });
+  };
+
+  const sdNow = G.studyDay && G.studyDay.day === G.day ? G.studyDay.n : 0;
+  choose(`도서관 열람실 · 공부 분량 (마감 22:00 · 현재 STA ${Math.round(G.sta)})`, batches.map(b => {
+    const estSt = Math.round(calcStudyStress(b.n, 90, sdNow) * stressMul());
+    return {
+      label: b.label,
+      sub: `STA -${b.sta} · 스트레스 약 +${estSt} · ${b.rounds}판 · 효율 ${Math.round(b.eff * 100)}%${b.n >= 3 ? ' · 스트레스 70 미만' : ''}`,
+      price: 0,
+      run: () => runBatch(b),
+    };
+  }));
 }
 
 // How much of a session sticks: hours of 지능 practice (train). Plain or half-hearted reading is 1.5; playing adds
@@ -237,7 +315,7 @@ const MINI = {
     title: '음료 만들기', how: '잔이 차오른다. 선에 맞춰 멈춘다. 아메리카노·라테는 샷 → 물·우유 두 번.', rough: '대충 하기 · ×0.5',
     DRINKS: [['아메리카노', [['샷', '#2e1c12'], ['물', '#5a3a26']]], ['카페라테', [['샷', '#2e1c12'], ['우유', '#c8a682']]], ['아이스티', [['홍차', '#a8502a']]]],
     GH: 140, // usable glass height in px
-    tol: () => (3 + statOf('dex') * 0.25 + (typeof skillOf === 'function' ? skillOf('serve') : G.skill.serve) * 0.04) * judgeMul('cafe'),
+    tol: U => (3 + statOf('dex') * 0.25 + (typeof skillOf === 'function' ? skillOf('serve') : G.skill.serve) * 0.04) * judgeMul('cafe') * (U && U.extreme ? 0.52 : 1),
     init(U) {
       const o = Math.random() * 3 | 0;
       U.cups = [0, 1, 2].map(i => { const kind = (o + i) % 3, two = MINI.cafe.DRINKS[kind][1].length === 2;
@@ -247,17 +325,17 @@ const MINI = {
     step(U, dt, hit) {
       U.el += dt; const cup = U.cups[U.i], GH = MINI.cafe.GH;
       if (U.wait > 0) { U.wait -= dt; if (U.wait <= 0 && cup.done) U.i++; return U.i >= 3; }
-      cup.lv += dt * (0.3 + (cup.lv - cup.from) * 1.1 + cup.j * 0.08); // each pour starts slow and speeds up
+      cup.lv += dt * (0.3 + (cup.lv - cup.from) * 1.1 + cup.j * 0.08) * (U.extreme ? 1.50 : 1); // each pour starts slow and speeds up
       const L = cup.lines[cup.j];
       if (hit || cup.lv >= 1) {
-        const px = Math.abs(Math.min(cup.lv, 1) - L) * GH, tol = MINI.cafe.tol();
+        const px = Math.abs(Math.min(cup.lv, 1) - L) * GH, tol = MINI.cafe.tol(U);
         const overNext = cup.j + 1 < cup.lines.length && cup.lv >= cup.lines[cup.j + 1] - 0.03;
         let pts, txt, col;
         if (cup.lv >= 1) { pts = 0; txt = '넘쳤다'; col = UIC.bad; cup.spoilt = true; cup.lv = 1; }
         else if (overNext) { pts = 0.05; txt = '샷 과다!'; col = UIC.bad; cup.spoilt = true; }
         else if (px <= tol) { pts = 1; txt = 'PERFECT'; col = UIC.good; U.shakeT = now; }
         else if (px <= tol * 2.2) { pts = 0.7; txt = 'GOOD'; col = '#a8c8f0'; }
-        else if (px <= 14) { pts = 0.35; txt = 'OK'; col = UIC.accent; }
+        else if (px <= (U.extreme ? 8 : 14)) { pts = 0.35; txt = 'OK'; col = UIC.accent; }
         else { pts = 0.1; txt = cup.lv < L ? '모자라다' : '많다'; col = UIC.bad; }
         U.pts.push(pts); cup.parts.push([cup.from, Math.min(cup.lv, 1)]); U.pop = { txt, col, t: U.el, x: U.i };
         if (cup.spoilt) for (let k = cup.j + 1; k < cup.lines.length; k++) U.pts.push(0);
@@ -277,7 +355,7 @@ const MINI = {
         cup.parts.forEach(([a, b], k) => R(c, gx - gw / 2 + 4, lvY(Math.min(b, 1)), gw - 8, lvY(a) - lvY(Math.min(b, 1)), pours[k][1]));
         if (cur && cup.lv > cup.from) { const clv = Math.min(cup.lv, 1); R(c, gx - gw / 2 + 4, lvY(clv), gw - 8, lvY(cup.from) - lvY(clv), pours[cup.j][1]); }
         if (cur && U.wait <= 0) R(c, gx - 2, top - 10, 4, lvY(Math.min(cup.lv, 1)) - top + 10, rgba(pours[cup.j][1], 0.9)); // the stream
-        const tol = MINI.cafe.tol();
+        const tol = MINI.cafe.tol(U);
         cup.lines.forEach((L, k) => { const ly = lvY(L), on = cur && k === cup.j;
           if (on) R(c, gx - gw / 2 - 8, ly - tol, gw + 16, tol * 2, rgba(UIC.accent, 0.18));
           R(c, gx - gw / 2 - 8, ly - 1, gw + 16, 2, rgba(UIC.accent, on ? 0.95 : k < cup.j ? 0.25 : 0.5));
@@ -298,16 +376,17 @@ const MINI = {
     timed: true, SEC_PER_HOUR: 8, PACE: 3.8,
     LAYERS: [['아래 빵', '#c88a40', 22], ['패티', '#5a3424', 22], ['치즈', '#e8b830', 7], ['양상추', '#6aa840', 12], ['토마토', '#c8402a', 11], ['위 빵', '#d0924a', 36]],
     // windows in seconds of travel, so a faster layer isn't harder to judge than a slow one; 민첩·조리 widen them
-    win: sp => { const f = (1 + (statOf('dex') - 7) * 0.03 + (typeof skillOf === 'function' ? skillOf('cook') : G.skill.cook) * 0.003) * judgeMul('burger'); return [sp * 0.035 * f, sp * 0.075 * f, sp * 0.12 * f]; },
-    speed: k => (300 + k * 55) * clamp(1 - (statOf('dex') - 7) * 0.012, 0.75, 1.1),
-    info: U => `제한 시간 ${U.dur || 16}초 · 목표 ${Math.round((U.dur || 16) / MINI.burger.PACE)}개 · 등급 = 정확도 × 만든 개수 · ${gradeLine()}`,
-    fresh(U) { Object.assign(U, { k: 1, stack: [[0, 0]], x: -160, dir: 1, wait: 0.25 }); },
+    win: (sp, U) => { const f = (1 + (statOf('dex') - 7) * 0.03 + (typeof skillOf === 'function' ? skillOf('cook') : G.skill.cook) * 0.003) * judgeMul('burger') * (U && U.extreme ? 0.54 : 1); return [sp * 0.035 * f, sp * 0.075 * f, sp * 0.12 * f]; },
+    speed: (k, U) => (300 + k * 55) * clamp(1 - (statOf('dex') - 7) * 0.012, 0.75, 1.1) * (U && U.extreme ? 1.42 : 1),
+    info: U => `제한 시간 ${U.dur || 16}초 · 목표 ${Math.round((U.dur || 16) / (U.extreme ? 3.25 : MINI.burger.PACE))}개 · 등급 = 정확도 × 만든 개수 · ${U.extreme ? 'C ×0.35 · B ×1.20 · A ×1.80 · S ×2.50' : gradeLine()}`,
+    fresh(U) { Object.assign(U, { k: 1, stack: [[0, 0]], x: -160, dir: 1, wait: U.extreme ? 0.14 : 0.25 }); },
     init(U) { U.dur = U.dur || 16; Object.assign(U, { left: U.dur, made: 0, pts: [], drop: null, slide: null, el: 0, landT: -9, acc: 0, pop: null }); MINI.burger.fresh(U); },
-    score(U) { const a = U.pts.length ? U.pts.reduce((n, v) => n + v, 0) / U.pts.length : 0, tgt = U.dur / MINI.burger.PACE; U.layerAcc = a; U.target = tgt; return Math.min(1, a * Math.min(1, U.made / tgt)); },
+    score(U) { const a = U.pts.length ? U.pts.reduce((n, v) => n + v, 0) / U.pts.length : 0, tgt = U.dur / (U.extreme ? 3.25 : MINI.burger.PACE); U.layerAcc = a; U.target = tgt; return Math.min(1, a * Math.min(1, U.made / tgt)); },
     step(U, dt, hit) {
       U.el += dt; U.left = Math.max(0, U.left - dt);
       const D = U.drop; if (D) { D.vy += 1100 * dt; D.y += D.vy * dt; D.x += D.vx * dt; D.r += D.vr * dt; if (D.y > 220) U.drop = null; }
-      if (U.slide) { U.slide.t += dt; if (U.slide.t >= 0.35) { U.slide = null; MINI.burger.fresh(U); } }
+      const slideDur = U.extreme ? 0.24 : 0.35;
+      if (U.slide) { U.slide.t += dt; if (U.slide.t >= slideDur) { U.slide = null; MINI.burger.fresh(U); } }
       U.acc = MINI.burger.score(U);
       if (U.left <= 0) { U.say = '시간 끝'; return true; }
       if (U.slide) return false;
@@ -320,10 +399,10 @@ const MINI = {
         U.acc = MINI.burger.score(U);
         return false;
       }
-      const sp = MINI.burger.speed(U.k);
+      const sp = MINI.burger.speed(U.k, U);
       U.x += U.dir * sp * dt; if (Math.abs(U.x) > 160) { U.x = Math.sign(U.x) * 160; U.dir *= -1; }
       if (hit) {
-        const base = U.stack[U.stack.length - 1][1], d = U.x - base, ad = Math.abs(d), [wp, wg, wo] = MINI.burger.win(sp);
+        const base = U.stack[U.stack.length - 1][1], d = U.x - base, ad = Math.abs(d), [wp, wg, wo] = MINI.burger.win(sp, U);
         let pts, txt, col, off = U.x, fell = false;
         if (ad > Math.max(75, wo + 12) || Math.abs(U.x) > 105) { pts = 0; txt = '떨어졌다'; col = UIC.bad; fell = true; U.drop = { i: U.k, x: U.x, y: 0, vx: (Math.sign(d) || Math.sign(U.x) || 1) * 140, vy: -120, r: 0, vr: (Math.sign(d) || 1) * 5 }; }
         else if (ad <= wp) { pts = 1; txt = 'PERFECT'; col = UIC.good; off = base; U.shakeT = now; }
@@ -332,7 +411,7 @@ const MINI = {
         else { pts = 0.1; txt = '삐뚤다'; col = UIC.bad; }
         if (!fell) { U.stack.push([U.k, off]); U.landT = U.el; }
         U.pts.push(pts); U.pop = { txt, col, t: U.el };
-        U.k++; U.wait = 0.22; U.x = U.k % 2 ? -160 : 160; U.dir = U.k % 2 ? 1 : -1;
+        U.k++; U.wait = U.extreme ? 0.14 : 0.22; U.x = U.k % 2 ? -160 : 160; U.dir = U.k % 2 ? 1 : -1;
         U.acc = MINI.burger.score(U);
       }
       return false;
@@ -355,9 +434,9 @@ const MINI = {
       for (let i = 0; i < Math.min(U.made, 8); i++) { const bx = px0 + (i % 4) * 32, by = base - 2 - Math.floor(i / 4) * 26; RR(c, bx, by - 20, 26, 20, 4, '#d8c8a0'); R(c, bx, by - 13, 26, 5, '#b8402a'); }
       T(c, `완성 ${U.made}`, px0 + 60, base + 20, 13, UIC.text, 700);
       let yy = base;
-      if (U.slide) { const k = U.slide.t / 0.35, ox = cx + k * k * 260; c.save(); c.globalAlpha = 1 - k; E(c, ox, base + 8, 150, 14, '#c8ccd8'); stackAt(U.slide.stack, ox); c.restore(); }
+      if (U.slide) { const k = Math.min(1, U.slide.t / (U.extreme ? 0.24 : 0.35)), ox = cx + k * k * 260; c.save(); c.globalAlpha = 1 - k; E(c, ox, base + 8, 150, 14, '#c8ccd8'); stackAt(U.slide.stack, ox); c.restore(); }
       else { E(c, cx, base + 8, 150, 14, '#c8ccd8'); E(c, cx, base + 4, 132, 9, '#e8eaf0'); yy = stackAt(U.stack, cx); } // plate and the burger on it
-      if (!U.slide && U.k < 6) { const tol = MINI.burger.win(MINI.burger.speed(U.k))[0], top = U.stack[U.stack.length - 1][1]; R(c, cx + top - tol, yy - 4, tol * 2, 3, rgba(UIC.good, 0.6)); } // where PERFECT is
+      if (!U.slide && U.k < 6) { const tol = MINI.burger.win(MINI.burger.speed(U.k, U), U)[0], top = U.stack[U.stack.length - 1][1]; R(c, cx + top - tol, yy - 4, tol * 2, 3, rgba(UIC.good, 0.6)); } // where PERFECT is
       if (U.drop) { const D = U.drop; c.save(); c.translate(cx + D.x, y + 46 + D.y); c.rotate(D.r); c.globalAlpha = 0.9; layer(D.i, 0, 0); c.restore(); }
       if (!U.slide && U.k < 6 && U.wait <= 0 && U.phase !== 'end') { const [nm, , th] = L[U.k], dy = y + 34;
         layer(U.k, cx + U.x, dy + th); T(c, nm, cx + U.x, dy - 12, 12, UIC.text, 600);
@@ -382,11 +461,27 @@ const MINI = {
     title: '깨달음', how: '게이지는 저절로 찬다. 원이 안쪽 원에 겹칠 때 누르면 확 오른다.', rough: '그냥 공부하기 · 두 시간',
     info: () => `지능 ${statOf('int')} · 판정 폭이 넓어짐  ·  연속으로 맞히면 콤보, 금색 원은 핵심(두 배)`,
     key: () => '깨달음',
-    init(U) { Object.assign(U, { p: 0, shown: 0, el: 0, ev: null, next: 0.9, n: 0, hits: 0, perf: 0, tries: 0, combo: 0, best: 0, stall: 0, fx: [], pop: null, marks: 0, gold: 0 }); },
+    init(U) {
+      const carry = U.accs && U.accs.length > 0;
+      const prevEl = carry ? (U._prevEl || 0) + (U.el || 0) : 0;
+      const prevGold = carry ? (U.gold || 0) : 0;
+      const prevBest = carry ? (U.best || 0) : 0;
+      const prevHits = carry ? (U.hits || 0) : 0;
+      const prevPerf = carry ? (U.perf || 0) : 0;
+      const prevTries = carry ? (U.tries || 0) : 0;
+      const prevN = carry ? (U.n || 0) : 0;
+      Object.assign(U, {
+        p: 0, shown: 0, el: 0, ev: null, next: 0.9,
+        n: prevN, hits: prevHits, perf: prevPerf, tries: prevTries,
+        combo: 0, best: prevBest, stall: 0, fx: [], pop: null, marks: 0, gold: prevGold,
+        _prevEl: prevEl,
+      });
+    },
     win: () => { const k = judgeMul('study'); return [(3 + statOf('int') * 0.15) * k, (6 + statOf('int') * 0.35) * k]; }, // [perfect, good] in px of ring radius
     step(U, dt, hit) {
       U.el += dt;
-      if (U.stall > 0) U.stall -= dt; else U.p += dt / STUDY_SEC * 100;
+      const sDur = STUDY_SEC * (U.secMul || 1);
+      if (U.stall > 0) U.stall -= dt; else U.p += dt / sDur * 100;
       U.shown += (U.p - U.shown) * Math.min(1, dt * 9); // the bar catches up, so a hit reads as a jump
       U.fx = U.fx.filter(f => U.el - f.t < 0.6);
       U.next -= dt;
@@ -440,7 +535,11 @@ const MINI = {
       const rx = x + w - 16;
       if (live && U.combo >= 2) T(c, `${U.combo} 콤보`, rx, y + 40, 22, U.combo >= 5 ? '#f0c860' : UIC.text, 800, 'right');
       if (live && U.combo >= 2) T(c, `깨달음 ×${(1 + 0.15 * Math.min(U.combo, 4)).toFixed(2)}`, rx, y + 64, 12, UIC.dim, 600, 'right');
-      if (live) T(c, `${Math.round(120 * U.el / STUDY_SEC)}분째`, rx, y + 120, 13, UIC.dim, 500, 'right');
+      if (live) {
+        const cumEl = (U._prevEl || 0) + U.el;
+        const totDur = STUDY_SEC * (U.secMul || 1) * Math.max(1, U.rounds || 1);
+        T(c, `${Math.round(120 * (U.batchN || 1) * cumEl / totDur)}분째`, rx, y + 120, 13, UIC.dim, 500, 'right');
+      }
       // the gauge: the chunk just gained shows lighter until the bar catches up
       const gx = x + 14, gw = w - 28, gy = y + h - 30;
       RR(c, gx, gy, gw, 16, 8, 'rgba(255,255,255,0.14)');
@@ -453,8 +552,10 @@ const MINI = {
       T(c, GRADES[g][0], gx, y + 118, 52, g === 'S' || g === 'A' ? UIC.good : g === 'B' ? UIC.accent : UIC.bad, 700);
       T(c, `PERFECT ${U.perf} · GOOD ${U.hits - U.perf}`, gx, y + 160, 12, UIC.text, 500);
       T(c, `최대 콤보 ${U.best}`, gx, y + 178, 12, UIC.text, 500);
-      T(c, `${clamp(Math.round(120 * U.el / STUDY_SEC / 5) * 5, 45, 120)}분 만에 끝`, gx, y + 196, 12, UIC.dim, 500);
-      T(c, `지능 연습 +${studyXp(g, U).toFixed(1)}시간`, gx, y + 222, 13, UIC.good, 700);
+      const bN = U.batchN || 1, bEff = U.batchEff || 1;
+      const avgEl = ((U._prevEl || 0) + (U.el || 0)) / Math.max(1, U.rounds || 1);
+      T(c, `${clamp(Math.round(120 * avgEl / (STUDY_SEC * (U.secMul || 1)) / 5) * 5, 45, 120) * bN}분 만에 끝`, gx, y + 196, 12, UIC.dim, 500);
+      T(c, `지능 연습 +${(studyXp(g, U) * bN * bEff).toFixed(1)}시간`, gx, y + 222, 13, UIC.good, 700);
       T(c, `핵심 원 ${U.gold} / ${Math.floor(U.n / 4)}`, gx, y + 240, 11, UIC.dim, 500);
     },
   },
@@ -481,7 +582,7 @@ const MINI = {
       U.cases = [0, 1, 2].map(i => {
         const c0 = pool[(o + i) % pool.length];
         const tgt = 0.22 + Math.random() * 0.56;
-        const baseSpd = (U.trauma ? (U.isDoctor ? 1.04 : 0.94) : (U.isDoctor ? 0.88 : 0.72)) + i * 0.14;
+        const baseSpd = ((U.trauma ? (U.isDoctor ? 1.04 : 0.94) : (U.isDoctor ? 0.88 : 0.72)) + i * 0.14) * (U.extreme ? 1.50 : 1);
         return { name: c0[0], hr: c0[1], spo2: c0[2], bp: c0[3], tgt, spd: baseSpd, pos: Math.random() < 0.5 ? 0.05 : 0.95, dir: 1, done: false, sc: 0 };
       });
       U.cases.forEach(cs => { cs.dir = cs.pos < 0.5 ? 1 : -1; });
@@ -489,10 +590,11 @@ const MINI = {
     },
     win(U) {
       const mSk = typeof skillOf === 'function' ? skillOf('medical') : (G.skill.medical || 0);
-      const k = judgeMul('medical') * (U.isDoctor ? 0.94 : 1.0);
-      const perf = clamp((0.042 + statOf('int') * 0.0014 + mSk * 0.0003) * k, 0.032, 0.085);
-      const good = clamp(perf * 2.1, 0.075, 0.17);
-      const ok = clamp(perf * 3.2, 0.12, 0.25);
+      const ex = !!(U && U.extreme);
+      const k = judgeMul('medical') * (U.isDoctor ? 0.94 : 1.0) * (ex ? 0.52 : 1);
+      const perf = clamp((0.042 + statOf('int') * 0.0014 + mSk * 0.0003) * k, ex ? 0.020 : 0.032, 0.085);
+      const good = clamp(perf * 2.1, ex ? 0.048 : 0.075, 0.17);
+      const ok = clamp(perf * 3.2, ex ? 0.078 : 0.12, 0.25);
       return [perf, good, ok];
     },
     step(U, dt, hit) {
@@ -592,15 +694,16 @@ const MINI = {
       const pool = MINI.sales.ITEMS_VIP, o = Math.floor(Math.random() * pool.length);
       U.guests = [0, 1, 2].map(i => {
         const g0 = pool[(o + i) % pool.length];
-        return { item: g0[0], need: g0[1], tgt: 0.22 + Math.random() * 0.56, spd: 0.70 + i * 0.15, pos: i % 2 ? 0.96 : 0.04, dir: i % 2 ? -1 : 1, done: false, sc: 0 };
+        return { item: g0[0], need: g0[1], tgt: 0.22 + Math.random() * 0.56, spd: (0.70 + i * 0.15) * (U.extreme ? 1.50 : 1), pos: i % 2 ? 0.96 : 0.04, dir: i % 2 ? -1 : 1, done: false, sc: 0 };
       });
       Object.assign(U, { i: 0, el: 0, wait: 0, pop: null, acc: 0 });
     },
-    win() {
+    win(U) {
       const sSk = typeof skillOf === 'function' ? skillOf('sales') : (G.skill.sales || 0);
-      const k = judgeMul('sales');
-      const perf = clamp((0.044 + statOf('cha') * 0.0014 + sSk * 0.0003) * k, 0.034, 0.088);
-      return [perf, clamp(perf * 2.1, 0.08, 0.17), clamp(perf * 3.2, 0.12, 0.26)];
+      const ex = !!(U && U.extreme);
+      const k = judgeMul('sales') * (ex ? 0.52 : 1);
+      const perf = clamp((0.044 + statOf('cha') * 0.0014 + sSk * 0.0003) * k, ex ? 0.020 : 0.034, 0.088);
+      return [perf, clamp(perf * 2.1, ex ? 0.048 : 0.08, 0.17), clamp(perf * 3.2, ex ? 0.078 : 0.12, 0.26)];
     },
     step(U, dt, hit) {
       U.el += dt;
@@ -611,7 +714,7 @@ const MINI = {
       else if (g.pos <= 0) { g.pos = 0; g.dir = 1; }
       U.say = `VIP 고객 ${U.i + 1}/3 · ${g.item} — 황금 구간에서 제안`;
       if (hit) {
-        const d = Math.abs(g.pos - g.tgt), [wp, wg, wo] = MINI.sales.win();
+        const d = Math.abs(g.pos - g.tgt), [wp, wg, wo] = MINI.sales.win(U);
         let sc, txt, col;
         if (d <= wp) { sc = 1; txt = 'PERFECT'; col = '#f0c868'; U.shakeT = now; }
         else if (d <= wg) { sc = 0.78; txt = 'GOOD'; col = '#86c5ff'; }
@@ -645,7 +748,7 @@ const MINI = {
       const bx = x + 16, bw = U.phase === 'end' ? cw : (w - 32), by = y + h - 54, bh = 26;
       T(c, 'VIP 최적 제안 타이밍', bx, by - 14, 11, UIC.dim, 600, 'left');
       RR(c, bx, by, bw, bh, 6, '#181c26');
-      const [wp, wg] = MINI.sales.win();
+      const [wp, wg] = MINI.sales.win(U);
       const gx0 = bx + clamp(cur.tgt - wg, 0, 1) * bw, gx1 = bx + clamp(cur.tgt + wg, 0, 1) * bw;
       const px0 = bx + clamp(cur.tgt - wp, 0, 1) * bw, px1 = bx + clamp(cur.tgt + wp, 0, 1) * bw;
       RR(c, gx0, by + 2, Math.max(4, gx1 - gx0), bh - 4, 3, 'rgba(232,196,124,0.28)');
@@ -788,15 +891,16 @@ const MINI = {
       const pool = MINI.code.BUGS, o = Math.floor(Math.random() * pool.length);
       U.bugs = [0, 1, 2].map(i => {
         const b0 = pool[(o + i) % pool.length];
-        return { name: b0[0], file: b0[1], tag: b0[2], tgt: 0.22 + Math.random() * 0.56, spd: 0.78 + i * 0.16, pos: i % 2 ? 0.96 : 0.04, dir: i % 2 ? -1 : 1, done: false, sc: 0, line: 2 + ((o + i * 2) % 5) };
+        return { name: b0[0], file: b0[1], tag: b0[2], tgt: 0.22 + Math.random() * 0.56, spd: (0.78 + i * 0.16) * (U.extreme ? 1.50 : 1), pos: i % 2 ? 0.96 : 0.04, dir: i % 2 ? -1 : 1, done: false, sc: 0, line: 2 + ((o + i * 2) % 5) };
       });
       Object.assign(U, { i: 0, el: 0, wait: 0, pop: null, acc: 0 });
     },
-    win() {
+    win(U) {
       const cSk = typeof skillOf === 'function' ? skillOf('coding') : (G.skill.coding || 0);
-      const k = judgeMul('code');
-      const perf = clamp((0.042 + statOf('int') * 0.0014 + cSk * 0.0003) * k, 0.032, 0.085);
-      return [perf, clamp(perf * 2.1, 0.078, 0.17), clamp(perf * 3.2, 0.12, 0.25)];
+      const ex = !!(U && U.extreme);
+      const k = judgeMul('code') * (ex ? 0.52 : 1);
+      const perf = clamp((0.042 + statOf('int') * 0.0014 + cSk * 0.0003) * k, ex ? 0.020 : 0.032, 0.085);
+      return [perf, clamp(perf * 2.1, ex ? 0.048 : 0.078, 0.17), clamp(perf * 3.2, ex ? 0.078 : 0.12, 0.25)];
     },
     step(U, dt, hit) {
       U.el += dt;
@@ -807,7 +911,7 @@ const MINI = {
       else if (b.pos <= 0) { b.pos = 0; b.dir = 1; }
       U.say = `티켓 ${U.i + 1}/3 · ${b.name} (${b.file}) — 패치 구간에서 적용`;
       if (hit) {
-        const d = Math.abs(b.pos - b.tgt), [wp, wg, wo] = MINI.code.win();
+        const d = Math.abs(b.pos - b.tgt), [wp, wg, wo] = MINI.code.win(U);
         let sc, txt, col;
         if (d <= wp) { sc = 1; txt = 'HOTFIX!'; col = UIC.good; U.shakeT = now; }
         else if (d <= wg) { sc = 0.78; txt = 'PATCHED'; col = '#86c5ff'; }
@@ -854,7 +958,7 @@ const MINI = {
       // Breakpoint patch bar
       const bx = x + 16, bw = U.phase === 'end' ? ew : (w - 32), by = y + h - 40, bh = 24;
       RR(c, bx, by, bw, bh, 6, '#141822');
-      const [wp, wg] = MINI.code.win();
+      const [wp, wg] = MINI.code.win(U);
       const gx0 = bx + clamp(cur.tgt - wg, 0, 1) * bw, gx1 = bx + clamp(cur.tgt + wg, 0, 1) * bw;
       const px0 = bx + clamp(cur.tgt - wp, 0, 1) * bw, px1 = bx + clamp(cur.tgt + wp, 0, 1) * bw;
       RR(c, gx0, by + 2, Math.max(4, gx1 - gx0), bh - 4, 3, 'rgba(134,197,255,0.30)');
@@ -881,15 +985,16 @@ const MINI = {
       const pool = MINI.reactor.STEPS, o = Math.floor(Math.random() * pool.length);
       U.ops = [0, 1, 2].map(i => {
         const s0 = pool[(o + i) % pool.length];
-        return { name: s0[0], mw: s0[1], temp: s0[2], bar: s0[3], tgt: 0.24 + Math.random() * 0.52, spd: 0.86 + i * 0.17, pos: i % 2 ? 0.96 : 0.04, dir: i % 2 ? -1 : 1, done: false, sc: 0 };
+        return { name: s0[0], mw: s0[1], temp: s0[2], bar: s0[3], tgt: 0.24 + Math.random() * 0.52, spd: (0.86 + i * 0.17) * (U.extreme ? 1.50 : 1), pos: i % 2 ? 0.96 : 0.04, dir: i % 2 ? -1 : 1, done: false, sc: 0 };
       });
       Object.assign(U, { i: 0, el: 0, wait: 0, pop: null, acc: 0 });
     },
-    win() {
+    win(U) {
       const cSk = typeof skillOf === 'function' ? skillOf('coding') : (G.skill.coding || 0);
-      const k = judgeMul('reactor');
-      const perf = clamp((0.038 + statOf('int') * 0.0012 + statOf('con') * 0.0008 + cSk * 0.00025) * k, 0.030, 0.080);
-      return [perf, clamp(perf * 2.05, 0.072, 0.16), clamp(perf * 3.1, 0.11, 0.24)];
+      const ex = !!(U && U.extreme);
+      const k = judgeMul('reactor') * (ex ? 0.52 : 1);
+      const perf = clamp((0.038 + statOf('int') * 0.0012 + statOf('con') * 0.0008 + cSk * 0.00025) * k, ex ? 0.018 : 0.030, 0.080);
+      return [perf, clamp(perf * 2.05, ex ? 0.045 : 0.072, 0.16), clamp(perf * 3.1, ex ? 0.074 : 0.11, 0.24)];
     },
     step(U, dt, hit) {
       U.el += dt;
@@ -900,7 +1005,7 @@ const MINI = {
       else if (op.pos <= 0) { op.pos = 0; op.dir = 1; }
       U.say = `계통 ${U.i + 1}/3 · ${op.name} — 안전 출력 구간에서 고정`;
       if (hit) {
-        const d = Math.abs(op.pos - op.tgt), [wp, wg, wo] = MINI.reactor.win();
+        const d = Math.abs(op.pos - op.tgt), [wp, wg, wo] = MINI.reactor.win(U);
         let sc, txt, col;
         if (d <= wp) { sc = 1; txt = 'NOMINAL!'; col = UIC.good; U.shakeT = now; }
         else if (d <= wg) { sc = 0.78; txt = 'STABLE'; col = '#e8c268'; }
@@ -951,7 +1056,7 @@ const MINI = {
       // Reactor balance gauge
       const bx = x + 16, bw = U.phase === 'end' ? cw : (w - 32), by = y + h - 40, bh = 24;
       RR(c, bx, by, bw, bh, 6, '#15191e');
-      const [wp, wg] = MINI.reactor.win();
+      const [wp, wg] = MINI.reactor.win(U);
       const gx0 = bx + clamp(cur.tgt - wg, 0, 1) * bw, gx1 = bx + clamp(cur.tgt + wg, 0, 1) * bw;
       const px0 = bx + clamp(cur.tgt - wp, 0, 1) * bw, px1 = bx + clamp(cur.tgt + wp, 0, 1) * bw;
       RR(c, gx0, by + 2, Math.max(4, gx1 - gx0), bh - 4, 3, 'rgba(232,194,104,0.30)');
@@ -993,8 +1098,8 @@ function drawMini(c, G, U, now) {
   const M = MINI[U.game], w = 600, h = 360, y = 150, sk = U.shakeT != null ? Math.max(0, 1 - (now - U.shakeT) / 0.16) : 0;
   const x = W / 2 - w / 2 + (sk ? Math.sin(now * 90) * 4 * sk : 0); // a short jolt on a PERFECT
   panel(c, x, y, w, h, 0.94, 8);
-  T(c, U.head, x + 24, y + 30, 18, UIC.accent, 700, 'left');
-  T(c, M.title, x + w - 24, y + 30, 14, UIC.dim, 600, 'right');
+  T(c, U.head, x + 24, y + 30, 18, U.extreme ? '#f0a868' : UIC.accent, 700, 'left');
+  T(c, U.extreme ? `🔥 극한 · ${M.title}` : M.title, x + w - 24, y + 30, 14, U.extreme ? '#e87870' : UIC.dim, 600, 'right');
   R(c, x + 20, y + 52, w - 40, 1, UIC.frame);
   const fy = y + h - 27;
   R(c, x + 20, fy - 20, w - 40, 1, UIC.frame);
@@ -1002,9 +1107,11 @@ function drawMini(c, G, U, now) {
     T(c, M.how, x + w / 2, y + 96, 15, UIC.text, 500);
     const jk = U.jobId || (U.skill && Object.keys(JOBS).find(k => JOBS[k].skill === U.skill)), m = jk && JOBS[jk] ? workMul(JOBS[jk]) : null;
     if (M.info) T(c, M.info(U), x + w / 2, y + 126, 12, UIC.dim, 500);
-    else if (m) T(c, `내 배율 ${mulText(m)} (능력치 · ${SKILL_NAME[U.skill]} ${Math.floor(G.skill[U.skill])})  ·  ${U.rounds > 1 ? `${U.rounds}판 평균 · ` : ''}${gradeLine()}`, x + w / 2, y + 126, 12, UIC.dim, 500);
+    else if (m) T(c, `내 배율 ${mulText(m)} (능력치 · ${SKILL_NAME[U.skill]} ${Math.floor(G.skill[U.skill])})  ·  ${U.rounds > 1 ? `${U.rounds}판 평균 · ` : ''}${U.extreme ? 'C ×0.35 · B ×1.20 · A ×1.80 · S ×2.50' : gradeLine()}`, x + w / 2, y + 126, 12, UIC.dim, 500);
     const noRough = !!(M.noRough || U.noRough);
-    const roughLbl = U.skill ? `숙련 자동 처리 · ×${roughMulOf(U.skill).toFixed(2)} (숙련 ${Math.floor(typeof skillOf === 'function' ? skillOf(U.skill) : (G.skill[U.skill] || 0))} 반영)` : M.rough;
+    const roughLbl = U.skill
+      ? `숙련 자동 처리 · ×${roughMulOf(U.skill).toFixed(2)} (숙련 ${Math.floor(typeof skillOf === 'function' ? skillOf(U.skill) : (G.skill[U.skill] || 0))} 반영)`
+      : (U.game === 'study' && (U.batchN || 1) > 1 ? `그냥 공부하기 · ${U.batchN * 2}시간` : M.rough);
     const introOpts = noRough ? [U.startLabel || '시험 시작 (실전 응시)'] : ['직접 하기', roughLbl];
     introOpts.forEach((s, i) => {
       const ry = y + 160 + i * 56, sel = i === U.sel;

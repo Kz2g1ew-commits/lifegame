@@ -70,6 +70,7 @@ const TouchUI = (() => {
     <div class="t-top" id="t-top">
       <button type="button" class="t-btn t-pill" id="t-menu">메뉴</button>
       <button type="button" class="t-btn t-pill" id="t-phone">폰</button>
+      <button type="button" class="t-btn t-pill" id="t-speed">1×</button>
       <button type="button" class="t-btn t-pill t-hide" id="t-car">탈것</button>
       <button type="button" class="t-btn t-pill close-btn t-hide" id="t-close">✕ 닫기</button>
       <div class="t-zoom" id="t-zoom" aria-label="화면 확대/축소">
@@ -89,7 +90,10 @@ const TouchUI = (() => {
     <div class="t-play" id="t-play">
       <div class="t-left">
         <div class="t-stick" id="t-stick"><div class="t-knob" id="t-knob"></div></div>
-        <button type="button" class="t-btn t-run" id="t-run"><span class="k">SHIFT</span><span>달리기</span></button>
+        <div style="display:flex;gap:6px;">
+          <button type="button" class="t-btn t-run" id="t-run"><span class="k">SHIFT</span><span>달리기</span></button>
+          <button type="button" class="t-btn t-run" id="t-auto" style="min-width:62px;"><span class="k">G</span><span>자동</span></button>
+        </div>
       </div>
       <div class="t-right">
         <button type="button" class="t-btn t-atk" id="t-atk"><span class="k">F</span><span class="lbl">공격</span></button>
@@ -120,9 +124,9 @@ const TouchUI = (() => {
   const elHpV = $('mh-hp-v'), elHpF = $('mh-hp-f'), elStaV = $('mh-sta-v'), elStaF = $('mh-sta-f'), elStrV = $('mh-str-v'), elStrF = $('mh-str-f'), elSub = $('mh-sub');
   const elTop = $('t-top'), elQuick = $('t-quick'), elPlay = $('t-play'), elSpecial = $('t-special'), elNav = $('t-nav');
   const qBtns = Array.from(elQuick.querySelectorAll('[data-q]'));
-  const elStick = $('t-stick'), elKnob = $('t-knob'), elRun = $('t-run');
+  const elStick = $('t-stick'), elKnob = $('t-knob'), elRun = $('t-run'), elAuto = $('t-auto');
   const elAct = $('t-act'), elActLbl = $('t-act-lbl'), elAtk = $('t-atk'), elDdg = $('t-ddg');
-  const elMenu = $('t-menu'), elPhone = $('t-phone'), elCar = $('t-car'), elClose = $('t-close');
+  const elMenu = $('t-menu'), elPhone = $('t-phone'), elSpeed = $('t-speed'), elCar = $('t-car'), elClose = $('t-close');
   const elSpAct = $('t-sp-act'), elSpCancel = $('t-sp-cancel');
   const elZoom = $('t-zoom'), elZOut = $('t-zout'), elZVal = $('t-zval'), elZIn = $('t-zin'), elZHint = $('t-zhint');
 
@@ -143,6 +147,11 @@ const TouchUI = (() => {
   bindTap(elLoc, () => {
     if (typeof G !== 'undefined' && !G.ui && !G.transit && typeof openMenu === 'function') openMenu(3);
   });
+  bindTap(elClock, () => {
+    if (typeof G !== 'undefined' && !G.ui && !G.transit && typeof openWaitMenu === 'function') openWaitMenu();
+  });
+  bindTap(elSpeed, () => Input.tapVirt('speed'));
+  bindTap(elAuto, () => Input.tapVirt('auto'));
   bindTap(elAct, () => Input.tapVirt('act'));
   bindTap(elAtk, () => Input.tapVirt('punch'));
   bindTap(elDdg, () => Input.tapVirt('dodge'));
@@ -497,6 +506,7 @@ const TouchUI = (() => {
 
       elMenu.classList.toggle('t-hide', !!uiKind || inTransit);
       elPhone.classList.toggle('t-hide', (!!uiKind && uiKind !== 'phone') || inTransit);
+      elSpeed.classList.toggle('t-hide', !!uiKind || inTransit);
       elCar.classList.toggle('t-hide', !showCar);
       elCar.textContent = G.driving ? '내리기' : '탈것';
       elClose.classList.toggle('t-hide', !inModal);
@@ -579,6 +589,16 @@ const TouchUI = (() => {
         elAct.classList.toggle('dim', !G.action);
       }
       elRun.querySelector('span:last-child').textContent = G.driving ? '가속' : (runOn ? '달리기 ON' : '달리기');
+      const awMob = player && player.autoWalk;
+      if (elAuto) {
+        elAuto.classList.toggle('on', !!awMob);
+        elAuto.querySelector('span:last-child').textContent = awMob ? (awMob > 0 ? '자동→' : '←자동') : '자동';
+      }
+      if (elSpeed) {
+        const tsMob = G.timeScale || 1;
+        elSpeed.textContent = `${tsMob}×`;
+        elSpeed.classList.toggle('on', tsMob > 1);
+      }
       if (typeof ensureQuick === 'function' && typeof ITEMS !== 'undefined') {
         const q = ensureQuick();
         for (let i = 0; i < 5; i++) {
